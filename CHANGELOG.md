@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-30
+
 ### Added
 
 - One shared daemon per folder. `localixd acp` starts `localixd serve` in the background when

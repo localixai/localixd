@@ -19,7 +19,7 @@ members = ["crates/*", "benches"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml; MSRV is that toolchain (D7: fresh, exact).
 rust-version = "1.100"
