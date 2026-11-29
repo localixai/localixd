@@ -50,6 +50,10 @@
   min-height: 2.75rem;
   color: var(--soft);
 }
+/* The tip page's link leads with its cup. */
+.foot nav .foot-support {
+  gap: 0.4rem;
+}
 /* A button that reads as one of the links beside it. */
 .foot-consent {
   padding: 0;

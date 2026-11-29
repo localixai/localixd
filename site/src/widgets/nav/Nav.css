@@ -23,6 +23,21 @@
     color: var(--white);
   }
 }
+/* The cup to the tip page: an icon alone, its target as tall as a link's and as wide. */
+.nav-support {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-inline: -0.75rem;
+  color: var(--soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nav-support:hover {
+    color: var(--white);
+  }
+}
 /* On a phone: the first link and the action (and the way home, where there is one). */
 @media (max-width: 34rem) {
   .nav-links > a.label:not(:first-of-type) {

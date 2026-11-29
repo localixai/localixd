@@ -30,6 +30,10 @@ export type SiteConfig = {
   /** Who makes the product, and the page of everything they make: signed first in the footer,
    *  before its line, and the way there from every page. */
   maker?: NavLink;
+  /** Where a visitor can pay toward the work, a tip page: a cup in the bar, beside its links, and
+   *  the last of the footer's links. `label` is what the footer reads and what a screen reader is
+   *  told of the cup. */
+  support?: NavLink;
   /** Usage statistics: Google Analytics 4, loaded only after a visitor's yes on a small card
    *  (content/docs/analytics.md). `ga4` is the web stream's measurement id (`G-…`), `notice` the
    *  card's one sentence, `privacy` the page that says what is collected, `linker` the other
