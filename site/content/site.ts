@@ -1,7 +1,7 @@
 import type { SiteConfig } from '@/shared/config';
 
-// What the site knows about itself: the daemon's name, where the site is to be published (the
-// planned address; nothing is deployed yet), the repository, how the daemon is installed.
+// What the site knows about itself: the daemon's name, where the site is published, the
+// repository, how the daemon is installed.
 const GITHUB = 'https://github.com/localixai/localixd';
 const URL = 'https://localixd.localix.ai';
 const DOCS = `${GITHUB}/blob/main/docs`;
@@ -15,8 +15,11 @@ const site: SiteConfig = {
   description: DESCRIPTION,
   url: URL,
   github: GITHUB,
-  // install.sh at dl.localix.ai, as the README's quick start gives it.
-  install: [['macOS and Linux', 'curl -fsSL https://dl.localix.ai/install.sh | sh']],
+  // The two ways the README's quick start gives: install.sh at dl.localix.ai, and the npm launcher.
+  install: [
+    ['macOS and Linux', 'curl -fsSL https://dl.localix.ai/install.sh | sh'],
+    ['npm', 'npx localixd'],
+  ],
   image: {
     path: '/og.png',
     alt: 'localixd, the unified interface for coding agents: an ACP client starts a session in the agent it names',

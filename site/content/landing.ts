@@ -2,22 +2,21 @@ import type { Block, Card, LandingContent, Media, Tone } from '@/shared/config';
 
 // The landing's words, taken from the repository's README. Every figure is a result file's in
 // ../benches/results/ (AGENTS.md D8), and each card that quotes one links to that file. The
-// hero's initialize answer is what localixd 0.1.0 printed to `localixd acp --embedded` with no
-// agent added (2026-11-29), cut to the fields shown; the requests are the shapes docs/protocol.md gives.
+// hero's film is a real session recorded with asciinema (public/demo.cast; how it is made and
+// re-made: ../recording/README.md).
 const GITHUB = 'https://github.com/localixai/localixd';
 const BLOB = `${GITHUB}/blob/main`;
 const DOCS = `${BLOB}/docs`;
 
 const shell = (text: string): Block => ({ lang: 'shell', text });
-const json = (text: string): Block => ({ lang: 'json', text });
 const out = (text: string, tone: Tone = 'dim'): Block => ({ out: text, tone });
 const terminal = (blocks: Block[], label?: string): Media => (label ? { kind: 'terminal', blocks, label } : { kind: 'terminal', blocks });
 
 const CARDS: Card[] = [
   {
     tag: 'Why',
-    title: 'One protocol for every agent',
-    text: 'A client connects to one ACP agent and works with all of yours. Every agent you add answers through the same endpoint, and adding one never changes the client: it learns a name and an icon to show.',
+    title: 'One endpoint for every agent',
+    text: 'A client connects once and reaches every agent you added. Adding another agent changes nothing in the client, which only gets a new name and icon to show.',
     links: [{ label: 'Agents', href: `${DOCS}/harnesses.md` }],
     media: terminal([
       shell(
@@ -28,13 +27,13 @@ const CARDS: Card[] = [
   {
     tag: 'Why',
     title: 'Your machine, your sign-ins',
-    text: 'The agents run as you, on your machine, with the logins and plans you already pay for. Sessions stay where each agent keeps them. The daemon stores which of its ids stands for which agent session, the titles you gave and each agent\'s last options and sign-in methods, and no conversation.',
+    text: 'The agents run as you, with the logins and plans you already pay for. Each session stays where its agent keeps it. The daemon remembers which session belongs to which agent, the titles you gave and each agent\'s last options, and keeps no conversation.',
     links: [{ label: 'Quick start', href: `${DOCS}/quickstart.md` }],
   },
   {
     tag: 'Why',
     title: 'Any device, encrypted end to end',
-    text: 'A phone or a browser reaches the machine through a relay that carries only bytes it cannot read. The daemon dials out to the service you name, so the machine needs no open port for it.',
+    text: 'A phone or a browser reaches the machine through a relay that passes along bytes it cannot read. The daemon dials out to the service you name, so the machine needs no open port.',
     links: [{ label: 'The link', href: `${DOCS}/link.md` }],
     media: terminal([
       shell('$ localixd link XXXX-XXXX-XXXX --service https://remote.example.com\n$ localixd serve'),
@@ -55,12 +54,12 @@ const CARDS: Card[] = [
   {
     tag: 'Why',
     title: 'One small binary',
-    text: 'One small Rust executable for macOS and Linux, with nothing else to install. At rest it does nothing: no timers, no polling.',
+    text: 'A single Rust executable for macOS and Linux with nothing else to install, also on npm as `npx localixd`. While nothing happens, it runs no timer and polls nothing.',
   },
   {
     tag: 'Docs',
     title: 'The documentation',
-    text: 'It lives in the repository next to the code: the quick start, the protocol a client speaks and our extension to it, the agents and how to add one, and the link to a service with its encryption. `llms.txt` is the same for a model.',
+    text: 'The docs live in the repository next to the code: the quick start, the protocol a client speaks and what localixd adds to it, how to add an agent, and how the link to a service is encrypted. `llms.txt` holds the same for a model.',
     links: [
       { label: 'Quick start', href: `${DOCS}/quickstart.md` },
       { label: 'Protocol', href: `${DOCS}/protocol.md` },
@@ -76,18 +75,11 @@ const landing: LandingContent = {
     logo: { src: '/logo.svg', width: 48, height: 48 },
     title: { before: 'The', chip: 'unified', rest: 'interface for coding agents' },
     lede: 'localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone or a browser anywhere, over a link encrypted end to end.',
-    under: 'One executable for macOS and Linux · MIT · Not released yet: until the first release, [build it from source](https://github.com/localixai/localixd#building-from-source).',
-    panel: {
-      label: 'An ACP client and localixd: the client initializes, localixd answers as one agent, and the client starts a session in the agent it names',
-      blocks: [
-        shell('$ localixd acp'),
-        out('# the client says hello'),
-        json('{ "method": "initialize",\n  "params": { "protocolVersion": 2, "capabilities": {},\n              "info": { "name": "my-editor", "version": "1" } } }'),
-        out('# one agent answers, whatever stands behind it'),
-        json('{ "result": { "protocolVersion": 2,\n    "info": { "name": "localixd", "title": "Localix",\n              "version": "0.1.0" } } }'),
-        out('# a session in the agent the client names'),
-        json('{ "method": "session/new",\n  "params": { "cwd": "/home/me/app", "mcpServers": [],\n              "_meta": { "ai.localix/harness": "codex-acp" } } }'),
-      ],
+    under: 'A real session, recorded live. One executable for macOS and Linux, MIT licensed, [source on GitHub](https://github.com/localixai/localixd).',
+    film: {
+      src: '/demo.cast',
+      label:
+        'A real terminal session recorded with asciinema. localixd harnesses lists four agents, all ready. A small client connects once to localixd acp: Claude Agent, on Haiku, fixes a failing test in a tiny project; a second session moves to Codex by picking a Codex model and runs the test, which passes; session/list shows both sessions under one daemon.',
     },
   },
   loop: {
@@ -101,11 +93,11 @@ const landing: LandingContent = {
     steps: [
       {
         title: 'Install',
-        text: '`curl -fsSL https://dl.localix.ai/install.sh | sh` on macOS or Linux. Until the first release, build it from source.',
+        text: '`curl -fsSL https://dl.localix.ai/install.sh | sh` on macOS or Linux, or `npx localixd` with Node.',
       },
       {
         title: 'Add your agents',
-        text: '`localixd harness add claude-acp`, `codex-acp`, or any agent `localixd harness available` lists. Each drives the CLI you already signed in to.',
+        text: '`localixd harness add claude-acp`, `codex-acp`, or any agent `localixd harness available` lists. Each one drives the CLI you already signed in to.',
       },
       {
         title: 'Connect a client',

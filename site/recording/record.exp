@@ -1,0 +1,42 @@
+# Drives one take of the localixd landing demo in a plain shell with a clean prompt.
+# Run by take.sh, under asciinema, in the take's folder /tmp/demo.
+set timeout 300
+set send_human {.05 .09 1 .03 .2}
+proc wait {n} { expect -timeout $n eof {} timeout {} }
+# Types like a person, one key at a time, reading each echo so the recording keeps the pace.
+proc type {s} {
+    foreach c [split $s ""] {
+        send -- $c
+        expect -timeout 1 -re {.} {}
+        after [expr {35 + int(rand() * 55)}]
+    }
+}
+proc prompt {} { expect -timeout 300 -re {~/demo \$ $} {} }
+spawn -noecho env -i HOME=$env(HOME) USER=$env(USER) TMPDIR=$env(TMPDIR) SHELL=/bin/bash PATH=$env(DEMO_PATH) TERM=xterm-256color LANG=en_US.UTF-8 \
+    BASH_SILENCE_DEPRECATION_WARNING=1 ACP_TOUR_LOG=$env(ACP_TOUR_LOG) \
+    "PS1=~/demo \$ " "PS2=    " /bin/bash --noprofile --norc -i
+prompt
+wait 1
+type "localixd harnesses"
+wait 1
+send "\r"
+prompt
+wait 2
+type "acp-tour \\"
+send "\r"
+expect -timeout 1 -re "\n    " {}
+type "claude-acp/haiku     \"python3 test_cart.py fails. Fix cart.py; tell me the bug in one line.\" \\"
+send "\r"
+expect -timeout 1 -re "\n    " {}
+type "codex-acp/gpt-6-luna \"Run python3 test_cart.py: does it pass now? One line.\""
+wait 1
+send "\r"
+prompt
+wait 3
+type "python3 test_cart.py"
+wait 1
+send "\r"
+prompt
+wait 3
+send "exit\r"
+expect eof

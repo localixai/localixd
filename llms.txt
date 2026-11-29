@@ -2,6 +2,8 @@
 
 > localixd is a daemon on a person's own machine that puts every coding agent they added (any ACP agent: Claude Code's adapter, Codex's, their own) behind one Agent Client Protocol endpoint. A client connects to it as to one ACP agent, v2 or v1, and reaches all of them; a browser or phone reaches it through a relay service over an end-to-end encrypted link. One Rust executable for macOS and Linux, MIT.
 
+Install: `curl -fsSL https://dl.localix.ai/install.sh | sh` on macOS or Linux, or `npx localixd <command>` with Node 18 or newer (`npm i -g localixd` installs it). Site: https://localixd.localix.ai.
+
 How to integrate, by what you are building:
 
 - A client (an editor, a script, an app): start `localixd acp` and speak ACP v2 on stdio, one JSON message a line; or open a WebSocket on `~/.localixd/daemon.sock` at `/acp`; or on the loopback port with a bearer token. Send `initialize` with `protocolVersion: 2` and `capabilities._meta["ai.localix/protocol"] = 4` to get the extension's notifications. Then `session/new` (pick an agent with `_meta["ai.localix/harness"] = {"id": "<harness>"}`), `session/prompt`, and read `session/update` until a `state_update` of `idle`.
