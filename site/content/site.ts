@@ -33,6 +33,7 @@ const site: SiteConfig = {
     action: { label: 'Install', href: '/#start' },
   },
   maker: { label: 'Localix Lab', href: 'https://localix.ai' },
+  support: { label: 'Buy us a coffee', href: 'https://buymeacoffee.com/localix' },
   footer: {
     note: 'localixd is MIT-licensed.',
     links: [
