@@ -1,4 +1,4 @@
-//! The cases of the extension's advertisement (docs/protocol.md "The extension"): the daemon
+//! The cases of the extension's advertisement (site/content/docs/protocol.md "The extension"): the daemon
 //! advertises `ai.localix/protocol` under its `initialize` answer's `capabilities._meta` to every
 //! client, and sends a client the `_ai.localix/*` notifications only when that client advertised
 //! the same key in its own `capabilities._meta` (ACP v2 extensibility: "Both sides advertise an

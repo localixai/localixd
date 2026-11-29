@@ -26,7 +26,7 @@ localixd identity            # this machine's key fingerprint, as a paired brows
 Localix Remote is one service that speaks this protocol. `--service`, else `LOCALIXD_SERVICE`,
 names its address (`https://`, or `http://` to this machine). The code is the browser's: the
 service shows it when the person adds a machine. `link` derives the code's nameplate and
-pre-shared key, sends only the nameplate, and writes what [`POST /daemon/pair`](#post-daemonpair)
+pre-shared key, sends only the nameplate, and writes what [`POST /daemon/pair`](#post-daemon-pair)
 lists into the daemon's folder; its edit of `daemon.toml` keeps the rest of the file and its
 comments. A running `serve` takes the change up with no restart. Every browser is a device of its
 own, `web-<8 hex of its key's SHA-256>`, with its own grant ([devices.md](devices.md)).
@@ -75,7 +75,7 @@ with its nameplate and key as lower-case hex:
 
 A browser already paired that manages devices can invite another browser the same way: it makes
 a code, sends the daemon its nameplate and key over its own stream
-(`_ai.localix/devices/invite`, [protocol.md](protocol.md#_ailocalixdevicesinvite)), and the new
+(`_ai.localix/devices/invite`, [protocol.md](protocol.md#ai-localix-devices-invite)), and the new
 browser pairs with the code within ten minutes.
 
 ## `POST /daemon/pair`

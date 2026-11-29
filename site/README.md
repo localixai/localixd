@@ -28,8 +28,10 @@ npm run sync         # the template's changes since sitekit.synced, as a patch
   card that quotes it links to that file. After a run that moves one, change it here in the same
   commit; never type one that no result holds.
 - **The words** are the README's: a change of a command or a claim there changes `landing.ts`.
-- **The docs** are the repository's `docs/` and `llms.txt`; the site links to them on GitHub and
-  has no docs pages of its own, so the template's docs engine builds no `/docs`.
+- **The docs** are `content/docs/`, published at `/docs` by the template's docs engine. Every
+  `json`, `jsonl` and `toml` example in them is checked against the protocol's schemas by
+  `cargo test -p localixd-conformance --test docs` from the repository's root; `docs/` at the root
+  keeps only `development.md`, for people working on localixd.
 - **The hero's film** is a real session recorded with asciinema, never staged or edited by hand;
   to change it, record again (`recording/take.sh`, [recording/README.md](recording/README.md)).
 

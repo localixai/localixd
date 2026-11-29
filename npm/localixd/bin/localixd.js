@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `localixd` command of the npm package `localixd` (docs/running.md, "Install"). It finds
+// The `localixd` command of the npm package `localixd` (site/content/docs/running.md, "Install"). It finds
 // this system's executable in the platform package `@localix-ai/localixd-<os>-<arch>`, an
 // optional dependency npm installs only where its `os` and `cpu` match, and runs it with this
 // process's arguments and stdio. It ends as the executable ends: with its exit code, or by the

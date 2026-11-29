@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs localixd for this user on this computer (macOS or Linux, arm64 or x86_64, glibc or
-# musl), with no sudo (docs/running.md, "Install"):
+# musl), with no sudo (site/content/docs/running.md, "Install"):
 #
 #   curl -fsSL https://dl.localix.ai/install.sh | sh
 #   curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --version=0.1.0

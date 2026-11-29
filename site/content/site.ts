@@ -4,7 +4,7 @@ import type { SiteConfig } from '@/shared/config';
 // repository, how the daemon is installed.
 const GITHUB = 'https://github.com/localixai/localixd';
 const URL = 'https://localixd.localix.ai';
-const DOCS = `${GITHUB}/blob/main/docs`;
+const DOCS = '/docs';
 const DESCRIPTION =
   'localixd runs on your machine and puts all your coding agents behind one endpoint, with the sign-ins and plans you already have. Connect from an editor, or from a phone or a browser over a link encrypted end to end.';
 
@@ -26,7 +26,7 @@ const site: SiteConfig = {
   },
   bar: {
     links: [
-      { label: 'Docs', href: `${DOCS}/quickstart.md` },
+      { label: 'Docs', href: DOCS },
       { label: 'Why', href: '/#loop-title' },
       { label: 'GitHub', href: GITHUB },
     ],
@@ -37,7 +37,7 @@ const site: SiteConfig = {
   footer: {
     note: 'localixd is MIT-licensed.',
     links: [
-      { label: 'Docs', href: `${DOCS}/quickstart.md` },
+      { label: 'Docs', href: DOCS },
       { label: 'GitHub', href: GITHUB },
       { label: 'Changelog', href: `${GITHUB}/blob/main/CHANGELOG.md` },
       { label: 'License', href: `${GITHUB}/blob/main/LICENSE` },

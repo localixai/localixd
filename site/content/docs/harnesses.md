@@ -8,7 +8,7 @@ daemon names a harness, so adding one never changes the daemon or a client (D1 i
 
 A person adding agents and an author whose agent should run behind localixd both start here. Clients
 see a harness only as an id, a name and an icon
-([protocol.md](protocol.md#_ailocalixharnesseslist)).
+([protocol.md](protocol.md#ai-localix-harnesses-list)).
 
 ## Where harnesses come from
 
@@ -217,7 +217,7 @@ background = { field = ["rawOutput", "status"], is = ["running_in_background"] }
 ```
 
 Each update these rules match carries `ai.localix/subagent` in its own `_meta`
-([protocol.md](protocol.md#_meta-keys)); `unguardedModes` puts `ai.localix/approvals: false` on
+([protocol.md](protocol.md#meta-keys)); `unguardedModes` puts `ai.localix/approvals: false` on
 those values of the harness's `mode` option wherever the daemon presents a session's options.
 
 ### `sessionsAt`

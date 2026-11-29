@@ -1,7 +1,7 @@
 //! The documentation's examples held to what they show (map LXD-010): every fenced `json`,
-//! `jsonl` and `toml` block of `docs/*.md` names in its info string what it is, and is checked
-//! as that, so a page cannot drift from the wire it documents. An example that does not hold, and
-//! a block that names nothing this test knows, fail it.
+//! `jsonl` and `toml` block of the docs (`site/content/docs/*.md`, `docs/*.md`) names in its info
+//! string what it is, and is checked as that, so a page cannot drift from the wire it documents.
+//! An example that does not hold, and a block that names nothing this test knows, fail it.
 //!
 //! What a fence may say after its language:
 //!
@@ -164,19 +164,32 @@ fn interop(pointer: &str, body: &str) -> Vec<String> {
     }
 }
 
+/// Where the pages are: the site's docs (what people read at localixd.localix.ai/docs) and the
+/// repository's own (`docs/development.md`).
+const DOCS: [&str; 2] = ["site/content/docs", "docs"];
+
 /// Every checked block of every page, and what is wrong with each.
 fn every_block() -> (usize, Vec<String>) {
-    let docs = root().join("docs");
-    let mut pages: Vec<PathBuf> = std::fs::read_dir(&docs)
-        .unwrap_or_else(|error| panic!("{}: {error}", docs.display()))
-        .map(|entry| entry.unwrap().path())
+    let mut pages: Vec<PathBuf> = DOCS
+        .iter()
+        .flat_map(|folder| {
+            let folder = root().join(folder);
+            std::fs::read_dir(&folder)
+                .unwrap_or_else(|error| panic!("{}: {error}", folder.display()))
+                .map(|entry| entry.unwrap().path())
+                .collect::<Vec<_>>()
+        })
         .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
         .collect();
     pages.sort();
     let mut checked = 0;
     let mut failures = Vec::new();
     for page in pages {
-        let name = page.file_name().unwrap().to_string_lossy().into_owned();
+        let name = page
+            .strip_prefix(root())
+            .unwrap_or(&page)
+            .to_string_lossy()
+            .into_owned();
         let text = std::fs::read_to_string(&page).unwrap();
         for block in fences::blocks(&text) {
             if !["json", "jsonl", "toml"].contains(&block.lang.as_str()) {
@@ -184,7 +197,7 @@ fn every_block() -> (usize, Vec<String>) {
             }
             checked += 1;
             for failure in check(&block) {
-                failures.push(format!("docs/{name}:{}: {failure}", block.line));
+                failures.push(format!("{name}:{}: {failure}", block.line));
             }
         }
     }

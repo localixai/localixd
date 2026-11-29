@@ -1,4 +1,4 @@
-//! A link whose service end went away without telling (docs/link.md, "Liveness"): silence with
+//! A link whose service end went away without telling (site/content/docs/link.md, "Liveness"): silence with
 //! no FIN is found within the 60 s the daemon allows, a FIN with no close frame at once, and
 //! either way the daemon dials again and `link.status.json` says why it went down.
 

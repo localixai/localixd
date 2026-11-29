@@ -1,4 +1,4 @@
-//! Opening a session with no need of its history (docs/protocol.md "Opening a session again",
+//! Opening a session with no need of its history (site/content/docs/protocol.md "Opening a session again",
 //! the first row): a `session/resume` with no `replayFrom` gives every update from now on, and
 //! nothing of the history before it.
 

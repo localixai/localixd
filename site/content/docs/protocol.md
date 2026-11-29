@@ -306,7 +306,7 @@ harness again: it is answered as the first was, with the same `messageId`. A pro
 key gets one of the daemon's own. Either way the person's message, as the harness reports it,
 carries the key under `ai.localix/prompt`, so a client can match the echo to what it sent. A
 prompt needs `sessions.prompt`. The `_meta` keys on each update are described
-[below](#_meta-keys).
+[below](#meta-keys).
 
 ### Permissions
 
@@ -724,7 +724,7 @@ git would not take, or a path outside the root, is `-32602`.
 
 Each harness's plan usage, as the harness last said it in the `_meta` of its updates and answers,
 read at the places its definition's `limits` name
-([harnesses](harnesses.md#limits-usage-from-_meta)). A harness without `limits` is `unavailable`
+([harnesses](harnesses.md#limits-usage-from-meta)). A harness without `limits` is `unavailable`
 with the reason `not-supported`. The daemon reads no credential and calls no provider. `refresh`
 answers what the daemon holds now, with each figure's age and whether a window has reset since
 (`stale`). `watch` sends this connection `_ai.localix/usage/changed` whenever a figure changes or

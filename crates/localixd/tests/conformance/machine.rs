@@ -1,4 +1,4 @@
-//! The cases of the daemon's own methods on this machine (docs/protocol.md "Methods of the
+//! The cases of the daemon's own methods on this machine (site/content/docs/protocol.md "Methods of the
 //! extension"; Bun `daemon-files.test.ts`, `daemon-git.test.ts`, `daemon-ext-more.test.ts`,
 //! `daemon-ext.test.ts`): a folder's files listed, read, written, made, moved, deleted, searched
 //! and watched; a repository read and changed, each refusal with its kind; the machine's facts;

@@ -1,5 +1,5 @@
 //! `Noise_XXpsk3_25519_AESGCM_SHA256`: a browser and a daemon that share only a one-time code's
-//! pre-shared key pair (docs/link.md, "Pairing: `XXpsk3`", messages 1 to 3). Three messages:
+//! pre-shared key pair (site/content/docs/link.md, "Pairing: `XXpsk3`", messages 1 to 3). Three messages:
 //!
 //! ```text
 //! browser  XxInitiator --write_first--> XxAwaitingSecond --read_second--> XxConfirming

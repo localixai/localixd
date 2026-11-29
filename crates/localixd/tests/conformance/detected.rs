@@ -1,5 +1,5 @@
 //! Agents of the registry already installed, found at the start from the registry's cache with no
-//! network and no setting (docs/harnesses.md "Where harnesses come from"): what a client sees of
+//! network and no setting (site/content/docs/harnesses.md "Where harnesses come from"): what a client sees of
 //! them at `initialize`. The case's machine (`prepare`) has, first on PATH, a build under a
 //! compound name, an npm global install through its link into `node_modules`, a plain word outside
 //! its maker's folder (not taken), two more entries that would run the same build (one kept: the
@@ -120,7 +120,7 @@ pub(crate) fn harnesses_detected_from_cache(daemon: &mut Daemon) -> Outcome {
     )
 }
 
-/// `_ai.localix/harnesses/refresh` (docs/harnesses.md "`requires`, states and versions"): checked
+/// `_ai.localix/harnesses/refresh` (site/content/docs/harnesses.md "`requires`, states and versions"): checked
 /// again with nothing new, nothing changed; then an agent of the registry installed here since the
 /// start (its build on PATH, the registry's cache naming it; the registry itself unreachable, so
 /// the cache is what is read) is found by the next refresh: every client is told

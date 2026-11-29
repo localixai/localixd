@@ -1,4 +1,4 @@
-//! A browser's side of a link stream, as the web speaks it (docs/link.md, "End to end"): `XXpsk3`
+//! A browser's side of a link stream, as the web speaks it (site/content/docs/link.md, "End to end"): `XXpsk3`
 //! under a pairing code, pinning the daemon's static key once its first frame opens, `IK` to that
 //! key with `initialize` in message 1, then ACP sealed one message a frame.
 //! Every message it opens is checked against the ACP v2 schema and kept for the trace.

@@ -1,4 +1,4 @@
-//! The cases of ACP v1 (docs/versions.md): a v1 client served in v1 through the daemon's
+//! The cases of ACP v1 (site/content/docs/versions.md): a v1 client served in v1 through the daemon's
 //! translator, and a harness that answers v1 driven through it. Every message to and from a v1
 //! client is held to `v1.schema.json` (the [`Daemon`]'s version, chosen by the case's
 //! `initialize`), every message to a v2 client to v2's. A v1 client's requests are the SDK's

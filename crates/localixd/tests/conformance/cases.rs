@@ -1,4 +1,4 @@
-//! The cases, each the behaviour `docs/protocol.md`, "Sessions", states, written
+//! The cases, each the behaviour `site/content/docs/protocol.md`, "Sessions", states, written
 //! as a client would check it; the recorded trace then holds every byte of it.
 
 // The access cases live in `access.rs`; the macro in `conformance.rs` finds every case here.
@@ -133,7 +133,7 @@ const LIST_IDS: &[&str] = &[
 ];
 
 /// `session/new` in the one harness: it reaches the fake agent and its answer comes back under the
-/// daemon's own session id, with `ai.localix/harness` naming the harness (docs/protocol.md
+/// daemon's own session id, with `ai.localix/harness` naming the harness (site/content/docs/protocol.md
 /// "Starting one"); the list hears of the session (`_ai.localix/sessions/changed`) before the
 /// answer.
 pub(crate) fn session_new_through_harness(daemon: &mut Daemon) -> Outcome {
@@ -170,7 +170,7 @@ fn work(daemon: &Daemon) -> String {
 
 /// The first `session/list` of a daemon: the harness is read now and the page does not wait for
 /// it (`partial`, `pending: ["fake"]`); once its read ends the client hears
-/// `_ai.localix/sessions/pending` with nothing left, and the next page is whole (docs/protocol.md
+/// `_ai.localix/sessions/pending` with nothing left, and the next page is whole (site/content/docs/protocol.md
 /// "The list").
 pub(crate) fn session_list_partial_then_pending(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;

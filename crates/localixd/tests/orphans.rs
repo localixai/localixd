@@ -1,5 +1,5 @@
 //! Nothing a daemon killed with SIGKILL started outlives the next daemon's start on the same folder
-//! (docs/harnesses.md "How a harness runs"): a harness that ignores its input, with a child in its
+//! (site/content/docs/harnesses.md "How a harness runs"): a harness that ignores its input, with a child in its
 //! group, is left running by the killed daemon, and the next daemon stops that group. A group whose
 //! id now belongs to an unrelated process (its leader started at another moment than the one
 //! recorded) is left alone.

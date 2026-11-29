@@ -1,4 +1,4 @@
-//! A relay that tampers, or holds a stolen credential, is found out (docs/link.md, "What the
+//! A relay that tampers, or holds a stolen credential, is found out (site/content/docs/link.md, "What the
 //! relay sees", "Close codes"), and what it carries stays sealed.
 
 use crate::rig::{LINK_WITHIN, Rig};

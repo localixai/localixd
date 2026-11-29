@@ -1,6 +1,6 @@
 #!/bin/sh
 # install.sh run as a person runs it, against releases in a `file://` folder made here: no
-# network, nothing on PATH but the system's (docs/running.md, "Install"; scripts/check's `install`).
+# network, nothing on PATH but the system's (site/content/docs/running.md, "Install"; scripts/check's `install`).
 #
 #   scripts/install-test
 #

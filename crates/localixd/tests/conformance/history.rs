@@ -1,4 +1,4 @@
-//! The sessions' history cases (docs/protocol.md "`_ai.localix/session/history`"): a page asked
+//! The sessions' history cases (site/content/docs/protocol.md "`_ai.localix/session/history`"): a page asked
 //! before a mark of no book the daemon keeps is answered `expired`, so the client opens the session
 //! again.
 

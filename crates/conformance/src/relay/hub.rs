@@ -1,6 +1,6 @@
 //! The relay's one owner of its state (P2 holds in test code too: no lock): every socket's thread
 //! and every ask of a case is a message to this thread, and each ask is answered on its own
-//! channel. It routes as the api does (docs/link.md, "Streams and the spare"): a browser's stream binds the spare when
+//! channel. It routes as the api does (site/content/docs/link.md, "Streams and the spare"): a browser's stream binds the spare when
 //! one is held, else is asked of a link (`{"open": "<id>"}`) and joined when the daemon dials it.
 
 use super::{Closed, Dial, Received, Seen, Tamper};

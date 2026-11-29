@@ -12,7 +12,7 @@ localixd link XXXX-XXXX-XXXX --service https://remote.example.com  # as "Add a m
 tmux new -d -s localixd localixd serve
 ```
 
-To build it yourself instead, see the [README](../README.md#building-from-source). The daemon is one static executable for macOS and
+To build it yourself instead, see the [README](https://github.com/localixai/localixd/blob/main/README.md#building-from-source). The daemon is one static executable for macOS and
 Linux, arm64 and x86_64, on glibc or musl.
 
 With Node 18 or newer, `npx localixd <command>` runs it and `npm i -g localixd` installs it.

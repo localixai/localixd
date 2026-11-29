@@ -1,5 +1,5 @@
 //! The harnesses' process groups, kept on disk so that none outlives a daemon killed with SIGKILL
-//! (docs/harnesses.md "How a harness runs"; no `PR_SET_PDEATHSIG`, which needs `unsafe`: P5). Each
+//! (site/content/docs/harnesses.md "How a harness runs"; no `PR_SET_PDEATHSIG`, which needs `unsafe`: P5). Each
 //! running daemon keeps its own file, `harness-groups/<pid>.json` in its folder (0600, written
 //! whole and renamed into place): its own pid and start time, and each group it started with its
 //! leader's start time. A daemon of the same folder may run beside it (`serve` and

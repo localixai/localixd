@@ -109,7 +109,7 @@ fn the_core_answer_is_said_as_v1_with_the_v1_markers_read_backwards() {
     );
 }
 
-/// The extension's advertisement crosses where each version puts it (docs/protocol.md "The
+/// The extension's advertisement crosses where each version puts it (site/content/docs/protocol.md "The
 /// extension"): a v1 client's `clientCapabilities._meta` becomes v2's `capabilities._meta`, which
 /// the core reads to decide whether the client is sent `_ai.localix/*` notifications, and the
 /// core's `capabilities._meta` becomes v1's `agentCapabilities._meta`.

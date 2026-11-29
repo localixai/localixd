@@ -1,5 +1,5 @@
 //! The session list, as the Bun daemon's `daemon-session-index.test.ts` and
-//! `daemon-session-list.test.ts` hold it (docs/protocol.md "The list"), on the core alone: listed
+//! `daemon-session-list.test.ts` hold it (site/content/docs/protocol.md "The list"), on the core alone: listed
 //! from memory, a slow harness pending and then told, a project's folder, outside writes read
 //! again and quiet, a client that comes back; and the list patched from its changes equal to a
 //! fresh one and to the harnesses' own sessions after any sequence of events (V1).

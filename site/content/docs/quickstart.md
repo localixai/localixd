@@ -5,7 +5,7 @@ agent of your own behind it. Each links to the page with the whole story.
 
 ## Connect a client
 
-Install the daemon and add an agent ([README](../README.md#quick-start)), then start `localixd acp`
+Install the daemon and add an agent ([README](https://github.com/localixai/localixd/blob/main/README.md#quick-start)), then start `localixd acp`
 as a child process and speak ACP v2 on its stdin and stdout, one JSON message a line. A whole client
 in Python, which prints the agent's reply and allows each permission once:
 

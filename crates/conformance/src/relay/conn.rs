@@ -1,5 +1,5 @@
 //! One socket of the fake relay, on a thread of its own: the request routed as the api routes it
-//! (docs/link.md, "The parts"), then, once upgraded, its WebSocket read and written by this
+//! (site/content/docs/link.md, "The parts"), then, once upgraded, its WebSocket read and written by this
 //! thread alone, told what to do by the hub, pinged when quiet as the api pings.
 
 use super::http::{Head, answer, machine, switch};
@@ -13,7 +13,7 @@ use tungstenite::protocol::frame::CloseFrame;
 use tungstenite::protocol::{Role, WebSocket};
 use tungstenite::{Error, Message};
 
-/// The api pings a socket quiet for this long (docs/link.md, "Liveness").
+/// The api pings a socket quiet for this long (site/content/docs/link.md, "Liveness").
 const PING_AFTER: Duration = Duration::from_secs(24);
 /// How long one read waits before the thread looks at its commands again.
 const READ_STEP: Duration = Duration::from_millis(10);

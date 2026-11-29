@@ -77,7 +77,7 @@ pub(crate) fn initialize(
     }
     let info = Implementation::new(NAME, env!("CARGO_PKG_VERSION"));
     // The extension advertised, so the daemon sends the `_ai.localix/*` notifications the run waits
-    // for (`_ai.localix/sessions/pending`): `ai.localix/protocol` (docs/protocol.md "The
+    // for (`_ai.localix/sessions/pending`): `ai.localix/protocol` (site/content/docs/protocol.md "The
     // extension").
     let capabilities = ClientCapabilities::new().meta(advertisement());
     let initialize = InitializeRequest::new(ProtocolVersion::V2, info).capabilities(capabilities);

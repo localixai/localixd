@@ -1,4 +1,4 @@
-//! A folder's files, layer 1 and sans-IO (AGENTS.md R2, P1): the rules of `docs/protocol.md`,
+//! A folder's files, layer 1 and sans-IO (AGENTS.md R2, P1): the rules of `site/content/docs/protocol.md`,
 //! "Methods of the extension" (`_ai.localix/files/*`), with the reading, the watching and git left
 //! to the adapters (`localixd-fs`, `localixd-process`), which this crate never names.
 //!

@@ -6,6 +6,12 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- The documentation is on the site, https://localixd.localix.ai/docs, with a menu and search;
+  its pages moved from `docs/` to `site/content/docs/` and every example in them is still checked
+  against the schemas. `docs/development.md` stays in the repository.
+
 ## [0.1.1] - 2026-11-30
 
 ### Added

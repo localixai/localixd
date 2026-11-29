@@ -5,8 +5,7 @@ import type { Block, Card, LandingContent, Media, Tone } from '@/shared/config';
 // hero's film is a real session recorded with asciinema (public/demo.cast; how it is made and
 // re-made: ../recording/README.md).
 const GITHUB = 'https://github.com/localixai/localixd';
-const BLOB = `${GITHUB}/blob/main`;
-const DOCS = `${BLOB}/docs`;
+const DOCS = '/docs';
 
 const shell = (text: string): Block => ({ lang: 'shell', text });
 const out = (text: string, tone: Tone = 'dim'): Block => ({ out: text, tone });
@@ -17,7 +16,7 @@ const CARDS: Card[] = [
     tag: 'Why',
     title: 'One endpoint for every agent',
     text: 'A client connects once and reaches every agent you added. Adding another agent changes nothing in the client, which only gets a new name and icon to show.',
-    links: [{ label: 'Agents', href: `${DOCS}/harnesses.md` }],
+    links: [{ label: 'Agents', href: `${DOCS}/harnesses` }],
     media: terminal([
       shell(
         '$ localixd harness add claude-acp   # Claude Code\n$ localixd harness add codex-acp    # Codex\n$ localixd harness available        # every other agent the ACP registry lists',
@@ -28,13 +27,13 @@ const CARDS: Card[] = [
     tag: 'Why',
     title: 'Your machine, your sign-ins',
     text: 'The agents run as you, with the logins and plans you already pay for. Each session stays where its agent keeps it. The daemon remembers which session belongs to which agent, the titles you gave and each agent\'s last options, and keeps no conversation.',
-    links: [{ label: 'Quick start', href: `${DOCS}/quickstart.md` }],
+    links: [{ label: 'Quick start', href: `${DOCS}/quickstart` }],
   },
   {
     tag: 'Why',
     title: 'Any device, encrypted end to end',
     text: 'A phone or a browser reaches the machine through a relay that passes along bytes it cannot read. The daemon dials out to the service you name, so the machine needs no open port.',
-    links: [{ label: 'The link', href: `${DOCS}/link.md` }],
+    links: [{ label: 'The link', href: `${DOCS}/link` }],
     media: terminal([
       shell('$ localixd link XXXX-XXXX-XXXX --service https://remote.example.com\n$ localixd serve'),
       out('# the code is the one the service shows when you add a machine'),
@@ -44,7 +43,7 @@ const CARDS: Card[] = [
     tag: 'Why',
     title: 'Access per device',
     text: 'Each device has its own grant: a profile, the folders and agents it may see, what it may do and what it must ask for. A grant is read on every call, and a revoked device loses its connections at once.',
-    links: [{ label: 'The protocol', href: `${DOCS}/protocol.md` }],
+    links: [{ label: 'The protocol', href: `${DOCS}/protocol` }],
     media: terminal([
       shell(
         '$ localixd devices add            # a code for one more browser\n$ localixd devices set <id> ...    # its profile, folders, agents\n$ localixd devices revoke <id>     # its connections close',
@@ -59,13 +58,13 @@ const CARDS: Card[] = [
   {
     tag: 'Docs',
     title: 'The documentation',
-    text: 'The docs live in the repository next to the code: the quick start, the protocol a client speaks and what localixd adds to it, how to add an agent, and how the link to a service is encrypted. `llms.txt` holds the same for a model.',
+    text: 'The docs: the quick start, the protocol a client speaks and what localixd adds to it, how to add an agent, and how the link to a service is encrypted. `llms.txt` holds the same for a model.',
     links: [
-      { label: 'Quick start', href: `${DOCS}/quickstart.md` },
-      { label: 'Protocol', href: `${DOCS}/protocol.md` },
-      { label: 'Agents', href: `${DOCS}/harnesses.md` },
-      { label: 'The link', href: `${DOCS}/link.md` },
-      { label: 'llms.txt', href: `${BLOB}/llms.txt` },
+      { label: 'Quick start', href: `${DOCS}/quickstart` },
+      { label: 'Protocol', href: `${DOCS}/protocol` },
+      { label: 'Agents', href: `${DOCS}/harnesses` },
+      { label: 'The link', href: `${DOCS}/link` },
+      { label: 'llms.txt', href: '/llms.txt' },
     ],
   },
 ];
@@ -105,7 +104,7 @@ const landing: LandingContent = {
       },
     ],
     links: [
-      { label: 'Read the quick start', href: `${DOCS}/quickstart.md` },
+      { label: 'Read the quick start', href: `${DOCS}/quickstart` },
       { label: 'Source on GitHub', href: GITHUB },
     ],
   },

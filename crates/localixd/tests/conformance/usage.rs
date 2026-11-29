@@ -1,4 +1,4 @@
-//! The cases of the usage family (docs/protocol.md "`_ai.localix/usage/list`"): the conformance
+//! The cases of the usage family (site/content/docs/protocol.md "`_ai.localix/usage/list`"): the conformance
 //! home's harness has no `limits`, so it is listed `unavailable`, `not-supported`; a watch, a
 //! refresh (which reads nothing and answers what the board holds) and an unwatch answer, and
 //! parameters the contract does not allow are refused. A harness that says its usage is

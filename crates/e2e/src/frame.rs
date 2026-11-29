@@ -16,7 +16,7 @@ use crate::codec::{Body, Deflater, Inflater};
 use crate::error::{E2eError, Failure};
 
 /// The largest body, before compression: a frame of it, flags and tag included, is exactly the
-/// relay's limit on a message (32 MiB, docs/link.md, "Streams and the spare").
+/// relay's limit on a message (32 MiB, site/content/docs/link.md, "Streams and the spare").
 pub const MAX_BODY_BYTES: usize = 32 * 1024 * 1024 - 1 - TAG_BYTES;
 /// Each direction calls Noise's `Rekey()` after every this many messages.
 pub const REKEY_EVERY: NonZeroU64 = match NonZeroU64::new(1 << 20) {

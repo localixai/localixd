@@ -4,10 +4,4 @@
 
 A daemon from Localix Lab: one Rust executable for macOS and Linux, MIT licensed. It speaks ACP v2, and v1 through a translator at the edge. The agents are the ones the person adds (`localixd harness add claude-acp`, `codex-acp`, or any agent of the ACP registry). A client runs `localixd acp` on the same machine, or reaches the machine through a service it is linked to (`localixd link <code> --service <url>`) over an end-to-end encrypted relay. Each device has its own grant, read on every call. Install it with `curl -fsSL https://dl.localix.ai/install.sh | sh`, or run it with Node 18 or newer as `npx localixd <command>` (`npm i -g localixd` installs it). The source is at https://github.com/localixai/localixd and the site at https://localixd.localix.ai.
 
-## Docs
-
-- [Quick start](https://github.com/localixai/localixd/blob/main/docs/quickstart.md)
-- [The protocol](https://github.com/localixai/localixd/blob/main/docs/protocol.md): ACP as localixd speaks it, and its `_ai.localix/*` extension
-- [Agents](https://github.com/localixai/localixd/blob/main/docs/harnesses.md): adding and checking the agents it runs
-- [The link](https://github.com/localixai/localixd/blob/main/docs/link.md): the link to a service and end-to-end encryption
-- [llms.txt in the repository](https://github.com/localixai/localixd/blob/main/llms.txt)
+The repository's own llms.txt, with every page and what it covers: https://github.com/localixai/localixd/blob/main/llms.txt

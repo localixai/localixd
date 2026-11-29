@@ -1,5 +1,5 @@
 //! `Noise_IK_25519_AESGCM_SHA256`: a browser opens a stream to a daemon whose static key it
-//! pinned (docs/link.md, "Opening: IK", messages 1 and 2). Two messages, each a state:
+//! pinned (site/content/docs/link.md, "Opening: IK", messages 1 and 2). Two messages, each a state:
 //!
 //! ```text
 //! browser  IkInitiator --write_first--> IkAwaitingAnswer --read_answer--> Session

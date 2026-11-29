@@ -14,13 +14,13 @@ Everything the daemon adds to ACP is under methods `_ai.localix/*` and `_meta` k
 
 ## Docs
 
-- [Quick start](docs/quickstart.md): a Python client of about 30 lines with the exact stdio transcript, the minimum relay service, your own harness.
-- [Running localixd](docs/running.md): what `install.sh` checks, `serve` and `acp`, the daemon's folder and every file in it, the log, every command.
-- [Client protocol](docs/protocol.md): connecting, initialize and versions, the extension, sessions (new, model select and moves, prompt and turn, permissions, cancel, list, resume and replay, close), devices and grants, every `_ai.localix/*` method and notification, every `ai.localix/*` key, errors, and what the contract names that the daemon does not serve yet.
-- [Link protocol](docs/link.md): pairing codes, `POST /daemon/pair`, the link and stream sockets, the spare, liveness, Noise handshakes, sealed frames, close codes, the interop vectors, what the relay sees.
-- [Harnesses](docs/harnesses.md): adding agents from the ACP registry, every key of `harnesses.toml`, `limits` for usage, `sessionsAt`, icons, what the daemon asks of an agent, v1 agents.
-- [Devices and access](docs/devices.md): which device a connection is, `access.toml`, asks, the `devices` commands.
-- [ACP versions](docs/versions.md): the ACP v1 and v2 mapping, method by method, update by update, capabilities, errors, what a v1 party loses.
+- [Quick start](https://localixd.localix.ai/docs/quickstart): a Python client of about 30 lines with the exact stdio transcript, the minimum relay service, your own harness.
+- [Running localixd](https://localixd.localix.ai/docs/running): what `install.sh` checks, `serve` and `acp`, the daemon's folder and every file in it, the log, every command.
+- [Client protocol](https://localixd.localix.ai/docs/protocol): connecting, initialize and versions, the extension, sessions (new, model select and moves, prompt and turn, permissions, cancel, list, resume and replay, close), devices and grants, every `_ai.localix/*` method and notification, every `ai.localix/*` key, errors, and what the contract names that the daemon does not serve yet.
+- [Link protocol](https://localixd.localix.ai/docs/link): pairing codes, `POST /daemon/pair`, the link and stream sockets, the spare, liveness, Noise handshakes, sealed frames, close codes, the interop vectors, what the relay sees.
+- [Harnesses](https://localixd.localix.ai/docs/harnesses): adding agents from the ACP registry, every key of `harnesses.toml`, `limits` for usage, `sessionsAt`, icons, what the daemon asks of an agent, v1 agents.
+- [Devices and access](https://localixd.localix.ai/docs/devices): which device a connection is, `access.toml`, asks, the `devices` commands.
+- [ACP versions](https://localixd.localix.ai/docs/versions): the ACP v1 and v2 mapping, method by method, update by update, capabilities, errors, what a v1 party loses.
 - [Development](docs/development.md): the crates and their layers, the checks, the contract and conformance, the live check, a release and its files.
 
 ## Schemas and vectors

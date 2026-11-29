@@ -1,4 +1,4 @@
-//! Opening a session with its newest turns first (docs/protocol.md "Opening a session again", the
+//! Opening a session with its newest turns first (site/content/docs/protocol.md "Opening a session again", the
 //! `_ai.localix/tail` row): `replayFrom: { type: '_ai.localix/tail', turns?, bytes? }` gives the
 //! newest part of the history, then `replay_complete` with the cursor and `ai.localix/history`.
 //!

@@ -1,4 +1,4 @@
-//! Pairing and opening over the link (docs/link.md, "Pairing codes", "`POST /daemon/pair`",
+//! Pairing and opening over the link (site/content/docs/link.md, "Pairing codes", "`POST /daemon/pair`",
 //! "Pairing: `XXpsk3`", "Opening: `IK`"): a code links the machine and pairs the browser that
 //! made it, the key it pinned opens every later stream, a code pairs once, and a revoked device is
 //! closed.

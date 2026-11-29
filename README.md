@@ -52,7 +52,7 @@ npx localixd --version   # runs it without installing
 npm i -g localixd        # installs the localixd command
 ```
 
-What the script checks and where it puts things: [Running localixd](docs/running.md#install).
+What the script checks and where it puts things: [Running localixd](https://localixd.localix.ai/docs/running#install).
 
 **2. Add your agents:**
 
@@ -98,29 +98,29 @@ tmux new -d -s localixd localixd serve
 
 | From                             | How                                                                                            | Read                                                                                  |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
-| a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](docs/link.md#commands), [Devices](docs/devices.md)                             |
-| your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
+| an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](https://localixd.localix.ai/docs/running#running-it)                                                 |
+| a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](https://localixd.localix.ai/docs/link#commands), [Devices](https://localixd.localix.ai/docs/devices)                             |
+| your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](https://localixd.localix.ai/docs/quickstart), [Protocol](https://localixd.localix.ai/docs/protocol), [Link](https://localixd.localix.ai/docs/link) |
 
 Clients and agents may each speak ACP v2 or v1, on a connection of their own; the daemon
-translates between them ([ACP versions](docs/versions.md)). Besides sessions, a client can read
+translates between them ([ACP versions](https://localixd.localix.ai/docs/versions)). Besides sessions, a client can read
 the machine's files and git and each agent's plan usage through the daemon's own methods.
 
 ## Documentation
 
 | Page                                  | What it holds                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
-| [Running localixd](docs/running.md)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
-| [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
-| [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
-| [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key                  |
-| [ACP versions](docs/versions.md)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
-| [Link protocol](docs/link.md)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
+| [Quick start](https://localixd.localix.ai/docs/quickstart)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
+| [Running localixd](https://localixd.localix.ai/docs/running)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
+| [Harnesses](https://localixd.localix.ai/docs/harnesses)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
+| [Devices and access](https://localixd.localix.ai/docs/devices) | which device a connection is, `access.toml`, pairing and revoking devices                          |
+| [Client protocol](https://localixd.localix.ai/docs/protocol)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key                  |
+| [ACP versions](https://localixd.localix.ai/docs/versions)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
+| [Link protocol](https://localixd.localix.ai/docs/link)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
 | [Development](docs/development.md)    | the crates and their layers, the checks, conformance, the live check, a release                    |
 
 [`llms.txt`](llms.txt) is the same in one file for an agent. Every JSON and TOML example in
-`docs/` is checked against the official ACP schema of its version, `ai.localix.schema.json` or the
+the docs is checked against the official ACP schema of its version, `ai.localix.schema.json` or the
 daemon's own configuration reader by `cargo test -p localixd-conformance --test docs`.
 
 ## Building from source

@@ -1,4 +1,4 @@
-//! The access cases (docs/devices.md, AGENTS.md S1, S2, D4): a method refused for a device's
+//! The access cases (site/content/docs/devices.md, AGENTS.md S1, S2, D4): a method refused for a device's
 //! profile, an asked capability with nobody to ask, a folder outside the device's folders (as
 //! written, or through a link), a relative folder and the daemon's own folder. The one client of a
 //! case is `local` on stdio; `access.toml` (`prepare`) narrows it.

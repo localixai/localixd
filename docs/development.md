@@ -68,7 +68,7 @@ The wire the daemon speaks is held by three files: the official ACP v2 schema
 against the schema of its connection's version and compare the whole conversation with its
 recorded trace in `crates/localixd/tests/conformance/traces/` (V3 in `AGENTS.md`).
 
-Every fenced `json`, `jsonl` and `toml` example in `docs/` names in its info string what it is
+Every fenced `json`, `jsonl` and `toml` example in the docs (`site/content/docs/` and `docs/`) names in its info string what it is
 (`json acp-v2`, `jsonl acp-v1`, `json localix <shape>`, `json link <shape>`,
 `json interop <pointer>`, `toml harnesses`, `toml daemon`, `toml access`) and is checked as that by
 `cargo test -p localixd-conformance --test docs`. An example that does not hold fails the test.
