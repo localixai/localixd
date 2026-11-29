@@ -1,0 +1,3 @@
+# One style: 100 columns, as the rest of the lab's code.
+max_width = 100
+edition = "2024"

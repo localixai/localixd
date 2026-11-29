@@ -1,0 +1,128 @@
+//! `session/options` (unstable ACP v2): the options a session would start with, without making or
+//! opening one, and touching no session (no update, no list entry). For a new session it is what
+//! `session/new` there would answer: the daemon's picker, the harness of `_meta`
+//! `ai.localix/harness` (else the default) first, and that harness's other options. A harness that
+//! advertised `session.options` this run is asked for its folder, and what it answers is learned
+//! for every picker; any other is answered from what the daemon learned of it (this run, or an
+//! earlier one's facts, D5), as ACP lets a snapshot answer. With a `sessionId` it is what opening
+//! that session would give: a live one's options, else its harness's as last learned, `-32002`
+//! for a session the daemon does not know. Each device is shown the picker it may use (S1).
+
+use localixd_contracts::acp::{Error, SessionOptionsRequest};
+use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::{HARNESS, HarnessPick};
+use localixd_contracts::store::SessionRecord;
+use serde_json::{Map, Value, json};
+
+use super::{Sessions, Wait, Waiting, picker};
+use crate::World;
+use crate::effect::StoreCall;
+use crate::machine::{self, Caller};
+
+impl Sessions {
+    /// The folder is real: the options of a new session in it, or of the session named.
+    pub(super) fn options_of(
+        &mut self,
+        world: &mut World,
+        from: Caller,
+        request: &SessionOptionsRequest,
+    ) {
+        let folder: &std::path::Path = request.cwd.as_ref();
+        let cwd = folder.to_string_lossy().into_owned();
+        if let Some(id) = request.session_id.as_ref().map(super::ours) {
+            if self.live.get(&id).is_some() {
+                let mut state = self.state_for(world, &id, from.conn);
+                if let Some(state) = state.as_object_mut() {
+                    state.remove("_meta");
+                }
+                return world.answer(from.conn, from.req, Ok(state));
+            }
+            let waiting = machine::Waiting::Sessions(Waiting(Wait::OptionsOf {
+                from,
+                id: id.clone(),
+            }));
+            world.store(StoreCall::Get(id), waiting);
+            return;
+        }
+        let picked = request
+            .meta
+            .as_ref()
+            .and_then(|meta| meta.get(HARNESS).cloned())
+            .and_then(|pick| serde_json::from_value::<HarnessPick>(pick).ok())
+            .map(|pick| pick.id);
+        let Some(harness) = picked.or_else(|| world.pool().default_harness().cloned()) else {
+            let error = Error::invalid_params().data("no harness can run on this machine");
+            return world.answer(from.conn, from.req, Err(error));
+        };
+        if !world.pool().advertised(&harness, &["session", "options"]) {
+            let answer = self.offered(world, from.conn, (&harness, &cwd), true, None);
+            return world.answer(from.conn, from.req, Ok(answer));
+        }
+        let waiting = Wait::Optioned {
+            from,
+            harness: harness.clone(),
+            cwd: cwd.clone(),
+        };
+        let waiting = machine::Waiting::Sessions(Waiting(waiting));
+        if let Err(error) =
+            world.ask_harness(&harness, "session/options", json!({ "cwd": cwd }), waiting)
+        {
+            world.answer(from.conn, from.req, Err(error));
+        }
+    }
+
+    /// The harness said what a session in the folder would start with: learnt, then answered as
+    /// the daemon presents it.
+    pub(super) fn optioned(
+        &mut self,
+        world: &mut World,
+        from: Caller,
+        (harness, cwd): (&HarnessId, &str),
+        answer: &Value,
+    ) {
+        self.learn(world, harness, answer.get("configOptions"));
+        let commands = answer.get("availableCommands").cloned();
+        let answer = self.offered(world, from.conn, (harness, cwd), true, commands);
+        world.answer(from.conn, from.req, Ok(answer));
+    }
+
+    /// A session not live: its harness's options as last learned, the picker offering others
+    /// while it has had no turn there.
+    pub(super) fn options_of_record(
+        &mut self,
+        world: &mut World,
+        from: Caller,
+        id: &SessionId,
+        record: Option<SessionRecord>,
+    ) {
+        let Some(record) = record else {
+            let error = Error::session_not_found(id.as_str().to_owned());
+            return world.answer(from.conn, from.req, Err(error));
+        };
+        let place = (&record.harness, record.cwd.as_str());
+        let answer = self.offered(world, from.conn, place, !record.kept, None);
+        world.answer(from.conn, from.req, Ok(answer));
+    }
+
+    /// The answer: the picker and the harness's other options as `conn`'s device may use them in
+    /// `cwd`, and the commands the harness said, if it did.
+    fn offered(
+        &self,
+        world: &World,
+        conn: crate::ConnId,
+        (harness, cwd): (&HarnessId, &str),
+        switchable: bool,
+        commands: Option<Value>,
+    ) -> Value {
+        let known = self.learned.get(harness).map_or(&[][..], Vec::as_slice);
+        let options = picker::present(world.pool(), &self.learned, (harness, known), switchable);
+        let mut options = Value::Array(options);
+        picker::shown_to(world, conn, cwd, &mut options);
+        let mut answer = Map::new();
+        answer.insert("configOptions".to_owned(), options);
+        if let Some(commands) = commands.filter(Value::is_array) {
+            answer.insert("availableCommands".to_owned(), commands);
+        }
+        Value::Object(answer)
+    }
+}

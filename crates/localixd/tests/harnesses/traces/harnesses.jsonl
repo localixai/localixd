@@ -1,0 +1,1 @@
+{"code":0,"stdout":"* fake             Fake                 ready\n  absent           Absent agent         needs localixd-test-absent\n  old              Old                  ready\n","stderr":""}

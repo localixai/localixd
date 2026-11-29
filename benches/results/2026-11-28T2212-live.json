@@ -1,0 +1,164 @@
+{
+  "at": "2026-11-28T22:12:30Z",
+  "machine": {
+    "os": "macOS 26.6.2",
+    "kernel": "Darwin 25.6.0",
+    "cpu": "Apple M5",
+    "cores": 10,
+    "memoryGiB": 24
+  },
+  "daemon": "target/release/localixd",
+  "runs": [
+    {
+      "harness": "claude-acp",
+      "harnessName": "Claude Agent",
+      "harnessVersion": null,
+      "daemon": "localixd 0.1.0",
+      "model": "claude-acp/haiku",
+      "modelSet": "claude-acp/haiku",
+      "thoughtLevel": "default",
+      "timings": {
+        "initializeMs": 526.376625,
+        "newSessionMs": 968.775125,
+        "setModelMs": 30.433458,
+        "listMs": 13.570708000000002,
+        "resumeMs": 969.1726659999999
+      },
+      "memory": {
+        "idle": {
+          "daemonMib": 22.734,
+          "harnessesMib": 1.953,
+          "harnessProcesses": 1
+        },
+        "afterSession": {
+          "daemonMib": 24.5,
+          "harnessesMib": 646.187,
+          "harnessProcesses": 4
+        },
+        "afterTurns": {
+          "daemonMib": 16.062,
+          "harnessesMib": 2830.156,
+          "harnessProcesses": 4
+        }
+      },
+      "turns": [
+        {
+          "prompt": "Reply with exactly the word OK and nothing else.",
+          "firstChunkMs": 1013.720333,
+          "endMs": 1181.726458,
+          "stopReason": "end_turn",
+          "text": "OK"
+        },
+        {
+          "prompt": "Create a file named hello.txt in the current folder containing the single word hi. Do nothing else.",
+          "firstChunkMs": 3905.494417,
+          "endMs": 4017.1322920000002,
+          "stopReason": "end_turn",
+          "text": "I created `hello.txt` in the current folder with the word `hi` in it."
+        }
+      ],
+      "updates": {
+        "agent_message_chunk": 7,
+        "available_commands_update": 1,
+        "config_option_update": 3,
+        "cursor_update": 1,
+        "session_info_update": 1,
+        "state_update": 4,
+        "terminal_update": 4,
+        "tool_call_update": 4,
+        "usage_update": 8,
+        "user_message": 2
+      },
+      "toolCalls": 1,
+      "asks": 0,
+      "file": "hi",
+      "listed": true,
+      "usage": {
+        "harness": "claude-acp",
+        "state": "unavailable",
+        "reason": "not-supported",
+        "windows": [],
+        "checkedAt": "2026-11-28T22:12:37.129Z",
+        "ageMs": 0,
+        "stale": false
+      },
+      "resumed": true,
+      "findings": []
+    },
+    {
+      "harness": "codex-acp",
+      "harnessName": "Codex",
+      "harnessVersion": null,
+      "daemon": "localixd 0.1.0",
+      "model": "codex-acp/gpt-6-luna",
+      "modelSet": "codex-acp/gpt-6-luna",
+      "thoughtLevel": "low",
+      "timings": {
+        "initializeMs": 30.852958,
+        "newSessionMs": 1412.233833,
+        "setModelMs": 1.663458,
+        "listMs": 1.725333,
+        "resumeMs": 64.78854100000001
+      },
+      "memory": {
+        "idle": {
+          "daemonMib": 19.062,
+          "harnessesMib": 1.843,
+          "harnessProcesses": 1
+        },
+        "afterSession": {
+          "daemonMib": 20.859,
+          "harnessesMib": 277.218,
+          "harnessProcesses": 6
+        },
+        "afterTurns": {
+          "daemonMib": 19.937,
+          "harnessesMib": 370.406,
+          "harnessProcesses": 7
+        }
+      },
+      "turns": [
+        {
+          "prompt": "Reply with exactly the word OK and nothing else.",
+          "firstChunkMs": 2999.867334,
+          "endMs": 3411.205792,
+          "stopReason": "end_turn",
+          "text": "OK"
+        },
+        {
+          "prompt": "Create a file named hello.txt in the current folder containing the single word hi. Do nothing else.",
+          "firstChunkMs": 1308.153334,
+          "endMs": 5613.029458999999,
+          "stopReason": "end_turn",
+          "text": "I’ll create `hello.txt` with the single word `hi`.Created [hello.txt](/private/tmp/claude-501/-Users-okak-Documents-localixai/3a2c0f51-9383-467e-97d6-bda172f4ad"
+        }
+      ],
+      "updates": {
+        "agent_message_chunk": 19,
+        "config_option_update": 3,
+        "cursor_update": 1,
+        "session_info_update": 6,
+        "state_update": 4,
+        "terminal_update": 2,
+        "tool_call_update": 2,
+        "usage_update": 3,
+        "user_message_chunk": 2
+      },
+      "toolCalls": 1,
+      "asks": 0,
+      "file": "hi",
+      "listed": true,
+      "usage": {
+        "harness": "codex-acp",
+        "state": "unavailable",
+        "reason": "not-supported",
+        "windows": [],
+        "checkedAt": "2026-11-28T22:12:48.638Z",
+        "ageMs": 0,
+        "stale": false
+      },
+      "resumed": true,
+      "findings": []
+    }
+  ]
+}

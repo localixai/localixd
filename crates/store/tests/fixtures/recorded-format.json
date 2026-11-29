@@ -1,0 +1,77 @@
+{
+  "sessions": [
+    {
+      "id": "2ebebf9b-244e-4ce8-89d2-3a28a69a3541",
+      "harness": "claude-code",
+      "harnessSession": "sess-one",
+      "cwd": "/home/p/app",
+      "kept": true
+    },
+    {
+      "id": "af4a1967-ae00-4173-b606-a2e68a8ccfac",
+      "harness": "codex",
+      "harnessSession": "thr_1",
+      "cwd": "/home/p/other",
+      "title": "Fix the login",
+      "kept": true
+    },
+    {
+      "id": "033f6766-ef2a-4a5c-bc88-023b5d82d32b",
+      "harness": "codex",
+      "harnessSession": "after",
+      "cwd": "/home/p/app",
+      "kept": false
+    }
+  ],
+  "removed": "c6b7d407-4368-4d36-af1c-43a0c239362d",
+  "facts": {
+    "codex": {
+      "options": [
+        {
+          "configId": "model",
+          "name": "Model",
+          "type": "select",
+          "currentValue": "gpt-5",
+          "options": [
+            {
+              "value": "gpt-5",
+              "name": "GPT-5"
+            },
+            {
+              "value": "gpt-5-mini",
+              "name": "GPT-5 mini",
+              "description": "Faster"
+            }
+          ]
+        },
+        {
+          "configId": "fast",
+          "name": "Fast mode",
+          "type": "boolean",
+          "currentValue": false
+        }
+      ],
+      "optionsAt": "0.40.0",
+      "authMethods": [
+        {
+          "type": "agent",
+          "methodId": "chatgpt",
+          "name": "Sign in with ChatGPT"
+        }
+      ]
+    },
+    "claude-code": {
+      "authMethods": [
+        {
+          "type": "terminal",
+          "methodId": "login",
+          "name": "Log in",
+          "args": ["/login"]
+        }
+      ]
+    },
+    "broken": {},
+    "wrong-shape": {},
+    "never": {}
+  }
+}

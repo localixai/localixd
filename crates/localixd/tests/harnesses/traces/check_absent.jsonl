@@ -1,0 +1,1 @@
+{"code":1,"stdout":"{\n  \"harness\": \"absent\",\n  \"state\": {\n    \"kind\": \"missing\",\n    \"command\": \"localixd-test-absent\"\n  }\n}\n","stderr":""}

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Git's pre-commit hook (scripts/setup installs it): the fast checks, seconds on a warm build
+# (LS-GATE-3). The tests run before a change is called done and in CI.
+set -eu
+exec "$(git rev-parse --show-toplevel)/scripts/check" --fast

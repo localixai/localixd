@@ -1,0 +1,1111 @@
+# The client protocol
+
+localixd is one [Agent Client Protocol](https://agentclientprotocol.com) agent. A client
+connects to it as it would to any ACP agent and finds every coding agent the person added behind
+it. Below are the ways to connect, how sessions run through the daemon, and every method,
+notification and `_meta` key the daemon adds to ACP, each with a JSON example, the grant it needs
+and its errors.
+
+The daemon speaks ACP v2 and also v1, one per connection. Its additions are one extension:
+methods named `_ai.localix/*` and `_meta` keys named `ai.localix/*`. Three files hold the wire, and
+`cargo test -p localixd-conformance --test docs` checks every example on this page against them:
+
+| File                                                     | What it holds                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `crates/contracts/schema/acp-sdk/schema.unstable.json`   | ACP v2, the draft the daemon speaks (the official SDK's schema)                                                 |
+| `crates/contracts/schema/acp-sdk/v1.schema.json`         | stable ACP v1, for a v1 client                                                                                  |
+| `crates/contracts/tests/fixtures/ai.localix.schema.json` | the extension: every `_ai.localix/*` method, notification, `ai.localix/*` key and the `data` of its error codes |
+
+The code is the authority. [The last section](#where-the-contract-and-the-daemon-differ) lists
+what the contract names that the daemon does not serve yet.
+
+Related pages: [the link](link.md) for a service that relays browsers to the daemon,
+[harnesses](harnesses.md) for the agents behind it, [quick start](quickstart.md) for the short
+paths.
+
+## Connecting
+
+Every connection carries JSON-RPC 2.0, one message at a time, and names a device. What the
+connection may do is that device's grant in `access.toml` (see [Devices and
+grants](#devices-and-grants)). A message from a client is at most 32 MiB; a longer one ends the
+connection.
+
+| Way in                  | Framing                                        | Device                            |
+| ----------------------- | ---------------------------------------------- | --------------------------------- |
+| `localixd acp` on stdio | one JSON message a line                        | `local`                           |
+| the Unix socket         | WebSocket at `/acp`, one text frame each       | `local`                           |
+| the loopback TCP port   | WebSocket at `/acp`, one text frame each       | the device of the token or ticket |
+| a stream of the link    | one sealed binary frame each ([link](link.md)) | `web-<8 hex>`, the browser's key  |
+
+### stdio
+
+`localixd acp` speaks ACP on stdin and stdout, newline-delimited. When a `localixd serve` runs on
+the same folder, it passes its stdio to that daemon byte for byte, so every client shares the
+same sessions and agent processes. When none runs, it serves on its own until stdin closes
+(`--embedded` always does). Any ACP client that starts an agent as a command can start this one:
+the command `localixd`, the arguments `["acp"]`.
+
+### The Unix socket
+
+`serve` listens on `daemon.sock` in its folder (`~/.localixd/daemon.sock`, or under
+`LOCALIXD_HOME`), mode 0600. A client opens a WebSocket on it at the path `/acp` and sends one
+text frame per message. Whoever can open the socket is the person at the machine, the device
+`local`. A request to another path is answered 404; a request to `/acp` that is no upgrade, 426.
+
+### The loopback port
+
+`daemon.toml` may open a TCP port as well. It takes only a loopback address, so a token never
+crosses a network in the clear:
+
+```toml daemon
+[listen]
+socket = true
+tcp = "127.0.0.1:7787"
+allowed_origins = ["http://localhost:5173"]
+```
+
+A program opens `ws://127.0.0.1:7787/acp` with `Authorization: Bearer <token>`. The token is
+one `localixd devices add <name> --token` printed (shown once; that device's grant applies), or
+the owner's, the `token` file in the daemon's folder (the device `local`).
+
+A page in a browser cannot set that header on a WebSocket, so it trades the token for a ticket
+first: `POST /ticket` with the same `Authorization` header answers
+
+```json link ticket
+{ "ticket": "q9CwZ0mF4rT1yKp7s2LxN8vB3hJ6dGaE5uWcXoYiQe0", "expires_in": 30 }
+```
+
+and the page opens `ws://127.0.0.1:7787/acp?ticket=<ticket>` within 30 seconds. A ticket opens
+one connection. A request with an `Origin` header is let in only from the port's own page
+(`http://127.0.0.1:<port>`, `http://localhost:<port>`, `http://[::1]:<port>`) or one listed in
+`allowed_origins`; one without `Origin` is a program's. Refusals are plain HTTP: 401 for no token,
+an unknown one or a used ticket, 403 for an origin not allowed or a device that may not connect.
+
+### A stream of the link
+
+A browser anywhere reaches the daemon through a service the person linked the machine to. The
+service relays binary frames it cannot read; each ACP message is one sealed frame. Everything on
+this page holds on such a stream; [link.md](link.md) has the framing and the handshakes.
+
+## Initialize and the version
+
+The first request is `initialize`. A v2 client asks for 2 and names the extension in its
+capabilities:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":4}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":4},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":4,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","daemon.update":"allow","devices.manage":"allow"}}}}}}
+```
+
+The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
+client that asks 1 is answered 1 and spoken to through a translator ([versions.md](versions.md)
+has what v1 cannot carry). One that asks 2 or more is answered 2. One that asks 0 is refused:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":0,"info":{"name":"old-client","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":0,"error":{"code":-32022,"message":"Unsupported protocol version","data":{"requested":0,"supported":[1,2]}}}
+```
+
+A version that is no number is `-32602`. A v1 client says the same things in v1's names, the
+extension under `clientCapabilities._meta`:
+
+```json acp-v1
+{
+  "jsonrpc": "2.0",
+  "id": 0,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": 1,
+    "clientInfo": { "name": "my-v1-client", "version": "1.0.0" },
+    "clientCapabilities": {
+      "fs": { "readTextFile": false, "writeTextFile": false },
+      "terminal": false,
+      "_meta": { "ai.localix/protocol": 4 }
+    }
+  }
+}
+```
+
+The daemon offers no file system and no terminal to an agent, whatever the client says it has.
+It offers every harness forms and links (`elicitation.form`, `elicitation.url`), and puts them
+only to clients whose own `capabilities.elicitation` names that mode ([Forms and
+links](#forms-and-links)). `authMethods` is empty: no harness's sign-in is offered through the
+daemon, so, as ACP has it, a client asks neither `auth/login` nor `auth/logout`; the daemon
+answers either `-32601`.
+
+### The extension
+
+`ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
+contract's protocol number, 4 today. The daemon puts it in every `initialize` answer
+(`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
+extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
+`usage/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
+devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only. Any client
+may call the `_ai.localix/*` methods and is answered the same way, and the `ai.localix/*` keys
+inside standard messages reach everyone, since ACP lets a peer ignore keys it does not know. The key
+and its shape are in `crates/contracts/src/meta.rs` and `ai.localix.schema.json`.
+
+The number is raised by any change a client must follow. A client built for another number than
+the answer carries may misread the daemon, and should tell the person so.
+
+```json localix ai.localix/protocol
+4
+```
+
+`ai.localix/daemon` on the answer's own `_meta` (not in the capabilities: it is data about the
+daemon, not an advertisement) is what the daemon says of itself and of this connection: its version,
+the protocol number, every harness as a name and an icon to show, and the device's whole grant. A
+client hides what the grant denies.
+
+```json localix ai.localix/daemon
+{
+  "version": "0.1.0",
+  "protocol": 4,
+  "harnesses": [
+    { "id": "claude-acp", "name": "Claude Code", "source": "installed", "state": "ready" }
+  ],
+  "access": {
+    "device": "web-3fa2c9d1",
+    "name": "Phone",
+    "decisions": {
+      "sessions.read": "allow",
+      "sessions.prompt": "allow",
+      "sessions.approve": "allow",
+      "sessions.cancel": "allow",
+      "sessions.start": "allow",
+      "sessions.configure": "deny",
+      "sessions.delete": "deny",
+      "fs.browse": "deny",
+      "files.read": "allow",
+      "files.write": "deny",
+      "git.write": "deny",
+      "usage.read": "allow",
+      "agents.login": "deny",
+      "mcp.local": "deny",
+      "daemon.update": "deny",
+      "devices.manage": "deny"
+    },
+    "folders": ["/home/ana/shop"]
+  }
+}
+```
+
+`folders` and `harnesses` are absent when the grant covers every one.
+
+## Sessions
+
+A session lives in one harness, the agent that runs it. The daemon gives each session its own id
+(a UUID) and keeps which harness session it stands for; the conversation stays with the agent.
+
+### Starting one
+
+`session/new` takes the folder (an absolute path to a folder that exists) and the MCP servers to
+give the agent. The session starts in the default harness (`default` in `harnesses.toml`), or in
+the one `_meta` `ai.localix/harness` names. A client advertising the extension hears the new
+session in the list first:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/home/ana/shop","mcpServers":[],"_meta":{"ai.localix/harness":{"id":"claude-acp"}}}}
+{"jsonrpc":"2.0","method":"_ai.localix/sessions/changed","params":{"op":"created","sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","session":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","updatedAt":"2026-11-29T12:00:00.000Z","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle"}}},"cursor":"Lm2pQ7xR4vNa:12"}}
+{"jsonrpc":"2.0","id":1,"result":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configOptions":[{"type":"select","configId":"model","category":"model","name":"Model","currentValue":"claude-acp/fast","options":[{"groupId":"claude-acp","name":"Claude Code","options":[{"name":"Fast","value":"claude-acp/fast"},{"name":"Smart","value":"claude-acp/smart","description":"Slower, better"}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}},{"groupId":"codex-acp","name":"Codex","options":[{"name":"Default","value":"codex-acp/default"}],"_meta":{"ai.localix/harness":{"id":"codex-acp","name":"Codex"}}}]},{"type":"select","configId":"mode","category":"mode","name":"Mode","currentValue":"ask","options":[{"name":"Ask","value":"ask"},{"name":"Code","value":"code"}]}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}}}
+```
+
+The answer's `_meta` says which harness the session runs in. The model values here are an
+agent's own model ids under its harness id; a client treats them as opaque.
+
+`configOptions` in `session/new` (ACP's initial values, offered as `session.options`) are set in
+list order once the harness has made the session, before the answer, whose options are the values
+the session then has. The model select's value is set as the harness's own model; an entry the
+session does not have, of the wrong `type`, of a value it does not offer, of another harness's
+model, or one the harness refuses, is ignored, as ACP asks.
+
+`session/options` answers what a session would start with, and makes none: the model select (its
+harness `_meta` `ai.localix/harness`, else the default) and that harness's other options, as the
+daemon last learned them from it. A harness that itself offers `session.options` and has run
+since the daemon started is asked for the folder, and its answer (with `availableCommands`) is
+learned. With a `sessionId`, it is what opening that session gives; `-32002` for one the daemon
+does not know. It needs `sessions.start` for that folder and harness.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":9,"method":"session/options","params":{"cwd":"/home/ana/shop","_meta":{"ai.localix/harness":{"id":"codex-acp"}}}}
+{"jsonrpc":"2.0","id":9,"result":{"configOptions":[{"type":"select","configId":"model","category":"model","name":"Model","currentValue":"codex-acp/default","options":[{"groupId":"codex-acp","name":"Codex","options":[{"name":"Default","value":"codex-acp/default"}],"_meta":{"ai.localix/harness":{"id":"codex-acp","name":"Codex"}}}]}]}}
+```
+
+It needs `sessions.start` for that folder and harness, and `mcp.local` to name a stdio MCP server
+or one at a loopback or private address. It is refused with:
+
+| Code     | When                                                                                                                                                                                                            |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-32003` | the device may not start a session there (`data`: the capability and why)                                                                                                                                       |
+| `-32602` | the folder is relative, missing or the daemon's own; `no such harness` (`data.harness`); the harness needs a command that is not installed (`data.missing`); it speaks neither ACP v1 nor v2 (`data.supported`) |
+| `-32603` | the harness did not start, or the daemon is stopping (`data.harness`)                                                                                                                                           |
+
+### The model select, and moving a session
+
+The model select (`configId` `model`) groups the models by harness, each value
+`<harness>/<model>`, or the harness id alone for one that offers no models. Each group's `_meta`
+names its harness. Until the session's first turn the select offers every harness that can run
+here and that the device may start a session on (`sessions.start` there, S1), however often and
+by however many daemons the session is opened. Choosing a value of another harness moves the
+session: the daemon opens a session in that harness with the same folder and MCP servers, sets
+the model there, ends the one it left, keeps the session's id and answers with the new options.
+A client that knows nothing of harnesses picks one by its model.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":2,"method":"session/set_config_option","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configId":"model","type":"id","value":"codex-acp/default"}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"available_commands_update","availableCommands":[]}}}
+{"jsonrpc":"2.0","id":2,"result":{"configOptions":[{"type":"select","configId":"model","category":"model","name":"Model","currentValue":"codex-acp/default","options":[{"groupId":"codex-acp","name":"Codex","options":[{"name":"Default","value":"codex-acp/default"}],"_meta":{"ai.localix/harness":{"id":"codex-acp","name":"Codex"}}},{"groupId":"claude-acp","name":"Claude Code","options":[{"name":"Fast","value":"claude-acp/fast"},{"name":"Smart","value":"claude-acp/smart"}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}}]}]}}
+```
+
+From its first turn (a prompt the harness took, or a turn the harness says it runs), and for a
+session its harness listed, the select offers its own harness alone; the daemon says so with a
+`config_option_update`. A value a select does not offer now, the daemon's or a harness's own (a
+mode, say), is `-32602`, with the values it does offer in the error's `data.values` (ACP's session
+config options: the values offered are the values taken):
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":7,"method":"session/set_config_option","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configId":"model","type":"id","value":"claude-acp/fast"}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Invalid params","data":{"reason":"not a model this session can take; start a new one for another harness","value":"claude-acp/fast","values":["codex-acp/default"]}}}
+```
+
+A harness that cannot open the session or refuses the model answers with its own reason; its new
+session is ended and nothing else changes, as a refused set must. Setting any option needs
+`sessions.configure`. A boolean option is set with `"type": "boolean"`.
+
+### A prompt and its turn
+
+`session/prompt` is answered as soon as the harness has taken the prompt, with the `messageId`
+of the person's message. The turn then lives in `session/update`s: a `state_update` of
+`running`, what the agent says and does, and a `state_update` of `idle` with the stop reason.
+Every watcher of the session gets the same updates.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","prompt":[{"type":"text","text":"list the files"}],"idempotencyKey":"5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f60"}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"user_message","messageId":"lxd1-u1","content":[{"type":"text","text":"list the files"}],"_meta":{"ai.localix/place":{"turn":"2"},"ai.localix/prompt":{"idempotencyKey":"5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f60"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:6","ai.localix/at":1795953600000}}}
+{"jsonrpc":"2.0","id":3,"result":{"messageId":"lxd1-u1"}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"state_update","state":"running","_meta":{"ai.localix/place":{"turn":"2"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:7","ai.localix/at":1795953600012}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"agent_message_chunk","messageId":"lxd1-m2","content":{"type":"text","text":"Here they are."},"_meta":{"ai.localix/place":{"turn":"2","answer":"3"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:8","ai.localix/at":1795953601200}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"state_update","state":"idle","stopReason":"end_turn","_meta":{"ai.localix/place":{"turn":"2"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:9","ai.localix/at":1795953602400}}}
+```
+
+A prompt sent again with an `idempotencyKey` already taken in the session is not put to the
+harness again: it is answered as the first was, with the same `messageId`. A prompt sent with no
+key gets one of the daemon's own. Either way the person's message, as the harness reports it,
+carries the key under `ai.localix/prompt`, so a client can match the echo to what it sent. A
+prompt needs `sessions.prompt`. The `_meta` keys on each update are described
+[below](#_meta-keys).
+
+### Permissions
+
+When an agent asks permission (`session/request_permission`), the daemon puts the question to
+every client watching the session whose device may answer it (`sessions.approve` not denied).
+The first answer wins; the daemon withdraws the question from the others with `$/cancel_request`.
+A question asked while nobody watches waits and goes to whoever opens the session next.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":41,"method":"session/request_permission","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","title":"Run ls","subject":{"type":"tool_call","toolCall":{"toolCallId":"call-1","title":"Run ls","kind":"execute","status":"pending"}},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"always","name":"Always allow","kind":"allow_always"},{"optionId":"deny","name":"Deny","kind":"reject_once"}]}}
+{"jsonrpc":"2.0","id":41,"result":{"outcome":{"outcome":"selected","optionId":"allow"}}}
+```
+
+A cancelled turn answers each of its open questions `cancelled`. While a question is open, the
+session's list entry reads `waiting` (`ai.localix/turn`).
+
+### Forms and links
+
+A harness may ask a person to fill a form or open a link (`elicitation/create`, modes `form` and
+`url`). A question tied to one of its sessions is put like a permission, to the watchers whose
+device may answer and whose client named that mode under `capabilities.elicitation` at
+`initialize`, the first answer the harness's. When a link's flow completes, the harness says
+`elicitation/complete`, and every watcher of the session that takes links hears it. A question
+tied to a request (`requestId`) rather than a session, or of another mode, is answered `-32602`
+to the harness; one asked of a turn that is cancelled is answered `cancel`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":"q-7","method":"elicitation/create","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","mode":"url","elicitationId":"sign-in-1","url":"https://example.com/sign-in","message":"Sign in to the service"}}
+{"jsonrpc":"2.0","id":"q-7","result":{"action":"accept"}}
+{"jsonrpc":"2.0","method":"elicitation/complete","params":{"elicitationId":"sign-in-1"}}
+```
+
+### Cancel
+
+`session/cancel` is the one way a turn ends early. The harness ends it with an `idle`
+`state_update` whose stop reason is `cancelled`. A client going away never cancels a turn: the
+turn goes on, and its questions wait for a watcher. It needs `sessions.cancel`.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "session/cancel",
+  "params": { "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03" }
+}
+```
+
+Only the harness process ending fails a turn. Its questions are then cancelled, and the session
+opens again in a new process on its next use.
+
+One tool call or terminal the harness advertises it can stop (`capabilities.cancel` on it) is
+stopped with `tool_call/cancel` or `terminal/cancel`, passed to the session's harness under its own
+id; its answer comes back as it gave it (`-32602` for one unknown, ended or not cancellable). The
+daemon answers `-32602` itself in a session not open in its harness, and a v1 harness, which has
+neither method, `-32601`. Each needs `sessions.cancel`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":12,"method":"tool_call/cancel","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","toolCallId":"call-1"}}
+{"jsonrpc":"2.0","id":12,"result":{}}
+```
+
+### The list
+
+`session/list` is answered from the daemon's memory, newest first, for every harness the device
+may list; `cwd` filters by folder prefix. Each entry's `_meta` names its harness and its turn's
+state. The answer's `_meta` `ai.localix/list` carries the list's cursor and, the first time a
+client lists, the harnesses still being read in the background:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":4,"method":"session/list","params":{"cwd":"/home/ana"}}
+{"jsonrpc":"2.0","id":4,"result":{"sessions":[{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","title":"list the files","updatedAt":"2026-11-29T12:00:02.400Z","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle","since":"2026-11-29T12:00:02.400Z"}}}],"_meta":{"ai.localix/list":{"cursor":"Lm2pQ7xR4vNa:12","partial":true,"pending":["codex-acp"]}}}}
+{"jsonrpc":"2.0","method":"_ai.localix/sessions/pending","params":{"cursor":"Lm2pQ7xR4vNa:14","pending":[]}}
+```
+
+When a harness's first read ends, each client hears `_ai.localix/sessions/pending` with what is
+still pending (the `created` changes of that read come first). A read that fails ends the wait
+too: the harness leaves `pending` and is named in `failed` with the error's code and message (a
+harness's own error, one that speaks an ACP version other than v1 and v2, one that did not start,
+an answer that is no session list, the daemon ending); it is read again by the next list or
+event, never on a clock. A harness that cannot run (missing, speaking neither ACP v1 nor v2,
+ending too often, or one that did not start, until it runs for a session or is launched
+otherwise) is never started for a read, never pending, and logs nothing on each list. Nor is one
+with no session list: a read answered `-32601` (a v1 harness that does not offer `session/list`)
+is not asked again while the harness is launched the same way. A client keeps its list current with
+`_ai.localix/sessions/changed`, and after a reconnect asks `_ai.localix/sessions/since` with the
+last cursor it had instead of reading the whole list. The list needs `sessions.read`.
+
+### Opening a session again
+
+`session/resume` opens a session this client is not watching, in any harness. `replayFrom` says
+what history comes first; the daemon sends it to the asker alone, then `replay_complete`, then
+the session's live updates, and answers with the options.
+
+| `replayFrom`                                                | What comes before `replay_complete`                                                                                                                      |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| absent                                                      | nothing: the session opens with no history                                                                                                               |
+| `{"type": "start"}`                                         | the whole history, as the harness replays it                                                                                                             |
+| `{"type": "_ai.localix/tail", "turns": n, "bytes": b}`      | the newest `turns` turns (at most 1000) within `bytes` of updates (1 KiB to 16 MiB, 2 MiB when not said)                                                 |
+| `{"type": "_ai.localix/after", "cursor": c, "tail": {...}}` | the updates after cursor `c`; if the daemon cannot resume from it, `_ai.localix/session/gap` and then the history (its newest part when `tail` is given) |
+
+A cold open that shows the latest turns first:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":5,"method":"session/resume","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","mcpServers":[],"replayFrom":{"type":"_ai.localix/tail","turns":1}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"user_message_chunk","messageId":"lxd1-m3","content":{"type":"text","text":"list the files"},"_meta":{"ai.localix/place":{"turn":"4"}}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"replay_complete"},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:9","ai.localix/history":{"older":"Kq3vX9mT2bLw.1.0","complete":true}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"state_update","state":"idle","_meta":{"ai.localix/place":{"turn":"4"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:10","ai.localix/at":1795953700000}}}
+{"jsonrpc":"2.0","id":5,"result":{"configOptions":[{"type":"select","configId":"model","category":"model","name":"Model","currentValue":"claude-acp/fast","options":[{"groupId":"claude-acp","name":"Claude Code","options":[{"name":"Fast","value":"claude-acp/fast"}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}}]}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}}}
+```
+
+`ai.localix/history` on `replay_complete` says where older history can be read
+(`_ai.localix/session/history` with `before` set to `older`) and whether the daemon keeps all of
+it (`complete`). The daemon keeps that history in memory only, bounded, and drops it with the
+daemon.
+
+A client that comes back to a session it was following resumes after the last cursor it folded:
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "session/resume",
+  "params": {
+    "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03",
+    "cwd": "/home/ana/shop",
+    "mcpServers": [],
+    "replayFrom": {
+      "type": "_ai.localix/after",
+      "cursor": "Kq3vX9mT2bLw:9",
+      "tail": { "turns": 20 }
+    }
+  }
+}
+```
+
+A v1 client's `session/load` is a resume with `{"type": "start"}`.
+
+The agents keep a session only once it has a message (ACP v2 session setup, "Session lifecycle":
+an agent may skip storing a session that was never prompted, and resuming one it no longer has
+fails with `-32002`). So a session with no turn holds nothing in its harness, and a harness
+started again (a new daemon on the same folder, as a client of `acp --embedded` starts one per
+command, or its own process ended) no longer finds it. The daemon then makes it anew in the same
+harness and folder, sets each option it had again where the new session still offers its value
+(as this run last saw them, else as the harness last reported them), points its id at the new
+session and answers the `session/resume` or `session/load` as for any session. A session that had
+a turn and is not found is the harness's `-32002`, naming the daemon's id. Opening needs
+`sessions.read`.
+
+### Close and delete
+
+`session/close` stops this client watching and answers `{}`. When the last watcher closes, its
+turn is cancelled if that device may cancel; otherwise the turn goes on. `session/delete` cancels
+a running turn, deletes the session in its harness, keeps nothing of it, and tells the other
+clients (`sessions.delete`).
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":8,"method":"session/close","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03"}}
+{"jsonrpc":"2.0","id":8,"result":{}}
+{"jsonrpc":"2.0","id":9,"method":"session/delete","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03"}}
+{"jsonrpc":"2.0","id":9,"result":{}}
+```
+
+## Devices and grants
+
+Each connection is one device, and each request passes the gate against that device's grant,
+read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each capability
+`allow`, `ask` or `deny`. The scoped ones count only inside the device's folders and harnesses.
+
+| Capability           | What it covers                                                     | Scoped |
+| -------------------- | ------------------------------------------------------------------ | ------ |
+| `sessions.read`      | the list, a session's history, a turn as it streams, opening one   | yes    |
+| `sessions.prompt`    | prompts and their attachments                                      | yes    |
+| `sessions.approve`   | answering an agent's permission requests                           | yes    |
+| `sessions.cancel`    | cancelling a turn                                                  | no     |
+| `sessions.start`     | starting a session                                                 | yes    |
+| `sessions.configure` | a session's options: its model and mode                            | yes    |
+| `sessions.delete`    | deleting sessions                                                  | no     |
+| `fs.browse`          | looking at folders on the machine (a folder picker)                | yes    |
+| `files.read`         | listing and reading files, following their changes, git reads      | yes    |
+| `files.write`        | making, renaming, moving and deleting files                        | yes    |
+| `git.write`          | changing a folder's repository                                     | yes    |
+| `usage.read`         | each harness's plan usage                                          | no     |
+| `agents.login`       | signing a harness in or out                                        | no     |
+| `mcp.local`          | naming stdio MCP servers, or ones on a loopback or private address | no     |
+| `daemon.update`      | updating the daemon and the harnesses                              | no     |
+| `devices.manage`     | pairing, changing and revoking devices, answering their asks       | no     |
+
+The built-in profiles: `owner` allows everything; `full` everything but `devices.manage`; `chat`
+allows `sessions.read`, `sessions.prompt`, `sessions.approve`, `sessions.cancel`,
+`sessions.start`, `files.read` and `usage.read`; `approver` allows `sessions.read`,
+`sessions.approve` and `sessions.cancel`; `viewer` allows `sessions.read`, `files.read` and
+`usage.read`. A person's own profile extends one and lists what it allows, asks and denies (deny
+over ask over allow):
+
+```toml access
+[defaults]
+pairing_profile = "chat"
+ask_timeout_seconds = 60
+
+[profiles.reviewer]
+extends = "viewer"
+ask = ["sessions.prompt"]
+folders = ["~/code"]
+
+[devices.web-3fa2c9d1]
+name = "Phone"
+profile = "reviewer"
+```
+
+A call refused for want of a capability is `-32003`, its `data` the capability and why:
+
+```json acp-v2 session/new
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "error": {
+    "code": -32003,
+    "message": "this device may not do that (sessions.start)",
+    "data": { "capability": "sessions.start", "reason": "not-granted" }
+  }
+}
+```
+
+| `reason`        | Meaning                                                             |
+| --------------- | ------------------------------------------------------------------- |
+| `not-granted`   | the grant does not allow it                                         |
+| `denied`        | it was asked about and a manager said no                            |
+| `timeout`       | nobody answered the ask in time (60 s unless `access.toml` says)    |
+| `nobody-to-ask` | the grant says ask, and no device that manages devices is connected |
+| `revoked`       | the device was revoked while the call waited                        |
+
+A device revoked or narrowed out loses its connections at once; a link stream closes with
+`4403 revoked`.
+
+### Asks
+
+When a grant says `ask`, the call waits while the daemon asks every connected client whose device
+manages devices and that advertised the extension. It never asks the device that called. The
+first answer wins and the others are withdrawn with `$/cancel_request`. `session` holds for that
+session; `always` holds for every call of that connection until it closes. Neither is written into
+`access.toml`: a lasting grant is a line there, written by the person.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":3,"method":"_ai.localix/access/ask","params":{"device":{"id":"web-3fa2c9d1","name":"Phone"},"capability":"sessions.prompt","target":{"folder":"/home/ana/code/site","harness":"claude-acp"},"method":"session/prompt"}}
+{"jsonrpc":"2.0","id":3,"result":{"answer":"once"}}
+```
+
+`answer` is `once`, `session`, `always` or `deny`.
+
+## Methods of the extension
+
+Every method below takes params with an optional `_meta` and answers a result with an optional
+`_meta`. "Needs" is the capability the gate checks (scoped ones against `root` or the session);
+"free" methods pass for every device. Paths inside a `root` are relative to it and may not leave
+it; a `root` is an absolute path to a folder that exists and is not the daemon's own (else
+`-32602`).
+
+### `_ai.localix/harnesses/list`
+
+Every harness the daemon knows, as it last checked them: the command it looks for, the version
+found and the one it was tested with, and lines to install or upgrade it for a person to copy (the
+daemon never runs them). Free.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":10,"method":"_ai.localix/harnesses/list","params":{}}
+{"jsonrpc":"2.0","id":10,"result":{"harnesses":[{"id":"claude-acp","name":"Claude Code","state":"ready","source":"installed"},{"id":"my-agent","name":"My agent","state":"outdated","source":"config","command":"my-agent","found":"1.2.0","tested":"1.4.0","upgrade":"npm install -g my-agent@1.4.0","url":"https://example.com/my-agent"}]}}
+```
+
+`state` is `ready`, `outdated` (older than tested; it still runs), `missing` (its command is not
+found) or `unsupported` (it speaks neither ACP v1 nor v2). `source` is `installed` (from the
+registry), `config` (`harnesses.toml`) or `detected` (found on PATH). An `icon` is a standalone
+SVG to draw as an image.
+
+### `_ai.localix/harnesses/refresh`
+
+Checks every harness again now (commands on PATH, their versions) and answers the new list with
+the ids whose state changed. Asked by a client, never run on a timer. Needs `sessions.start`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":11,"method":"_ai.localix/harnesses/refresh","params":{}}
+{"jsonrpc":"2.0","id":11,"result":{"harnesses":[{"id":"claude-acp","name":"Claude Code","state":"ready","source":"installed"},{"id":"my-agent","name":"My agent","state":"ready","source":"config","command":"my-agent","found":"1.4.0","tested":"1.4.0"}],"changed":["my-agent"]}}
+```
+
+### `_ai.localix/files/list`
+
+The entries of one folder inside a root, folders first, each by name; at most 5000, then
+`truncated`. `modified` is milliseconds since the epoch. Needs `files.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":12,"method":"_ai.localix/files/list","params":{"root":"/home/ana/shop","path":"src"}}
+{"jsonrpc":"2.0","id":12,"result":{"entries":[{"name":"lib","kind":"dir","modified":1795953000000},{"name":"main.ts","kind":"file","size":15,"modified":1795953100000}],"truncated":false}}
+```
+
+### `_ai.localix/files/read`
+
+One file: its text when it is UTF-8 and at most 4 MiB, and always its size, modification time and
+SHA-256. `binary` or `tooLarge` say why there is no text. Needs `files.read`; a missing file is
+`-32002`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":13,"method":"_ai.localix/files/read","params":{"root":"/home/ana/shop","path":"src/main.ts"}}
+{"jsonrpc":"2.0","id":13,"result":{"size":15,"modified":1795953100000,"hash":"3879a5d930ae1999b278a3a498f7de3fd83ba8dae59330fcfa2db31c103ac21d","text":"console.log(1)\n","binary":false,"tooLarge":false}}
+```
+
+### `_ai.localix/files/write`
+
+Writes a file whole, atomically. `base` is the hash the write replaces, or `null` for a file that
+must not exist yet. A file changed since is left as it is and the write refused with `-32010`.
+Needs `files.write`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":14,"method":"_ai.localix/files/write","params":{"root":"/home/ana/shop","path":"src/main.ts","text":"console.log(2)\n","base":"3879a5d930ae1999b278a3a498f7de3fd83ba8dae59330fcfa2db31c103ac21d"}}
+{"jsonrpc":"2.0","id":14,"result":{"hash":"7a5499dd2b4d51216a401cb51ea0e59154c300e95047683ea2e5fb04568a68f6","size":15}}
+{"jsonrpc":"2.0","id":15,"method":"_ai.localix/files/write","params":{"root":"/home/ana/shop","path":"src/main.ts","text":"console.log(3)\n","base":null}}
+{"jsonrpc":"2.0","id":15,"error":{"code":-32010,"message":"the file changed since the version given","data":{"path":"src/main.ts","kind":"conflict"}}}
+```
+
+### `_ai.localix/files/mkdir`, `files/rename`, `files/delete`
+
+`mkdir` makes a folder and the folders above it that are missing. `rename` moves a file, folder or
+link inside the root, never over something that exists; a link moves as a link. `delete` removes
+a file, a link (never what it points to) or a folder, for good: there is no trash, and a folder
+with anything in it needs `recursive`. The client confirms a delete first. Each needs
+`files.write` and answers `{}`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":16,"method":"_ai.localix/files/mkdir","params":{"root":"/home/ana/shop","path":"src/util"}}
+{"jsonrpc":"2.0","id":16,"result":{}}
+{"jsonrpc":"2.0","id":17,"method":"_ai.localix/files/rename","params":{"root":"/home/ana/shop","from":"src/util","to":"src/helpers"}}
+{"jsonrpc":"2.0","id":17,"result":{}}
+{"jsonrpc":"2.0","id":18,"method":"_ai.localix/files/delete","params":{"root":"/home/ana/shop","path":"src/helpers","recursive":true}}
+{"jsonrpc":"2.0","id":18,"result":{}}
+```
+
+A refused files call is `-32602` with `data.kind`: `outside` (the path leaves the root),
+`not-a-file`, `not-a-folder`, `exists` or `not-empty`; a missing entry is `-32002`.
+
+### `_ai.localix/files/search`
+
+Files and folders whose names match `query`, best first, at most `limit` (50 unless said, 200 at
+most). In a repository it searches the files git lists (tracked, and untracked ones not ignored);
+elsewhere a bounded walk that skips `.git` and `node_modules`. An empty query answers the shortest
+paths. Needs `files.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":19,"method":"_ai.localix/files/search","params":{"root":"/home/ana/shop","query":"main","limit":10}}
+{"jsonrpc":"2.0","id":19,"result":{"matches":[{"path":"src/main.ts","kind":"file"}],"truncated":false}}
+```
+
+### `_ai.localix/files/watch` and `files/unwatch`
+
+`watch` sends this connection `_ai.localix/files/changed` for the root until it unwatches or goes
+away; watching a root already watched does nothing more. `watch` needs `files.read`; `unwatch` is
+free. Both answer `{}`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":20,"method":"_ai.localix/files/watch","params":{"root":"/home/ana/shop"}}
+{"jsonrpc":"2.0","id":20,"result":{}}
+{"jsonrpc":"2.0","method":"_ai.localix/files/changed","params":{"root":"/home/ana/shop","dirs":["src"],"git":false}}
+{"jsonrpc":"2.0","id":21,"method":"_ai.localix/files/unwatch","params":{"root":"/home/ana/shop"}}
+{"jsonrpc":"2.0","id":21,"result":{}}
+```
+
+### `_ai.localix/git/status`, `git/diff`, `git/branches`, `git/log`
+
+The folder's repository, read with the person's own git. `status` gives the branch, the distance
+from its upstream and every changed file (5000 at most). `diff` gives one file's unified diff: the
+work tree against the index, or with `staged` the index against the head; an untracked file is
+its whole text as added (2 MiB at most). `branches` lists the local branches, the one checked out
+and how far each is from its upstream. `log` gives a page of the commits reachable from the head,
+newest first: `skip` of them left out, at most `limit` (50 unless said, 200 at most), `more` when
+there are others after. Each needs `files.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":22,"method":"_ai.localix/git/status","params":{"root":"/home/ana/shop"}}
+{"jsonrpc":"2.0","id":22,"result":{"repository":true,"branch":"main","head":"9f2c1e7","ahead":0,"behind":0,"files":[{"path":"new.txt","index":"untracked","worktree":"untracked"}],"truncated":false}}
+{"jsonrpc":"2.0","id":23,"method":"_ai.localix/git/diff","params":{"root":"/home/ana/shop","path":"new.txt"}}
+{"jsonrpc":"2.0","id":23,"result":{"diff":"diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+hello\n","truncated":false}}
+{"jsonrpc":"2.0","id":24,"method":"_ai.localix/git/branches","params":{"root":"/home/ana/shop"}}
+{"jsonrpc":"2.0","id":24,"result":{"repository":true,"current":"main","branches":[{"name":"main","head":"9f2c1e7","upstream":"origin/main","ahead":0,"behind":0,"gone":false}],"truncated":false}}
+{"jsonrpc":"2.0","id":25,"method":"_ai.localix/git/log","params":{"root":"/home/ana/shop","limit":1}}
+{"jsonrpc":"2.0","id":25,"result":{"commits":[{"hash":"9f2c1e7a4b3d","subject":"first","author":"Ana","date":"2026-11-29T11:58:00Z"}],"more":true}}
+```
+
+A folder that is no repository answers `repository: false`.
+
+### `_ai.localix/git/stage`, `git/unstage`, `git/commit`, `git/checkout`, `git/discard`
+
+`stage` puts the paths as they are in the work tree into the index, deletions included;
+`unstage` takes them out of the index back to the head. `commit` commits what is staged with the
+person's own identity and hooks and answers the commit. `checkout` switches to an existing local
+branch. `discard` throws away the work tree changes of the paths: a tracked file goes back to the
+index, an untracked one is deleted; the client confirms first. A call names 1 to 1000 paths. Each
+needs `git.write`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":26,"method":"_ai.localix/git/stage","params":{"root":"/home/ana/shop","paths":["new.txt"]}}
+{"jsonrpc":"2.0","id":26,"result":{}}
+{"jsonrpc":"2.0","id":27,"method":"_ai.localix/git/commit","params":{"root":"/home/ana/shop","message":"add new.txt"}}
+{"jsonrpc":"2.0","id":27,"result":{"commit":"4e8a0c2b9d1f"}}
+{"jsonrpc":"2.0","id":28,"method":"_ai.localix/git/commit","params":{"root":"/home/ana/shop","message":"again"}}
+{"jsonrpc":"2.0","id":28,"error":{"code":-32011,"message":"nothing is staged to commit","data":{"kind":"nothing-staged","message":"nothing is staged to commit"}}}
+{"jsonrpc":"2.0","id":29,"method":"_ai.localix/git/checkout","params":{"root":"/home/ana/shop","branch":"feature"}}
+{"jsonrpc":"2.0","id":29,"error":{"code":-32011,"message":"changes in the work tree would be lost: commit, stash or discard them first","data":{"kind":"would-overwrite","message":"changes in the work tree would be lost: commit, stash or discard them first","paths":["src/main.ts"]}}}
+{"jsonrpc":"2.0","id":30,"method":"_ai.localix/git/unstage","params":{"root":"/home/ana/shop","paths":["src/main.ts"]}}
+{"jsonrpc":"2.0","id":30,"result":{}}
+{"jsonrpc":"2.0","id":31,"method":"_ai.localix/git/discard","params":{"root":"/home/ana/shop","paths":["src/main.ts"]}}
+{"jsonrpc":"2.0","id":31,"result":{}}
+```
+
+Git's refusals are `-32011` with `data.kind`: `not-a-repository`, `nothing-staged`,
+`no-identity`, `unknown-branch`, `would-overwrite` (with the `paths`) or `failed`. A branch name
+git would not take, or a path outside the root, is `-32602`.
+
+### `_ai.localix/usage/list`, `usage/refresh`, `usage/watch`, `usage/unwatch`
+
+Each harness's plan usage, as the harness last said it in the `_meta` of its updates and answers,
+read at the places its definition's `limits` name
+([harnesses](harnesses.md#limits-usage-from-_meta)). A harness without `limits` is `unavailable`
+with the reason `not-supported`. The daemon reads no credential and calls no provider. `refresh`
+answers what the daemon holds now, with each figure's age and whether a window has reset since
+(`stale`). `watch` sends this connection `_ai.localix/usage/changed` whenever a figure changes or
+goes stale, until it unwatches. Only the harnesses the device may see are listed. Each needs
+`usage.read` but `unwatch`, which is free.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":32,"method":"_ai.localix/usage/list","params":{}}
+{"jsonrpc":"2.0","id":32,"result":{"usage":[{"harness":"claude-acp","state":"ok","windows":[{"id":"five_hour","label":"5-hour","usedPercent":42,"resetsAt":"2026-11-29T15:00:00Z","seenAt":"2026-11-29T12:00:01Z"},{"id":"weekly","label":"Weekly","usedPercent":17.5}],"checkedAt":"2026-11-29T12:00:01Z","ageMs":5000,"stale":false},{"harness":"codex-acp","state":"unavailable","reason":"not-supported","windows":[],"checkedAt":"2026-11-29T12:00:06Z","ageMs":0,"stale":false}]}}
+{"jsonrpc":"2.0","id":33,"method":"_ai.localix/usage/watch","params":{}}
+{"jsonrpc":"2.0","id":33,"result":{}}
+{"jsonrpc":"2.0","id":34,"method":"_ai.localix/usage/refresh","params":{}}
+{"jsonrpc":"2.0","id":34,"result":{"usage":[]}}
+{"jsonrpc":"2.0","id":35,"method":"_ai.localix/usage/unwatch","params":{}}
+{"jsonrpc":"2.0","id":35,"result":{}}
+```
+
+### `_ai.localix/machine/info`
+
+The machine's system, release, kernel, processor, name, host name, processors and memory (bytes),
+and the daemon's version, start and uptime. Free.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":36,"method":"_ai.localix/machine/info","params":{}}
+{"jsonrpc":"2.0","id":36,"result":{"os":"linux","osName":"Ubuntu 24.04.1 LTS","kernel":"6.8.0-48-generic","arch":"x64","name":"Build box","hostname":"build-box","cpus":4,"memory":17179869184,"daemon":{"version":"0.1.0","startedAt":"2026-11-29T09:00:00Z","uptimeSeconds":10800}}}
+```
+
+### `_ai.localix/sessions/since`
+
+The changes to the session list after a cursor (from `session/list` or a
+`_ai.localix/sessions/changed`), the last one per session, that this client may list. `reset`
+says the changes are no longer kept or the cursor is of another daemon run: read `session/list`
+again. `pending` names the harnesses still being read for the first time, absent when none is.
+Needs `sessions.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":37,"method":"_ai.localix/sessions/since","params":{"cursor":"Lm2pQ7xR4vNa:12"}}
+{"jsonrpc":"2.0","id":37,"result":{"changes":[{"op":"updated","sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","session":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","title":"list the files","updatedAt":"2026-11-29T12:00:02.400Z","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle","since":"2026-11-29T12:00:02.400Z"}}},"cursor":"Lm2pQ7xR4vNa:15"}],"cursor":"Lm2pQ7xR4vNa:15"}}
+{"jsonrpc":"2.0","id":38,"method":"_ai.localix/sessions/since","params":{"cursor":"ZZ0aYb1cXd2e:3"}}
+{"jsonrpc":"2.0","id":38,"result":{"changes":[],"cursor":"Lm2pQ7xR4vNa:15","reset":true}}
+```
+
+### `_ai.localix/session/rename`
+
+Gives a session the person's title. The daemon keeps it over any title the harness gives: the
+list shows it (`_ai.localix/sessions/changed`, `updated`), the asker is answered, and every watcher
+of the session is told it as a `session_info_update`, as it is told when the harness names the
+session later. `-32002` for a session the daemon does not know. Needs `sessions.prompt`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":37,"method":"_ai.localix/session/rename","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","title":"Fix the checkout page"}}
+{"jsonrpc":"2.0","id":37,"result":{}}
+```
+
+### `_ai.localix/session/history`
+
+A page of the history the daemon keeps of a session, older than `before` (a mark a tail or an
+earlier page gave), oldest first, within `turns` and `bytes` as a tail takes them. Each update is
+an ACP `SessionUpdate` as `session/update` carries it. `older` marks the page before this one;
+`expired` says the history the mark was in is no longer kept: open the session again. Needs
+`sessions.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":39,"method":"_ai.localix/session/history","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","before":"Kq3vX9mT2bLw.1.0","turns":5}}
+{"jsonrpc":"2.0","id":39,"result":{"complete":true,"updates":[{"sessionUpdate":"user_message_chunk","messageId":"lxd1-m1","content":{"type":"text","text":"hello"},"_meta":{"ai.localix/place":{"turn":"1"}}}]}}
+{"jsonrpc":"2.0","id":40,"method":"_ai.localix/session/history","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","before":"AAAAAAAAAAAA.9.0"}}
+{"jsonrpc":"2.0","id":40,"result":{"complete":false,"expired":true,"updates":[]}}
+```
+
+### `_ai.localix/devices/invite`
+
+Holds a one-time invite for one more browser, by the nameplate and pre-shared key of a pairing
+code the caller made ([link.md](link.md#pairing-codes)). The browser that pairs with it within ten
+minutes becomes a device of `profile` (`chat` unless named), called `name` or what it calls
+itself. The invite lives in the running daemon's memory and is taken by the first pairing that
+names its nameplate, whether that pairing succeeds or not. Answers when the invite runs out.
+Needs `devices.manage`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":42,"method":"_ai.localix/devices/invite","params":{"nameplate":"0121137c3eb14b8d52a51d92c8b59e12","psk":"cc5515534fa912e1cd5be139f7f71fb1ae470c6daac4d3996a78762d1e51a960","profile":"chat","name":"Tablet"}}
+{"jsonrpc":"2.0","id":42,"result":{"until":"2026-11-29T12:10:00Z"}}
+```
+
+### `_ai.localix/devices/list`
+
+This machine's devices and the profiles an invite may name (built-in ones first). A device that
+manages devices sees every row; any other sees its own alone. Free.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":43,"method":"_ai.localix/devices/list","params":{}}
+{"jsonrpc":"2.0","id":43,"result":{"devices":[{"id":"local","name":"This machine","profile":"owner"},{"id":"web-3fa2c9d1","name":"Phone","profile":"chat","fingerprint":"4CYE-TXT4-4F3T-FY8J","created":"2026-11-28T09:14:03Z","lastSeen":"2026-11-29T11:59:40Z"}],"profiles":["owner","full","chat","approver","viewer","reviewer"]}}
+```
+
+### `_ai.localix/devices/revoke`
+
+Revokes a device as `localixd devices revoke` does: its tokens or key and its grant go, and its
+live connections close (a link stream with `4403 revoked`). `local` cannot be revoked, nor the
+last device of the `owner` profile. Needs `devices.manage`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":44,"method":"_ai.localix/devices/revoke","params":{"device":"web-3fa2c9d1"}}
+{"jsonrpc":"2.0","id":44,"result":{}}
+```
+
+## Notifications of the extension
+
+The daemon sends these to clients that advertised the extension, each only to devices that may
+read what it says.
+
+`_ai.localix/sessions/changed`: a session this client could list was created, updated (its turn
+started, waits on the person or ended, its title changed) or deleted, here or by the harness
+outside the daemon. `session` is the entry as `session/list` would give it now, absent for
+`deleted`; `cursor` is the list's place after the change.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/sessions/changed",
+  "params": {
+    "op": "deleted",
+    "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03",
+    "cursor": "Lm2pQ7xR4vNa:16"
+  }
+}
+```
+
+`_ai.localix/sessions/pending`: a harness's first read ended, whole or failed.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/sessions/pending",
+  "params": {
+    "cursor": "Lm2pQ7xR4vNa:14",
+    "pending": [],
+    "failed": [
+      {
+        "harness": "codex-acp",
+        "code": -32603,
+        "message": "Codex did not start; `localixd harness check codex-acp` says why"
+      }
+    ]
+  }
+}
+```
+
+`_ai.localix/harnesses/changed`: a harness was installed, upgraded, removed or found missing.
+It carries every harness the device may use, as `harnesses/list` gives them, and the ids that
+changed.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/harnesses/changed",
+  "params": {
+    "harnesses": [
+      { "id": "claude-acp", "name": "Claude Code", "state": "ready", "source": "installed" }
+    ],
+    "changed": ["codex-acp"]
+  }
+}
+```
+
+`_ai.localix/usage/changed`: a harness's usage reads differently now (after `usage/watch`).
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/usage/changed",
+  "params": {
+    "usage": [
+      {
+        "harness": "claude-acp",
+        "state": "ok",
+        "windows": [{ "id": "five_hour", "label": "5-hour", "usedPercent": 43 }],
+        "checkedAt": "2026-11-29T12:03:00Z",
+        "ageMs": 0,
+        "stale": false
+      }
+    ]
+  }
+}
+```
+
+`_ai.localix/files/changed`: folders under a watched root changed. `dirs` are the folders whose
+entries or files changed (`""` is the root), or `null` when too much changed to say: read again
+what is open. `git` says something under `.git` changed; `dropped` says the daemon stopped
+watching the root (the least recently used goes first).
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/files/changed",
+  "params": { "root": "/home/ana/shop", "dirs": null, "git": true, "dropped": false }
+}
+```
+
+`_ai.localix/session/gap`: a watcher did not get every update of a session after its cursor.
+`restart` (the cursor is of another run of the stream) and `expired` (older than the daemon keeps)
+mean the whole history follows: drop what was folded. `behind` means the client read too slowly;
+it resumes after `cursor`.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/session/gap",
+  "params": {
+    "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03",
+    "reason": "behind",
+    "cursor": "Kq3vX9mT2bLw:120"
+  }
+}
+```
+
+`_ai.localix/access/changed`: this connection's device was granted something else
+(`access.toml` changed, read again by the daemon's watch of it): the whole new grant, as
+`initialize` gave it. What the client asks next is gated by it.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/access/changed",
+  "params": {
+    "access": {
+      "device": "web-3fa2c9d1",
+      "name": "Phone",
+      "decisions": {
+        "sessions.read": "allow",
+        "sessions.prompt": "deny",
+        "sessions.approve": "deny",
+        "sessions.cancel": "deny",
+        "sessions.start": "deny",
+        "sessions.configure": "deny",
+        "sessions.delete": "deny",
+        "fs.browse": "deny",
+        "files.read": "allow",
+        "files.write": "deny",
+        "git.write": "deny",
+        "usage.read": "allow",
+        "agents.login": "deny",
+        "mcp.local": "deny",
+        "daemon.update": "deny",
+        "devices.manage": "deny"
+      }
+    }
+  }
+}
+```
+
+The one request the daemon sends a client of its own is `_ai.localix/access/ask`
+([Asks](#asks)).
+
+## `_meta` keys
+
+Only the daemon writes `ai.localix/*` keys, after it has cut them from whatever a client or a
+harness sent (D4); between a client and a harness only trace keys cross. A client writes two:
+`ai.localix/protocol` in its `initialize`, and `ai.localix/harness` on `session/new` and
+`session/options`.
+
+| Key                    | Where                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ai.localix/protocol`  | `capabilities._meta` of `initialize`, both ways                                                                                                              |
+| `ai.localix/daemon`    | the `initialize` result's `_meta`                                                                                                                            |
+| `ai.localix/harness`   | a session (`session/new`, `session/resume` results), each list entry and each model group; on `session/new` and `session/options` params, the harness picked |
+| `ai.localix/turn`      | each list entry, and the session of `_ai.localix/sessions/changed`                                                                                           |
+| `ai.localix/list`      | the `session/list` result                                                                                                                                    |
+| `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
+| `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
+| `ai.localix/place`     | the update of every `session/update` the daemon sends, live or as history                                                                                    |
+| `ai.localix/prompt`    | a live `user_message` or `user_message_chunk` for a prompt                                                                                                   |
+| `ai.localix/history`   | the `replay_complete` of a tail                                                                                                                              |
+| `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
+| `ai.localix/approvals` | a mode value under which the agent acts without asking                                                                                                       |
+
+`ai.localix/harness` on a session or a list entry is the harness's id and name; on `session/new`
+and `session/options` it is the id alone:
+
+```json localix HarnessMeta
+{ "id": "claude-acp", "name": "Claude Code" }
+```
+
+```json localix HarnessPick
+{ "id": "codex-acp" }
+```
+
+`ai.localix/turn` is the turn's state (`idle`, `running`, or `waiting` on the person) and since
+when:
+
+```json localix ai.localix/turn
+{ "state": "waiting", "since": "2026-11-29T12:00:05Z" }
+```
+
+`ai.localix/list` is where the list stood when it was read, and the harnesses still being read:
+
+```json localix ai.localix/list
+{ "cursor": "Lm2pQ7xR4vNa:12", "partial": true, "pending": ["codex-acp"] }
+```
+
+`ai.localix/cursor` is an update's place in its session's stream, `<epoch>:<seq>`. The epoch is
+random, one per run of the stream (8 to 32 URL-safe characters); `seq` counts that run's updates
+from 1, and 0 is the place before the first. A client keeps the last cursor it folded and gives
+it back in `replayFrom` `_ai.localix/after`.
+
+```json localix ai.localix/cursor
+"Kq3vX9mT2bLw:42"
+```
+
+`ai.localix/at` is when the daemon first saw the update, in milliseconds since the epoch:
+
+```json localix ai.localix/at
+1795953600000
+```
+
+`ai.localix/place` is the turn an update belongs to and, on what the agent said or did, the
+answer. The ids are opaque, given once and the same wherever the update is sent again, so a
+client can group a turn's updates however they arrive.
+
+```json localix ai.localix/place
+{ "turn": "2", "answer": "3" }
+```
+
+`ai.localix/prompt` carries the `idempotencyKey` of the prompt a user message reports:
+
+```json localix ai.localix/prompt
+{ "idempotencyKey": "5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f60" }
+```
+
+`ai.localix/history`, on the `replay_complete` that ends a tail, says where the history before
+it is read (`older`, a mark for `_ai.localix/session/history`'s `before`) and whether the daemon
+keeps all of it. `older` is absent when nothing older is kept:
+
+```json localix ai.localix/history
+{ "older": "Kq3vX9mT2bLw.1.40", "complete": true }
+```
+
+`ai.localix/subagent`, in an update's own `_meta`, marks an update a subagent made (`parent`, the
+id of the tool call that launched it), the update that launches one (`launch`, with the
+subagent's `name` when the harness says it), its `report`, and whether it runs in the
+`background`. Which updates these are, the daemon reads from the harness's definition
+(`subagents`), by paths into the update; a path that begins with `_meta` is read in the `_meta`
+the harness sent, of which nothing else is passed on. A harness without `subagents` has no
+update marked:
+
+```json localix ai.localix/subagent
+{ "launch": { "name": "explore" }, "background": true }
+```
+
+`ai.localix/approvals` is `false` on a value of a mode option under which the agent runs every
+tool without asking (the harness's `unguardedModes`), so a client can warn before choosing it.
+It is on each such value of a select the harness marks `mode` (or names `mode` with no
+category), wherever the daemon presents a session's options:
+
+```json localix ai.localix/approvals
+false
+```
+
+## Errors
+
+Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same codes.
+
+| Code     | Meaning                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| `-32601` | no such method, or one the other side does not offer                                                       |
+| `-32602` | params that do not parse, a folder that is not real, a value a select does not offer, a refused files call |
+| `-32603` | the daemon or the machine failed (`data.details`), a harness that did not start                            |
+| `-32002` | a resource not found: a file, a session the harness no longer has                                          |
+| `-32003` | refused for want of a capability (`data`: `AccessRefusal`)                                                 |
+| `-32010` | a file changed since the `base` a write gave                                                               |
+| `-32011` | git refused the change (`data`: `GitRefusal`)                                                              |
+| `-32022` | `initialize` asked for a version the daemon does not speak (`data.supported`)                              |
+| `-32800` | the request was cancelled                                                                                  |
+
+```json localix AccessRefusal
+{ "capability": "mcp.local", "reason": "denied" }
+```
+
+```json localix GitRefusal
+{
+  "kind": "would-overwrite",
+  "message": "changes in the work tree would be lost: commit, stash or discard them first",
+  "paths": ["src/main.ts"]
+}
+```
+
+## Where the contract and the daemon differ
+
+Every method, notification and `_meta` key of `ai.localix.schema.json`, and every ACP v2 piece
+`crates/contracts/src/protocol/` marks done, is what the core serves. What ACP leaves to an agent
+and the daemon does not take up yet:
+
+- `auth/login` and `auth/logout`: `initialize` offers no `authMethods`, so, as ACP has it, a client
+  asks neither; the daemon answers either `-32601`.
+- `elicitation/create` tied to a request (`requestId`) rather than a session: `-32602` to the
+  harness ([Forms and links](#forms-and-links)).
+- The unstable methods and capabilities the tables call unstable (`session/fork`,
+  `session/archive`, `session/status`, `auth/status`, `providers/*` and the like): `-32601`,
+  never advertised.

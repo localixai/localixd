@@ -1,0 +1,32 @@
+[package]
+name = "localixd-fs"
+description = "The file system adapter: bounded async reads, atomic private writes, FSEvents and inotify watches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+notify.workspace = true
+# The hash `files/read` and a session file's anchor carry (SHA-256, hex), the copy e2e links.
+sha2.workspace = true
+thiserror.workspace = true
+# The blocking pool and the deadline of every read, and the bounded mailbox watches report into.
+tokio = { workspace = true, features = ["rt", "time", "sync"] }
+
+[dev-dependencies]
+localixd-bench = { path = "../../benches" }
+# The machines these reads feed, composed as the shell composes them (tests and benches only).
+localixd-files = { path = "../files" }
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "time", "sync", "macros", "test-util"] }
+
+[[bench]]
+name = "fs"
+harness = false
+
+[lints]
+workspace = true

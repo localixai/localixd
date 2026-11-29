@@ -1,0 +1,6 @@
+default = "my-agent"
+[[harness]]
+id = "my-agent"
+name = "My agent"
+argv = ["my-agent", "--acp"]
+passEnv = ["MY_AGENT_*"]

@@ -1,0 +1,139 @@
+//! `daemon.toml`: where the daemon listens, its link set and taken out, and its edits keeping the
+//! person's text.
+
+use localixd_config::daemon::{DaemonSettings, Link};
+
+const URL: &str = "wss://remote.example.com/daemon/link";
+
+fn link() -> Link {
+    Link {
+        url: URL.try_into().unwrap(),
+    }
+}
+
+fn parse(text: &str) -> DaemonSettings {
+    DaemonSettings::parse(text).unwrap()
+}
+
+#[test]
+fn defaults_to_the_socket_alone() {
+    let settings = parse("");
+    assert!(settings.listen.socket);
+    assert_eq!(settings.listen.tcp, None);
+    assert_eq!(settings.listen.allowed_origins, []);
+    assert_eq!(settings.link, None);
+}
+
+#[test]
+fn takes_a_loopback_port_and_origins_and_refuses_another_address() {
+    let settings = parse(
+        "[listen]\ntcp = \"127.0.0.1:7787\"\nallowed_origins = [\"http://localhost:5173\"]\n",
+    );
+    let tcp = settings.listen.tcp.unwrap();
+    assert_eq!((tcp.hostname.as_str(), tcp.port), ("127.0.0.1", 7787));
+    assert_eq!(
+        parse("[listen]\ntcp = \"[::1]:9\"\n")
+            .listen
+            .tcp
+            .unwrap()
+            .hostname,
+        "::1"
+    );
+    let away = DaemonSettings::parse("[listen]\ntcp = \"0.0.0.0:7787\"\n").unwrap_err();
+    assert!(away.to_string().contains("loopback"), "{away}");
+    assert!(DaemonSettings::parse("[listen]\nallowed_origins = [\"*\"]\n").is_err());
+    assert!(DaemonSettings::parse("[listen]\nport = 1\n").is_err());
+}
+
+#[test]
+fn an_empty_file_gets_the_table_alone() {
+    let edited = DaemonSettings::edit_link("", Some(&link())).unwrap();
+    assert_eq!(edited.text, format!("[link]\nurl = \"{URL}\"\n"));
+    assert_eq!(parse(&edited.text).link, Some(link()));
+}
+
+#[test]
+fn the_rest_of_the_file_and_its_comments_are_kept_a_link_replaced_in_place() {
+    let before = [
+        "# where serve listens",
+        "[listen]",
+        "tcp = \"127.0.0.1:7787\" # for the browser",
+        "",
+        "[link] # the way out",
+        "url = \"ws://127.0.0.1:9/daemon/link\"",
+        "",
+    ]
+    .join("\n");
+    let edited = DaemonSettings::edit_link(&before, Some(&link())).unwrap();
+    assert!(!edited.rewritten);
+    assert!(edited.text.contains("# where serve listens"));
+    assert!(
+        edited
+            .text
+            .contains("tcp = \"127.0.0.1:7787\" # for the browser")
+    );
+    assert!(edited.text.contains("[link] # the way out"));
+    let read = parse(&edited.text);
+    assert_eq!(read.link, Some(link()));
+    assert_eq!(read.listen.tcp.unwrap().port, 7787);
+}
+
+#[test]
+fn taking_the_link_out_leaves_the_rest() {
+    let before = "[listen]\nsocket = true\n\n[link]\nurl = \"wss://a.example/l\"\n";
+    let edited = DaemonSettings::edit_link(before, None).unwrap();
+    assert!(!edited.text.contains("[link]"));
+    let read = parse(&edited.text);
+    assert!(read.listen.socket);
+    assert_eq!(read.link, None);
+    let alone = DaemonSettings::edit_link("[listen]\nsocket = true\n", None).unwrap();
+    assert_eq!(alone.text, "[listen]\nsocket = true\n");
+}
+
+/// An inline table is edited where it is, not the file written afresh.
+#[test]
+fn an_inline_table_the_line_edit_could_not_place_says_the_same() {
+    let edited =
+        DaemonSettings::edit_link("link = { url = \"wss://a.example/l\" }\n", Some(&link()))
+            .unwrap();
+    assert_eq!(parse(&edited.text).link, Some(link()));
+    assert!(!edited.rewritten, "{}", edited.text);
+}
+
+#[test]
+fn a_link_that_still_names_a_device_is_a_broken_file_links_name_none() {
+    let named = "[link]\nurl = \"wss://a.example/l\"\ndevice = \"remote\"\n";
+    assert!(DaemonSettings::edit_link(named, Some(&link())).is_err());
+}
+
+#[test]
+fn a_broken_file_throws() {
+    assert!(DaemonSettings::edit_link("[listen]\nnope = 1\n", Some(&link())).is_err());
+}
+
+#[test]
+fn a_link_is_wss_or_ws_to_this_machine() {
+    for good in [
+        URL,
+        "ws://127.0.0.1:9/l",
+        "ws://localhost/l",
+        "ws://[::1]/l",
+        "WSS://Remote.Example/l",
+    ] {
+        assert!(
+            localixd_config::daemon::LinkUrl::try_from(good).is_ok(),
+            "{good}"
+        );
+    }
+    for bad in [
+        "ws://remote.example/l",
+        "https://a.example/l",
+        "wss://",
+        "ws://10.0.0.1/l",
+    ] {
+        assert!(
+            localixd_config::daemon::LinkUrl::try_from(bad).is_err(),
+            "{bad}"
+        );
+    }
+}

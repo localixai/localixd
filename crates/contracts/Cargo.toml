@@ -1,0 +1,31 @@
+[package]
+name = "localixd-contracts"
+description = "The daemon's types: ACP v2, the _ai.localix contract, ids, limits and ports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+agent-client-protocol-schema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# The schema crate's JSON Schema of its own types, and every unstable piece, so the drift test
+# and the protocol tables see the whole v2 draft the TypeScript SDK's file holds.
+agent-client-protocol-schema = { workspace = true, features = ["schemars", "unstable"] }
+flowschema.workspace = true
+localixd-bench = { path = "../../benches" }
+proptest.workspace = true
+schemars.workspace = true
+toml.workspace = true
+
+[[bench]]
+name = "contracts"
+harness = false
+
+[lints]
+workspace = true

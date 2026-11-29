@@ -1,0 +1,15 @@
+# What my devices may do.
+[defaults]
+pairing_profile = "chat"
+
+[devices.phone] # the one in my pocket
+name = "Phone"
+profile = "chat"
+allow = [
+  "sessions.configure", # models too
+]
+folders = ["~/code"]
+
+# The tablet stays read-only.
+[devices.tablet]
+profile = "viewer"

@@ -1,0 +1,4 @@
+{"args":["identity"],"code":1,"stdout":"no key yet: localixd link makes it\n","stderr":""}
+{"args":["link","--status"],"code":1,"stdout":"not connected: localixd link <code> connects this machine\n","stderr":""}
+{"args":["unlink"],"code":0,"stdout":"not connected\n","stderr":""}
+{"args":["link","not-a-code","--service","https://remote.example"],"code":1,"stdout":"","stderr":"not-a-code is not a code: it is 12 letters and digits, XXXX-XXXX-XXXX\n"}

@@ -1,0 +1,4 @@
+devices.phone.profile = "chat"
+devices.phone.deny = ["fs.browse"]
+[profiles.careful]
+extends = "chat"

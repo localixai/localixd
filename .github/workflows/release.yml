@@ -1,0 +1,585 @@
+# A release of localixd (docs/development.md, "Release"). A tag `v<version>` releases; the tag
+# must be Cargo.toml's `[workspace.package]` version. Run by hand (workflow_dispatch) with
+# `publish` false, it is a dry run: every build, the signing, the notarization and the install
+# test run, and the release stays in this run's artifacts; nothing goes to the bucket. The whole
+# gate runs first.
+# Each build job builds from a clean checkout before any secret is on the machine and runs the
+# executable it can.
+#
+# macOS: both executables on one Apple silicon runner (x64 cross-compiles with Apple's own
+# toolchain), signed with the Developer ID (hardened runtime, a secure timestamp) and notarized
+# with notarytool. A bare executable cannot hold a stapled ticket; Gatekeeper finds it online.
+#
+# Linux: both executables on one x64 runner, static against musl, cross-compiled with
+# cargo-zigbuild (zig as the C compiler for SQLite and ring): one file runs on any glibc or musl
+# Linux, with no libc version to match, and one job is fewer minutes than two native ones.
+#
+# Then one `SHA256SUMS` over every file, signed with the release key (`ssh-keygen -Y sign`,
+# namespace `localixd-release`, the key install.sh holds). install.sh installs the release from a
+# `file://` mirror on macOS, on Linux x64, and on Alpine (musl) x64 and arm64 (arm64 under QEMU,
+# so no arm64 runner is needed), with nothing on PATH but the system's. Then, on a tag only, it
+# goes to the R2 bucket behind https://dl.localix.ai: `localixd/<version>/` first, `install.sh`
+# at the root, `localixd/latest` last, so a half-done upload never moves `latest`. A version is
+# never replaced. After the upload, the same files get a build attestation each and are attached
+# to the GitHub release `v<version>`, whose notes are the version's CHANGELOG.md section.
+# Everything runs on GitHub's runners.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to build: Cargo.toml's (a tag run takes it from the tag)"
+        type: string
+        required: true
+      publish:
+        description: 'Upload to dl.localix.ai; only from the tag v<version> (--ref v<version>)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # As in ci.yml: line tables only and no incremental state, or the test and bench binaries fill
+  # the Linux runner's disk ("No space left on device" in the check, 2026-11-29). Release builds
+  # are not affected: these are the dev and test profiles.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  CARGO_INCREMENTAL: "0"
+  # The oldest macOS each executable runs on, for Rust and for the C it compiles.
+  MACOSX_DEPLOYMENT_TARGET: '11.0'
+  # Where releases are kept and what a person downloads them from.
+  R2_BUCKET: localixd-releases
+  DOWNLOADS: https://dl.localix.ai
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # The runner's preinstalled SDKs the check never uses take most of its disk; the whole
+      # gate's test binaries need it.
+      - name: Room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version is the tag's on a tag run, the `version` input's on a dispatch, and must be
+      # what Cargo.toml builds. A dispatch may publish only from the tag of that version, so what
+      # reaches the bucket is always a tag's.
+      - id: version
+        name: The version is the one Cargo.toml builds
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          TAG: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          case "$EVENT" in
+            push) version="${TAG#v}" ;;
+            workflow_dispatch)
+              version="$INPUT_VERSION"
+              if [ "$PUBLISH" = true ] && [ "$REF" != "refs/tags/v$version" ]; then
+                echo "publish runs only from the tag v$version, not $REF" >&2
+                exit 1
+              fi
+              ;;
+            *) echo "a release does not run on $EVENT" >&2; exit 1 ;;
+          esac
+          case "$version" in
+            '' | *[!0-9.]* | .* | *. | *..*) echo "$version is not a version" >&2; exit 1 ;;
+          esac
+          built="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          if [ "$version" != "$built" ]; then
+            echo "the release says $version, Cargo.toml says ${built:-nothing}" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The GitHub release takes this section as its notes (the `github` job).
+      - name: CHANGELOG.md has the version's notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/release-notes "$VERSION" > /dev/null
+      - name: Rust toolchain
+        run: rustup toolchain install --no-self-update
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0
+      - run: scripts/check
+
+  darwin:
+    name: Build, sign and notarize (macOS)
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked -p localixd --target "$target"
+          done
+      - name: Run the arm64 executable
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          bin=target/aarch64-apple-darwin/release/localixd
+          lipo -archs "$bin" | grep -qx arm64
+          lipo -archs target/x86_64-apple-darwin/release/localixd | grep -qx x86_64
+          home="$(mktemp -d)"
+          [ "$(LOCALIXD_HOME="$home" "$bin" --version)" = "$VERSION" ] ||
+            { echo "the executable does not say $VERSION" >&2; exit 1; }
+          LOCALIXD_HOME="$home" "$bin" harnesses
+      - name: The Apple secrets are all there
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_B64: ${{ secrets.APPLE_API_KEY_B64 }}
+        run: |
+          missing=0
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
+            APPLE_TEAM_ID APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_B64; do
+            if [ -z "${!name}" ]; then
+              echo "the secret $name is not set" >&2
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || exit 1
+      # A keychain of its own, first in the search list while the job runs; the list as it was is
+      # put back at the end, and the runner's keychains are never replaced.
+      - name: Import the signing certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          certificate="$RUNNER_TEMP/localixd-signing.p12"
+          keychain="$RUNNER_TEMP/localixd-signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          security list-keychains -d user | tr -d '"' | sed 's/^[[:space:]]*//' \
+            > "$RUNNER_TEMP/keychains-before.txt"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          # -x: the private key can sign but never be exported again.
+          security import "$certificate" -k "$keychain" -x -P "$APPLE_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          rm -f "$certificate"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" \
+            "$keychain" > /dev/null
+          identities="$(security find-identity -v -p codesigning "$keychain")"
+          grep -qF -- "$APPLE_SIGNING_IDENTITY" <<< "$identities" ||
+            { echo "the keychain holds no identity APPLE_SIGNING_IDENTITY names" >&2; exit 1; }
+          # Keychain paths hold no spaces: splitting the list into arguments is meant.
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(cat "$RUNNER_TEMP/keychains-before.txt")
+      - name: Sign
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            bin="target/$target/release/localixd"
+            codesign --force --options runtime --timestamp --identifier ai.localix.localixd \
+              --sign "$APPLE_SIGNING_IDENTITY" "$bin"
+            codesign --verify --strict --verbose=2 "$bin"
+            signed="$(codesign -dv "$bin" 2>&1)"
+            grep -qx "TeamIdentifier=$APPLE_TEAM_ID" <<< "$signed" ||
+              { echo "$bin is not signed by team $APPLE_TEAM_ID" >&2; exit 1; }
+            grep -q 'flags=.*runtime' <<< "$signed" ||
+              { echo "$bin has no hardened runtime" >&2; exit 1; }
+          done
+      # notarytool's exit status is not the verdict: the JSON's `status` is, and on anything but
+      # Accepted the submission's log says why.
+      - name: Notarize
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_B64: ${{ secrets.APPLE_API_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/apple-api-key.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$APPLE_API_KEY_B64" | base64 --decode > "$key"
+          stage="$RUNNER_TEMP/notarize"
+          mkdir -p "$stage"
+          cp target/aarch64-apple-darwin/release/localixd "$stage/localixd-darwin-arm64"
+          cp target/x86_64-apple-darwin/release/localixd "$stage/localixd-darwin-x64"
+          ditto -c -k "$stage" "$RUNNER_TEMP/localixd-notarize.zip"
+          notary="$RUNNER_TEMP/notary.json"
+          xcrun notarytool submit "$RUNNER_TEMP/localixd-notarize.zip" --key "$key" \
+            --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 30m \
+            --output-format json > "$notary" || echo "notarytool submit exited $?" >&2
+          id="$(jq -r '.id // empty' "$notary" 2>/dev/null || true)"
+          status="$(jq -r '.status // empty' "$notary" 2>/dev/null || true)"
+          [ -n "$id" ] || { echo "notarytool took no submission" >&2; exit 1; }
+          echo "submission $id: ${status:-no status}"
+          if [ "$status" != Accepted ]; then
+            xcrun notarytool log "$id" --key "$key" \
+              --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" || true
+            echo "notarization ended ${status:-with no status}" >&2
+            exit 1
+          fi
+      - name: Pack
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir -p dist
+          gzip -9 -n -c target/aarch64-apple-darwin/release/localixd \
+            > "dist/localixd-$VERSION-darwin-arm64.gz"
+          gzip -9 -n -c target/x86_64-apple-darwin/release/localixd \
+            > "dist/localixd-$VERSION-darwin-x64.gz"
+          ls -la dist
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          keychain="$RUNNER_TEMP/localixd-signing.keychain-db"
+          if [ -f "$RUNNER_TEMP/keychains-before.txt" ]; then
+            # shellcheck disable=SC2046
+            security list-keychains -d user -s $(cat "$RUNNER_TEMP/keychains-before.txt")
+          fi
+          [ ! -f "$keychain" ] || security delete-keychain "$keychain"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: localixd-darwin
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: Build (Linux, static)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+      # The zig version cargo-zigbuild's own CI builds with.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.0
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-zigbuild@0.24.1
+      - name: Build
+        run: |
+          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
+            cargo zigbuild --release --locked -p localixd --target "$target"
+          done
+      # Rust's musl targets link static-pie, which `file` calls "static-pie linked", not
+      # "statically linked": static is read from the ELF itself, as no program interpreter and no
+      # shared library needed, for either kind.
+      - name: Both are static for their machine, and the x64 one runs
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for pair in x86_64-unknown-linux-musl:X86-64 aarch64-unknown-linux-musl:AArch64; do
+            target="${pair%%:*}" machine="${pair#*:}"
+            bin="target/$target/release/localixd"
+            file "$bin"
+            readelf -hW "$bin" | grep -qE "Machine:[[:space:]]+.*$machine" ||
+              { echo "the $target executable is not for $machine" >&2; exit 1; }
+            if readelf -lW "$bin" | grep -q 'Requesting program interpreter' ||
+              readelf -dW "$bin" | grep -q '(NEEDED)'; then
+              echo "the $target executable is not static" >&2
+              exit 1
+            fi
+          done
+          bin=target/x86_64-unknown-linux-musl/release/localixd
+          home="$(mktemp -d)"
+          [ "$(LOCALIXD_HOME="$home" "$bin" --version)" = "$VERSION" ] ||
+            { echo "the executable does not say $VERSION" >&2; exit 1; }
+          LOCALIXD_HOME="$home" "$bin" harnesses
+      # The notices are the checked-in file, which the gate holds to Cargo.lock.
+      - name: Pack
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir -p dist
+          gzip -9 -n -c target/x86_64-unknown-linux-musl/release/localixd \
+            > "dist/localixd-$VERSION-linux-x64.gz"
+          gzip -9 -n -c target/aarch64-unknown-linux-musl/release/localixd \
+            > "dist/localixd-$VERSION-linux-arm64.gz"
+          cp THIRD_PARTY_NOTICES.txt dist/THIRD_PARTY_NOTICES.txt
+          ls -la dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: localixd-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    name: Sign
+    needs: [check, darwin, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: localixd-*
+          merge-multiple: true
+          path: dist
+      # SHA256SUMS is `<sha256>  <name>` for every file a person may download, in byte order of
+      # the names. The key's private half reaches only this step's environment and a scratch file
+      # removed on exit; a key whose public half is not install.sh's RELEASE_KEY is refused, and
+      # the signature made is verified before it is kept.
+      - name: Write and sign SHA256SUMS
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          LOCALIXD_RELEASE_KEY: ${{ secrets.LOCALIXD_RELEASE_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$LOCALIXD_RELEASE_KEY" ] || { echo "the secret LOCALIXD_RELEASE_KEY is not set" >&2; exit 1; }
+          for system in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+            [ -f "dist/localixd-$VERSION-$system.gz" ] || { echo "no build for $system" >&2; exit 1; }
+          done
+          [ -f dist/THIRD_PARTY_NOTICES.txt ] || { echo "no THIRD_PARTY_NOTICES.txt" >&2; exit 1; }
+          (cd dist && find . -type f | sed 's|^\./||' | LC_ALL=C sort | while read -r name; do
+            printf '%s  %s\n' "$(sha256sum "$name" | cut -d' ' -f1)" "$name"
+          done) > SHA256SUMS.new
+          mv SHA256SUMS.new dist/SHA256SUMS
+          namespace=localixd-release
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          chmod 700 "$scratch"
+          umask 077
+          printf '%s' "$LOCALIXD_RELEASE_KEY" > "$scratch/key"
+          # ssh-keygen wants the key's last line ended.
+          [ -z "$(tail -c 1 "$scratch/key")" ] || echo >> "$scratch/key"
+          public="$(ssh-keygen -y -f "$scratch/key" | cut -d' ' -f1-2)"
+          grep -qxF "RELEASE_KEY=\"$public\"" install.sh ||
+            { echo "install.sh does not hold this key's public half" >&2; exit 1; }
+          (cd dist && ssh-keygen -q -Y sign -f "$scratch/key" -n "$namespace" SHA256SUMS)
+          printf '%s namespaces="%s" %s\n' "$namespace" "$namespace" "$public" > "$scratch/signers"
+          ssh-keygen -Y verify -f "$scratch/signers" -I "$namespace" -n "$namespace" \
+            -s dist/SHA256SUMS.sig < dist/SHA256SUMS
+          cp install.sh dist/install.sh
+          printf '%s\n' "$VERSION" > dist/latest
+          ls -la dist
+          cat dist/SHA256SUMS
+      # The release as it would be uploaded, kept with the run: a dry run's result to look at.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  install:
+    name: Install on ${{ matrix.runner }}
+    needs: [check, sign]
+    strategy:
+      matrix:
+        runner: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: install.sh installs this release from a file:// mirror
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mirror="$(mktemp -d)"
+          mkdir -p "$mirror/localixd/$VERSION"
+          cp dist/*.gz dist/THIRD_PARTY_NOTICES.txt dist/SHA256SUMS dist/SHA256SUMS.sig "$mirror/localixd/$VERSION/"
+          cp dist/latest "$mirror/localixd/latest"
+          cp dist/install.sh "$mirror/install.sh"
+          echo "MIRROR=$mirror" >> "$GITHUB_ENV"
+          home="$(mktemp -d)"
+          env -i HOME="$home" PATH=/usr/bin:/bin LOCALIXD_RELEASE_URL="file://$mirror/localixd" sh "$mirror/install.sh"
+          [ "$(env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" --version)" = "$VERSION" ]
+          env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" harnesses
+      # arm64 Linux runs under QEMU user emulation in a container on this x64 runner.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: runner.os == 'Linux'
+        with:
+          platforms: arm64
+          cache-image: false
+      # Alpine: the executable is static and needs nothing of the system. The container's person
+      # is not the runner's user, so the mirror is made readable to everyone first.
+      - name: install.sh installs it on Alpine (musl), x64 and arm64
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          chmod -R a+rX "$MIRROR"
+          for pair in linux/amd64:x86_64 linux/arm64:aarch64; do
+            platform="${pair%%:*}"
+            echo "== $platform"
+            docker run --rm --platform "$platform" -v "$MIRROR:/mirror:ro" \
+              -e VERSION -e MACHINE="${pair#*:}" alpine:3.22 sh -euc '
+                [ "$(uname -m)" = "$MACHINE" ]
+                apk add -q curl openssh-keygen
+                adduser -D person
+                su person -c "LOCALIXD_RELEASE_URL=file:///mirror/localixd sh /mirror/install.sh"
+                [ "$(su person -c "/home/person/.local/bin/localixd --version")" = "$VERSION" ]
+                su person -c "/home/person/.local/bin/localixd harnesses"
+              '
+          done
+
+  # Reached only by a tag run, or by a dispatch with `publish` true, which the check job lets
+  # through only from the tag v<version>. A dispatch with `publish` false (the default) never
+  # reaches it: `inputs.publish` is a boolean, false there, and the event is not `push`. Only this
+  # job is given the Cloudflare secrets.
+  publish:
+    name: Publish
+    needs: [check, sign, install]
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish == true))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Upload
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "the secret CLOUDFLARE_API_TOKEN is not set" >&2; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "the secret CLOUDFLARE_ACCOUNT_ID is not set" >&2; exit 1; }
+          # A version is released once its SHA256SUMS is there (it goes last in its folder), and
+          # is never replaced. The query keeps a cached answer out of it.
+          seen="$(curl -s -o /dev/null -w '%{http_code}' \
+            "$DOWNLOADS/localixd/$VERSION/SHA256SUMS?run=$GITHUB_RUN_ID")"
+          case "$seen" in
+            404) ;;
+            200) echo "localixd $VERSION is released already: a version is never replaced" >&2; exit 1 ;;
+            *) echo "could not tell whether localixd $VERSION is released (HTTP $seen)" >&2; exit 1 ;;
+          esac
+          put() {
+            npx --yes wrangler@4.161.0 r2 object put "$R2_BUCKET/$1" --file="$2" \
+              --content-type="$3" --cache-control="$4" --remote
+          }
+          kept='public, max-age=31536000, immutable'
+          text='text/plain; charset=utf-8'
+          for file in dist/localixd-"$VERSION"-*.gz; do
+            put "localixd/$VERSION/${file#dist/}" "$file" application/gzip "$kept"
+          done
+          put "localixd/$VERSION/THIRD_PARTY_NOTICES.txt" dist/THIRD_PARTY_NOTICES.txt "$text" "$kept"
+          put "localixd/$VERSION/SHA256SUMS.sig" dist/SHA256SUMS.sig "$text" "$kept"
+          put "localixd/$VERSION/SHA256SUMS" dist/SHA256SUMS "$text" "$kept"
+          put install.sh dist/install.sh "$text" no-cache
+          put localixd/latest dist/latest "$text" no-cache
+
+  # Every file a person downloads gets a signed statement of the workflow and commit that built it:
+  # `gh attestation verify <file> --repo localixai/localixd`. `latest` is left out: it names the
+  # bucket's newest version and is no file of this release. Reached only when `publish` ran and
+  # passed, under the same condition, so a dry run never starts it; only this job may mint the
+  # OIDC token and write attestations. GitHub attests in a private repository only on Enterprise
+  # Cloud, so while the repository is private the job is skipped and the release goes out without.
+  attest:
+    name: Attest
+    needs: [check, publish]
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish == true)) &&
+      !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Attest where the release was built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/localixd-*.gz
+            dist/THIRD_PARTY_NOTICES.txt
+            dist/SHA256SUMS
+            dist/SHA256SUMS.sig
+            dist/install.sh
+
+  # The GitHub release `v<version>` of the tag: the files the bucket holds for this version, and
+  # install.sh, with the version's CHANGELOG.md section as its notes. Reached only after `publish`
+  # passed and `attest` passed or was skipped (a private repository), under the same condition; only this job may write the repository's releases.
+  github:
+    name: GitHub release
+    needs: [check, publish, attest]
+    if: >-
+      always() &&
+      needs.publish.result == 'success' &&
+      (needs.attest.result == 'success' || needs.attest.result == 'skipped') &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish == true))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: scripts/release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+      # The check job made the tag v<version> the run's ref on every path that reaches here, and
+      # --verify-tag refuses to create a tag that is not there.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh release create "v$VERSION" dist/localixd-"$VERSION"-*.gz dist/THIRD_PARTY_NOTICES.txt \
+            dist/SHA256SUMS dist/SHA256SUMS.sig dist/install.sh \
+            --verify-tag --title "localixd $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

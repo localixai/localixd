@@ -1,0 +1,86 @@
+{
+  "at": "2026-11-29T00:37:19Z",
+  "machine": {
+    "os": "macOS 26.6.2",
+    "kernel": "Darwin 25.6.0",
+    "cpu": "Apple M5",
+    "cores": 10,
+    "memoryGiB": 24
+  },
+  "daemon": "target/release/localixd",
+  "runs": [
+    {
+      "harness": "opencode",
+      "harnessName": "OpenCode",
+      "harnessVersion": null,
+      "daemon": "localixd 0.1.0",
+      "model": "opencode/anthropic/claude-haiku-5-5",
+      "modelSet": "opencode/anthropic/claude-haiku-5-5",
+      "thoughtLevel": null,
+      "timings": {
+        "initializeMs": 547.6469579999999,
+        "newSessionMs": 2381.559333,
+        "setModelMs": 2.121291,
+        "listMs": 8.333917,
+        "resumeMs": 3.9685420000000002
+      },
+      "memory": {
+        "idle": {
+          "daemonMib": 21.218,
+          "harnessesMib": 0.0,
+          "harnessProcesses": 0
+        },
+        "afterSession": {
+          "daemonMib": 23.562,
+          "harnessesMib": 604.296,
+          "harnessProcesses": 3
+        },
+        "afterTurns": {
+          "daemonMib": 23.64,
+          "harnessesMib": 693.687,
+          "harnessProcesses": 3
+        }
+      },
+      "turns": [
+        {
+          "prompt": "Reply with exactly the word OK and nothing else.",
+          "firstChunkMs": 1573.1967089999998,
+          "endMs": 1573.321542,
+          "stopReason": "end_turn",
+          "text": "OK"
+        },
+        {
+          "prompt": "Create a file named hello.txt in the current folder containing the single word hi. Do nothing else.",
+          "firstChunkMs": 1601.820958,
+          "endMs": 1657.021,
+          "stopReason": "end_turn",
+          "text": "Created `hello.txt` in the current folder containing `hi`."
+        }
+      ],
+      "updates": {
+        "agent_message_chunk": 4,
+        "available_commands_update": 1,
+        "config_option_update": 2,
+        "state_update": 4,
+        "tool_call_update": 3,
+        "usage_update": 2,
+        "user_message": 2
+      },
+      "toolCalls": 1,
+      "asks": 0,
+      "file": "hi",
+      "listed": true,
+      "usage": {
+        "harness": "opencode",
+        "state": "unavailable",
+        "reason": "not-supported",
+        "windows": [],
+        "checkedAt": "2026-11-29T00:37:25.843Z",
+        "ageMs": 0,
+        "stale": false
+      },
+      "resumed": true,
+      "findings": []
+    }
+  ]
+}

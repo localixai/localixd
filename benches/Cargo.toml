@@ -1,0 +1,17 @@
+[package]
+name = "localixd-bench"
+description = "The budget gate every crate's criterion benchmarks run under (V7), and the daemon's black-box bench against absolute budgets (V8, `compare`); benches only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+criterion.workspace = true
+# `compare` (V8): the daemon's messages and the results file, and its one error type.
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

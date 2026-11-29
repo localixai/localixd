@@ -1,0 +1,28 @@
+[package]
+name = "localixd-store"
+description = "The store adapter: the daemon's state in SQLite, in its recorded format"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+rusqlite.workspace = true
+# The facts are kept as a JSON object (the format's); their shape is the caller's type.
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+localixd-bench = { path = "../../benches" }
+proptest.workspace = true
+tempfile.workspace = true
+
+[[bench]]
+name = "store"
+harness = false
+
+[lints]
+workspace = true

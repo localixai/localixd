@@ -1,0 +1,18 @@
+{
+  "about": "The gate of `compare` (AGENTS.md V8): for each metric, lower is better, and the daemon's median over the runs may be at most `most`, in the metric's `unit`. The ceilings are fixed limits on the same workloads (50 sessions of 21 MB held, 10,000 listed, 200 prompts, 60 s at rest): a change that crosses one fails.",
+  "rules": [
+    { "item": "(1)", "metric": "idle_rss_mb", "most": 81.313, "unit": "MiB", "why": "resident memory at rest after the start" },
+    { "item": "(1)", "metric": "held_rss_mb", "most": 906.391, "unit": "MiB", "why": "resident memory with 50 sessions of 21 MB held" },
+    { "item": "(2)", "metric": "start_cold_ms", "most": 89.362, "unit": "ms", "why": "cold start to the `initialize` answer" },
+    { "item": "(2)", "metric": "start_warm_ms", "most": 84.824, "unit": "ms", "why": "warm start to the `initialize` answer" },
+    { "item": "(3)", "metric": "prompt_p50_ms", "most": 1.651, "unit": "ms", "why": "a prompt's round trip, p50" },
+    { "item": "(3)", "metric": "prompt_p99_ms", "most": 2.496, "unit": "ms", "why": "a prompt's round trip, p99" },
+    { "item": "(4)", "metric": "tail_open_p50_ms", "most": 158.804, "unit": "ms", "why": "a 21 MB session opened from its tail, p50" },
+    { "item": "(5)", "metric": "list_all_p50_ms", "most": 49.683, "unit": "ms", "why": "`session/list` of all 10,000 sessions" },
+    { "item": "(5)", "metric": "list_first_read_ms", "most": 1462.92, "unit": "ms", "why": "reading the harness's 10,000 sessions the first time (each list page's new ids kept in one transaction)" },
+    { "item": "(7)", "metric": "idle_cpu_ms", "most": 60, "unit": "ms", "why": "about zero: no timers (E5); 60 ms in 60 s is 0.1% of one core, `ps` counts in 10 ms" },
+    { "item": "(7)", "metric": "held_cpu_ms", "most": 60, "unit": "ms", "why": "the same with the sessions held" },
+    { "item": "(7)", "metric": "idle_messages", "most": 0, "unit": "messages", "why": "a daemon at rest says nothing" },
+    { "item": "(7)", "metric": "held_messages", "most": 0, "unit": "messages", "why": "nor with sessions held" }
+  ]
+}

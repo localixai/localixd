@@ -1,0 +1,2 @@
+session/resume
+{"sessionId":"s1","cwd":"/w","replayFrom":{"type":"start"},"mcpServers":[{"type":"stdio","name":"fs","command":"/bin/fs"}]}

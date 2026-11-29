@@ -1,0 +1,15 @@
+# Made-up values in the docs' JSON examples and one test fixture: a test checks each example
+# against its schema, so a line cannot carry a gitleaks:allow comment. Listed by value, not by
+# commit, so they hold whatever the history is.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "made-up example tokens"
+regexes = [
+  '''^5d0e9a43\-1c7b\-4f6e\-8a21\-9b3c2d4e5f60$''',
+  '''^a3f0c1d2\-5b6e\-4f7a\-8c9d\-0e1f2a3b4c5d$''',
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+  '''^lt_4f9a2c7e1b8d3f6a0c5e9b2d7f1a4c8e$''',
+  '''^lt_9c2e7a4f1b6d8e3a5c0f7b2d4e9a1c6f$''',
+]

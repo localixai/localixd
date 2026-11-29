@@ -1,0 +1,8 @@
+"in the service, add this browser and type"
+"good"
+"4403 this device was revoked"
+"403 this device may not connect"
+":\"connect\",\"device\":\"local\",\"via\":\"socket\"}"
+":\"connect\",\"device\":\"local\",\"via\":\"socket\"}"
+":\"revoked\",\"device\":\"local\",\"reason\":\"1 connection(s) closed\"}"
+":\"refused\",\"via\":\"socket\",\"status\":403,\"reason\":\"this device may not connect\"}"

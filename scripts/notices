@@ -1,0 +1,81 @@
+#!/bin/sh
+# THIRD_PARTY_NOTICES.txt, the licences of every crate the `localixd` binary links, written from
+# the cargo graph by cargo-about (`about.toml`, the template `notices.tpl`), the same for every
+# release target (docs/development.md, "Release"):
+#
+#   scripts/notices          write THIRD_PARTY_NOTICES.txt
+#   scripts/notices --check  fail when the file is not what Cargo.lock gives (scripts/check)
+#
+# deny.toml's `[licenses] allow` decides what a release may carry; about.toml's `accepted` must
+# list the same licences, or this refuses before it reads the graph. It runs cargo-about 0.9.3:
+# the one on PATH when it is that version (CI installs it with taiki-e/install-action), else one
+# it installs once into target/tools (ignored by git; nothing is installed for the whole machine).
+# Exit 0: written or current; 1: it differs or failed.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+out=THIRD_PARTY_NOTICES.txt
+about_version=0.9.3
+
+mode="write"
+case "${1:-}" in
+  "") ;;
+  --check) mode=check ;;
+  -h | --help)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  *) echo "notices: unknown option $1 (scripts/notices --help)" >&2; exit 2 ;;
+esac
+
+# The quoted entries of the TOML array that starts with "$2 = [" in file $1, one per line, sorted.
+listed() {
+  sed -n "/^$2 = \\[/,/^\\]/p" "$1" | grep -v '^[[:space:]]*#' | grep -o '"[^"]*"' | sort
+}
+
+allowed=$(listed deny.toml allow)
+accepted=$(listed about.toml accepted)
+if [ "$allowed" != "$accepted" ]; then
+  echo "notices: about.toml's accepted differs from deny.toml's [licenses] allow:" >&2
+  printf '%s\n' "$allowed" >"${TMPDIR:-/tmp}/notices-allow.$$"
+  printf '%s\n' "$accepted" | diff "${TMPDIR:-/tmp}/notices-allow.$$" - >&2 || true
+  rm -f "${TMPDIR:-/tmp}/notices-allow.$$"
+  exit 1
+fi
+
+# cargo-about at exactly the pinned version: PATH's, else this workspace's own copy.
+about=cargo-about
+if [ "$(cargo-about --version 2>/dev/null || true)" != "cargo-about $about_version" ]; then
+  about="$root/target/tools/bin/cargo-about"
+  if [ "$("$about" --version 2>/dev/null || true)" != "cargo-about $about_version" ]; then
+    echo "notices: installing cargo-about $about_version into target/tools (once)" >&2
+    cargo install --locked --quiet --features cli --root "$root/target/tools" \
+      "cargo-about@$about_version" || {
+      echo "notices: could not install cargo-about $about_version" >&2
+      exit 1
+    }
+  fi
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT INT TERM
+# The binary's own crate alone: the workspace's test and bench crates are not shipped.
+"$about" generate --locked --fail -c about.toml -m crates/localixd/Cargo.toml \
+  -o "$work/$out" notices.tpl 2>"$work/log" || {
+  cat "$work/log" >&2
+  echo "notices: cargo-about failed" >&2
+  exit 1
+}
+
+if [ "$mode" = write ]; then
+  mv "$work/$out" "$out"
+  echo "notices: wrote $out"
+  exit 0
+fi
+if ! cmp -s "$work/$out" "$out"; then
+  diff "$out" "$work/$out" | head -40 >&2 || true
+  echo "notices: $out is not what Cargo.lock gives; run scripts/notices and commit it" >&2
+  exit 1
+fi
+echo "notices: $out is current"

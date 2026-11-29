@@ -1,0 +1,101 @@
+# Changelog
+
+Every change a person who runs localixd would notice. The format is
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-29
+
+The first release. localixd runs on a person's machine and puts their coding agents behind one
+ACP endpoint, for an editor on the same machine or, through a service they link it to, a phone or
+a browser anywhere.
+
+### Added
+
+- `localixd serve` runs the daemon in the foreground on a Unix socket and, when `daemon.toml`
+  opens one, a loopback TCP port, both ACP over WebSocket. `localixd acp` speaks ACP on stdin and
+  stdout: through a running `serve`, so an editor and a script share its sessions, or on its own
+  with `--embedded` or when no `serve` runs.
+- ACP v2 and v1, one version per connection, toward clients and harnesses alike. A client asking
+  for 1 is answered 1, one asking for 2 or more is answered 2, and one asking for 0 is refused
+  with `-32022`. The daemon asks each harness for 2 and drives one that answers 1 through a
+  translator. What v1 cannot carry is answered `-32601` or `-32602`, or left out and logged
+  (`docs/versions.md`).
+- Harnesses are the person's own; the daemon has none built in. `localixd harness add <id>` adds
+  any agent of the ACP registry (Claude Code is `claude-acp`, Codex `codex-acp`), a registry agent
+  already on PATH is found with no download, and any other ACP agent is an entry of
+  `harnesses.toml`, which can also change (`extends`) or hide (`disabled`) a harness the person
+  has. `harness available`, `harness check`, `harness remove` and `harnesses` go with it. A
+  harness starts when a session needs it, is restarted after a crash and is stopped when idle.
+- Sessions of every harness, each under one id of the daemon's. `session/list` answers from the
+  daemon's memory, newest first, and names the harnesses still being read as pending; a client
+  follows changes with `_ai.localix/sessions/changed` and catches up after a reconnect with
+  `_ai.localix/sessions/since`. `session/resume` replays the whole history, the newest turns, or
+  what came after a cursor. `_ai.localix/session/rename` keeps the person's title over the
+  harness's. `session/options` says what a new session would start with.
+- One model select that groups every harness's models. Until a session's first turn, choosing a
+  model of another harness moves the session there under the same id, so a plain ACP client picks
+  a harness by its model. A value the select does not offer is refused with `-32602` and the
+  values it does offer.
+- A turn ends only by `session/cancel`; a client going away never cancels one. Permission
+  questions, forms and links (`elicitation/create`) go to every watcher of the session whose
+  device may answer, the first answer wins, and a question asked while nobody watches waits for
+  the next watcher. `tool_call/cancel` and `terminal/cancel` reach the harness. A prompt sent
+  again with the same `idempotencyKey` is answered as the first was.
+- A session with no turn yet survives a new daemon. Agents keep a session only once it has a
+  message, so the daemon makes it again in the same harness and folder, with its options, under
+  the same id.
+- The `_ai.localix/*` extension: the machine's files and git, each harness's plan usage, machine
+  facts and devices, as methods any client may call. It is advertised as `ai.localix/protocol` in
+  every `initialize` answer, and its notifications go only to clients that advertise it in turn.
+  Usage is the harness's own word: a plan window's percent and reset moment, read from the `_meta`
+  it sends at the places its definition's `limits` name.
+- `localixd link <code> --service <url>`, `link --status`, `unlink` and `identity`: an outbound
+  link to a service the person names, which relays each browser's stream to the daemon. A running
+  `serve` takes a new link up with no restart, and the machine needs no open port for it.
+- `localixd devices` pairs a browser by a code or gives a program a token for the loopback port,
+  and lists, changes and revokes devices. `access.toml` holds each device's grant, and
+  `access.log` its connections, refusals, pairings and revokes.
+- `install.sh` installs a release from https://dl.localix.ai for one user, with no sudo. A release
+  has one executable per system, for arm64 and x86_64: on macOS signed with a Developer ID and
+  notarized, on Linux linked statically, so one file runs on glibc and musl. The same files are
+  attached to the GitHub release. `localixd licenses` prints the licences of the code the
+  executable links.
+- `docs/`: running the daemon, harnesses, devices, the client protocol, ACP versions, the link
+  protocol for a relay service and a quick start; `llms.txt` holds the same for an agent in one
+  file. Every JSON and TOML example in them is checked against its schema or the code that reads
+  it.
+- MIT licence.
+
+### Security
+
+- Access is checked per device on every call. Each connection names a device by its credential
+  (the Unix socket and stdio are `local`), every request is checked against that device's grant in
+  `access.toml`, read anew each time, and a refusal is `-32003` with its reason. A device revoked
+  or narrowed out loses its connections at once. Naming a stdio MCP server, or one at a loopback
+  or private address, needs `mcp.local`.
+- Browser streams are encrypted end to end: Noise XXpsk3 to pair under the code's key, Noise IK
+  for each later stream, then sealed AES-256-GCM frames. The relay carries frames it cannot open.
+  TLS trusts only the system's certificate store.
+- `harness add` runs nothing it has not checked: a registry build against its SHA-256, an npm
+  package against npm's SHA-512 integrity, run with the person's own `node`, and its dependencies
+  installed by the person's `npm` with no install script. Nothing runs through `npx` or `uvx`, and
+  an agent offered only as a Python package is refused.
+- A harness gets only what it is given: literal arguments with no shell, the base environment and
+  the names its definition passes, and no file system or terminal of a client. Each runs in a
+  process group of its own and is stopped as a group with everything it started.
+- Sessions stay with the agents. The daemon stores no conversation, only its id map, the titles
+  people gave and each harness's last options.
+- The daemon's folder is 0700, and its store, socket, keys, tokens and logs are 0600. A folder
+  another user owns is refused, one `serve` holds a folder, and no session, files call or git call
+  may use it.
+- The log holds ids, names and numbers, never a prompt or a reply, and a field named like a secret
+  is written `[redacted]`. Usage is read without touching a harness's credentials, keychain or
+  provider endpoint.
+- Every message, session stream and archive to unpack is bounded, and so is every wait on a
+  harness but a turn.
+- A harness icon is kept only as a standalone SVG with no script, style or outside link.
+- `install.sh` checks `SHA256SUMS.sig` against the release key it holds (`ssh-keygen -Y verify`)
+  and the executable against `SHA256SUMS`, and installs nothing on a mismatch.

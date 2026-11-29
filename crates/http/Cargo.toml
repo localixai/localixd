@@ -1,0 +1,43 @@
+[package]
+name = "localixd-http"
+description = "The HTTPS adapter: the registry, its icons and builds, pairing; https only, every hop checked"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# HTTP/1.1 with rustls over ring and the system's verifier (`rustls-no-provider`,
+# `platform-verifier`: root Cargo.toml), no gzip, no cookies, no JSON. Blocking, run on tokio's
+# blocking pool (async-spawn-blocking), one deadline a request. Lost: reqwest 0.13.5 (hyper,
+# hyper-util, tower, h2 and its own tokio I/O for a handful of downloads a person asks for; its
+# default TLS is aws-lc-rs, a C build larger than ring), hyper-util and hyper-rustls by hand (the
+# same stack and the redirect and body plumbing ours).
+ureq.workspace = true
+# ring, handed to ureq as its provider (`fetch.rs`): the rustls the link links too.
+rustls.workspace = true
+# The pinned SHA-256 a build's download is checked against while it streams: the copy e2e and fs
+# link (sha2 0.10), so one SHA-256 in the binary.
+sha2.workspace = true
+thiserror.workspace = true
+# The blocking pool each request runs on.
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+# A TLS server for `tests/tls.rs` (a certificate the system does not trust): the copy the
+# transport's tests use.
+tokio-rustls.workspace = true
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "macros",
+  "net",
+  "io-util",
+  "sync",
+  "time",
+] }
+
+[lints]
+workspace = true

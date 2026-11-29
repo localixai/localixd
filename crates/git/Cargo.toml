@@ -1,0 +1,28 @@
+[package]
+name = "localixd-git"
+description = "A repository through the person's own git, sans IO: command plans and the parsing of what git answers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+thiserror.workspace = true
+
+[dev-dependencies]
+localixd-bench = { path = "../../benches" }
+proptest.workspace = true
+tempfile.workspace = true
+
+[[test]]
+name = "git"
+path = "tests/git/main.rs"
+
+[[bench]]
+name = "git"
+harness = false
+
+[lints]
+workspace = true

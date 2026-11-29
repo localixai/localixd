@@ -1,0 +1,172 @@
+#!/bin/sh
+# install.sh run as a person runs it, against releases in a `file://` folder made here: no
+# network, nothing on PATH but the system's (docs/running.md, "Install"; scripts/check's `install`).
+#
+#   scripts/install-test
+#
+# Each system's build is a stand-in executable that says which file it is, so a case sees which
+# one the script picked. Releases are signed with a key made here, put into a copy of install.sh
+# in place of its RELEASE_KEY line. Needs ssh-keygen, gzip and sha256sum or shasum.
+# Exit 0: every case passed; 1: one failed.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+namespace=localixd-release
+systems="darwin-arm64 darwin-x64 linux-arm64 linux-x64"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT INT TERM
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+# This machine as install.sh names it (no Rosetta here: the test runs the native shell).
+this_system() {
+  case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) exit 1 ;; esac
+  case "$(uname -m)" in arm64 | aarch64) arch=arm64 ;; x86_64 | amd64) arch=x64 ;; *) exit 1 ;; esac
+  echo "$os-$arch"
+}
+here=$(this_system)
+
+ssh-keygen -q -t ed25519 -N '' -C release -f "$work/release"
+ssh-keygen -q -t ed25519 -N '' -C other -f "$work/other"
+public=$(cut -d' ' -f1-2 "$work/release.pub")
+[ "$(grep -c '^RELEASE_KEY=".*"$' "$root/install.sh")" = 1 ] ||
+  { echo "install-test: install.sh must hold one RELEASE_KEY line" >&2; exit 1; }
+script="$work/install.sh"
+sed "s|^RELEASE_KEY=\".*\"\$|RELEASE_KEY=\"$public\"|" "$root/install.sh" >"$script"
+
+# release <mirror> <version> [tamper=<file>] [signer=<key>] [skip=<file>]: a release of every
+# system's build in <mirror>, signed, and `latest` naming it.
+release() {
+  mirror=$1 version=$2 tamper='' signer="$work/release" skip=''
+  shift 2
+  for option in "$@"; do
+    case "$option" in
+      tamper=*) tamper=${option#tamper=} ;;
+      signer=*) signer=${option#signer=} ;;
+      skip=*) skip=${option#skip=} ;;
+    esac
+  done
+  folder="$mirror/localixd/$version"
+  mkdir -p "$folder"
+  for system in $systems; do
+    name="localixd-$version-$system.gz"
+    [ "$name" != "$skip" ] || continue
+    # The stand-in's own $1, not this script's: kept literal on purpose.
+    # shellcheck disable=SC2016
+    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s; else echo %s; fi\n' \
+      "$version" "$name" | gzip -n -c >"$folder/$name"
+  done
+  # `<sha256>  <name>` for every build, in byte order of the names, as release.yml writes it.
+  (cd "$folder" && find . -name '*.gz' | sed 's|^\./||' | LC_ALL=C sort | while read -r name; do
+    printf '%s  %s\n' "$(sha256 "$name")" "$name"
+  done) >"$folder/SHA256SUMS.new"
+  mv "$folder/SHA256SUMS.new" "$folder/SHA256SUMS"
+  rm -f "$folder/SHA256SUMS.sig"
+  (cd "$folder" && ssh-keygen -q -Y sign -f "$signer" -n "$namespace" SHA256SUMS)
+  [ -z "$tamper" ] || printf 'x' | gzip -n -c >"$folder/$tamper"
+  printf '%s\n' "$version" >"$mirror/localixd/latest"
+}
+
+# install <mirror> <home> [VAR=value...] [-- args...]: install.sh with an empty environment but
+# HOME, the system's PATH and the mirror; its stderr in $home.err, its status in $status.
+install() {
+  mirror=$1 home=$2
+  shift 2
+  vars=''
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do vars="$vars $1"; shift; done
+  [ $# -eq 0 ] || shift
+  status=0
+  # The extra variables are words of the form NAME=value with no spaces: split on purpose.
+  # shellcheck disable=SC2086
+  (cd "$home" && env -i HOME="$home" PATH=/usr/bin:/bin \
+    LOCALIXD_RELEASE_URL="file://$mirror/localixd" $vars sh "$script" "$@") \
+    >"$home.out" 2>"$home.err" || status=$?
+}
+
+new_dir() { mktemp -d "$work/$1.XXXXXX"; }
+installed() { "$1/.local/bin/localixd" "$2"; }
+
+failed=0
+passed=0
+case_name=''
+start() { case_name=$1; }
+check() {
+  "$@" && return 0
+  echo "FAIL $case_name: $*" >&2
+  sed 's/^/  stderr: /' "$home.err" >&2 2>/dev/null || true
+  failed=1
+  return 1
+}
+done_case() { passed=$((passed + 1)); echo "ok   $case_name"; }
+
+# 1
+start "installs this system's build of the latest version and says what to run next"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3
+home=$(new_dir home) && install "$mirror" "$home"
+check [ "$status" = 0 ] &&
+  check [ "$(installed "$home" --version)" = 1.2.3 ] &&
+  check [ "$(installed "$home" which)" = "localixd-1.2.3-$here.gz" ] &&
+  check [ "$(readlink "$home/.local/bin/localixd")" = "$home/.localixd/bin/localixd-1.2.3" ] &&
+  check grep -qF "localixd link <code> --service <url>" "$home.err" &&
+  check grep -qF "localixd serve" "$home.err" && done_case
+
+# 2
+start "installs the version --version= or LOCALIXD_VERSION names, not the latest"
+mirror=$(new_dir mirror) && release "$mirror" 1.0.0 && release "$mirror" 2.0.0
+home=$(new_dir home) && install "$mirror" "$home" -- --version=1.0.0
+check [ "$status" = 0 ] && check [ "$(installed "$home" --version)" = 1.0.0 ] &&
+  home=$(new_dir home) && install "$mirror" "$home" LOCALIXD_VERSION=1.0.0 &&
+  check [ "$status" = 0 ] && check [ "$(installed "$home" --version)" = 1.0.0 ] && done_case
+
+# 3
+start "keeps the one in use before and removes older ones"
+mirror=$(new_dir mirror)
+release "$mirror" 1.0.0 && release "$mirror" 1.1.0 && release "$mirror" 1.2.0
+home=$(new_dir home)
+for version in 1.0.0 1.1.0 1.2.0; do
+  install "$mirror" "$home" -- "--version=$version"
+  check [ "$status" = 0 ] || break
+done
+kept=$(find "$home/.localixd/bin" -type f | sed 's|.*/||' | LC_ALL=C sort | tr '\n' ' ')
+check [ "$kept" = "localixd-1.1.0 localixd-1.2.0 " ] &&
+  check [ "$(installed "$home" --version)" = 1.2.0 ] && done_case
+
+# refuse <what> <said> <release options...> [-- install args...]: the script exits 1, says
+# <said>, and leaves nothing installed.
+refuse() {
+  what=$1 said=$2
+  shift 2
+  start "refuses $what and installs nothing"
+  mirror=$(new_dir mirror)
+  options=''
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do options="$options $1"; shift; done
+  # shellcheck disable=SC2086
+  release "$mirror" 1.2.3 $options
+  home=$(new_dir home)
+  install "$mirror" "$home" "$@"
+  check [ "$status" = 1 ] &&
+    check grep -qF -- "$said" "$home.err" &&
+    check [ ! -e "$home/.local/bin/localixd" ] && check [ ! -L "$home/.local/bin/localixd" ] &&
+    check [ ! -e "$home/.localixd/bin" ] && done_case
+}
+
+# 4-8
+refuse "a build that is not the file signed" "is not the file that was signed" \
+  "tamper=localixd-1.2.3-$here.gz"
+refuse "a release signed by another key" "is not the release key's" "signer=$work/other"
+refuse "a release with no build for this system" "has no build for $here" \
+  "skip=localixd-1.2.3-$here.gz"
+refuse "a version that is not three numbers" "is not a version" -- --version=1.2
+refuse "an argument it does not know" "unknown argument --build=rust" -- --build=rust
+
+if [ "$failed" != 0 ]; then
+  echo "install-test: failed ($passed passed)" >&2
+  exit 1
+fi
+echo "install-test: passed ($passed cases)"

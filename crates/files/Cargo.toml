@@ -1,0 +1,23 @@
+[package]
+name = "localixd-files"
+description = "A folder's files, sans IO: paths kept inside a root, search ranking, watch folding, session-file lines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+thiserror.workspace = true
+
+[dev-dependencies]
+localixd-bench = { path = "../../benches" }
+proptest.workspace = true
+
+[[bench]]
+name = "files"
+harness = false
+
+[lints]
+workspace = true

@@ -1,0 +1,2 @@
+session/load
+{"sessionId":"s1","cwd":"/w","mcpServers":[{"name":"fs","command":"/bin/fs","args":[],"env":[]}]}

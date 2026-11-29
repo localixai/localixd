@@ -1,0 +1,109 @@
+[
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "covers": [
+      "claude-acp"
+    ],
+    "icon": "<svg><path/></svg>",
+    "argv": ["claude-acp"],
+    "passEnv": [
+      "ANTHROPIC_*",
+      "CLAUDE_*"
+    ],
+    "bind": {
+      "CLAUDE_CODE_EXECUTABLE": "claude"
+    },
+    "unguardedModes": [
+      "bypassPermissions"
+    ],
+    "limits": {
+      "at": [
+        "_meta",
+        "_claude/rateLimit"
+      ],
+      "window": [
+        "rateLimitType"
+      ],
+      "used": [
+        "utilization"
+      ],
+      "usedOf": 1,
+      "resets": [
+        "resetsAt"
+      ],
+      "resetsIn": "seconds",
+      "windows": {
+        "five_hour": {
+          "id": "five_hour",
+          "label": "5-hour"
+        },
+        "seven_day": {
+          "id": "weekly",
+          "label": "Weekly"
+        },
+        "seven_day_opus": {
+          "id": "weekly_opus",
+          "label": "Weekly (Opus)"
+        },
+        "seven_day_sonnet": {
+          "id": "weekly_sonnet",
+          "label": "Weekly (Sonnet)"
+        }
+      }
+    },
+    "sessionsAt": {
+      "env": "CLAUDE_CONFIG_DIR",
+      "home": "~/.claude",
+      "under": "projects"
+    },
+    "requires": [
+      {
+        "command": "claude",
+        "versionArgs": [
+          "--version"
+        ],
+        "tested": "2.1.330",
+        "install": "npm install -g @anthropic-ai/claude-code",
+        "upgrade": "claude update",
+        "url": "https://github.com/anthropics/claude-code"
+      }
+    ]
+  },
+  {
+    "id": "codex",
+    "name": "Codex",
+    "covers": [
+      "codex-acp"
+    ],
+    "icon": "<svg><path/></svg>",
+    "argv": ["node", "codex-acp/dist/index.js"],
+    "passEnv": [
+      "OPENAI_*",
+      "CODEX_*"
+    ],
+    "bind": {
+      "CODEX_PATH": "codex"
+    },
+    "unguardedModes": [
+      "agent-full-access"
+    ],
+    "sessionsAt": {
+      "env": "CODEX_HOME",
+      "home": "~/.codex",
+      "under": "sessions"
+    },
+    "requires": [
+      {
+        "command": "codex",
+        "versionArgs": [
+          "--version"
+        ],
+        "tested": "0.171.0",
+        "install": "npm install -g @openai/codex",
+        "upgrade": "npm install -g @openai/codex@latest",
+        "url": "https://github.com/openai/codex"
+      }
+    ]
+  }
+]

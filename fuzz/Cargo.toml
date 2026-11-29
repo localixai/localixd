@@ -1,0 +1,199 @@
+# cargo-fuzz targets for every parser of outside input (AGENTS.md V5): its own workspace, out of
+# the daemon's (`exclude` there), because libFuzzer links C++ and runs on nightly with a
+# sanitizer; stable builds, clippy and cargo deny of the daemon never see it. Run one target:
+#
+#   cargo +nightly fuzz run ext_request fuzz/corpus/ext_request
+#
+# (cargo-fuzz and a nightly toolchain are installed only with the owner's yes: plan O6). The
+# seeds in `corpus/` are what each target starts from; a crash found is added there with the fix.
+[package]
+name = "localixd-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+localixd-contracts = { path = "../crates/contracts" }
+localixd-git = { path = "../crates/git" }
+localixd-files = { path = "../crates/files" }
+localixd-config = { path = "../crates/config" }
+localixd-e2e = { path = "../crates/e2e" }
+localixd-link = { path = "../crates/link" }
+localixd-core = { path = "../crates/core" }
+localixd-harness = { path = "../crates/harness" }
+localixd-registry = { path = "../crates/registry" }
+localixd-acp1 = { path = "../crates/acp1" }
+# The config targets share their properties with the crate's stable tests, which read JSON.
+serde_json = "=1.0.154"
+
+[[bin]]
+name = "ext_request"
+path = "fuzz_targets/ext_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "git_status"
+path = "fuzz_targets/git_status.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "git_branches"
+path = "fuzz_targets/git_branches.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "git_log"
+path = "fuzz_targets/git_log.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "files_tail"
+path = "fuzz_targets/files_tail.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "files_paths"
+path = "fuzz_targets/files_paths.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_harnesses"
+path = "fuzz_targets/config_harnesses.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_access"
+path = "fuzz_targets/config_access.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_daemon"
+path = "fuzz_targets/config_daemon.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_devices"
+path = "fuzz_targets/config_devices.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_installed"
+path = "fuzz_targets/config_installed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_invite"
+path = "fuzz_targets/config_invite.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_icon"
+path = "fuzz_targets/config_icon.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "e2e_open"
+path = "fuzz_targets/e2e_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "access_address"
+path = "fuzz_targets/access_address.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_entries"
+path = "fuzz_targets/registry_entries.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_cache"
+path = "fuzz_targets/registry_cache.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_names"
+path = "fuzz_targets/registry_names.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_shim"
+path = "fuzz_targets/registry_shim.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "usage_limits"
+path = "fuzz_targets/usage_limits.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "link_control"
+path = "fuzz_targets/link_control.rs"
+test = false
+doc = false
+bench = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[[bin]]
+name = "acp1_from_v1"
+path = "fuzz_targets/acp1_from_v1.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "acp1_from_v2"
+path = "fuzz_targets/acp1_from_v2.rs"
+test = false
+doc = false
+bench = false

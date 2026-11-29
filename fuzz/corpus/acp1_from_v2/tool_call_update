@@ -1,0 +1,2 @@
+session/update
+{"sessionId":"s1","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"paused","content":[{"type":"diff","changes":[{"operation":"modify","path":"/a"}],"patch":{"format":"git_patch","text":"x"}}]}}

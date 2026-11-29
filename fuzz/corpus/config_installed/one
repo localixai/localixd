@@ -1,0 +1,16 @@
+[
+  {
+    "id": "example-agent",
+    "name": "Example Agent",
+    "argv": [
+      "npx",
+      "-y",
+      "example-agent@1.2.3"
+    ],
+    "requires": [
+      {
+        "command": "npx"
+      }
+    ]
+  }
+]

@@ -1,0 +1,293 @@
+//! The daemon's start: its folder, the harnesses of every source merged and checked against this
+//! machine (commands found on PATH, versions asked once each, all at once), the store opened, and
+//! the core's [`Boot`] made from them. Every read of the machine is here or in the adapters it
+//! calls; what the answers mean is `localixd-config`'s.
+
+use std::collections::BTreeMap;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use localixd_config::harnesses::UserConfig;
+use localixd_config::json::Installed;
+use localixd_config::merge::{Sources, merge_definitions};
+use localixd_config::probe::{VERSION_TIMEOUT_MS, commands_to_find, version_in, versions_to_ask};
+use localixd_config::resolve::{HarnessState, Machine, ResolvedHarness, resolve_harnesses};
+use localixd_contracts::ext::harnesses::HarnessSummary;
+use localixd_core::{Boot, HarnessEntry, Launch};
+use localixd_process::{Ended, Exit, Program, Run};
+
+/// Why the daemon could not start.
+#[derive(Debug, thiserror::Error)]
+pub enum BootError {
+    /// Its folder could not be made private.
+    #[error("{}: {source}", path.display())]
+    Home {
+        /// The folder.
+        path: PathBuf,
+        /// What the system said.
+        #[source]
+        source: std::io::Error,
+    },
+    /// A configuration file could not be read.
+    #[error("{}: {source}", path.display())]
+    Read {
+        /// The file.
+        path: PathBuf,
+        /// What the system said.
+        #[source]
+        source: std::io::Error,
+    },
+    /// A configuration file says something the daemon does not take.
+    #[error("{}: {source}", path.display())]
+    Config {
+        /// The file.
+        path: PathBuf,
+        /// What is wrong.
+        #[source]
+        source: localixd_config::ConfigError,
+    },
+    /// The harnesses' sources do not merge.
+    #[error("harnesses: {0}")]
+    Merge(#[from] localixd_config::MergeError),
+    /// The store could not be opened.
+    #[error("the store: {0}")]
+    Store(#[from] localixd_store::Error),
+}
+
+/// The daemon's own folder (`LOCALIXD_HOME`, else `~/.localixd`), made and kept 0700.
+///
+/// # Errors
+/// [`BootError::Home`] when it cannot be made or made private.
+pub fn home(env: &BTreeMap<String, String>) -> Result<PathBuf, BootError> {
+    let path = env.get("LOCALIXD_HOME").map_or_else(
+        || Path::new(env.get("HOME").map_or("/", String::as_str)).join(".localixd"),
+        PathBuf::from,
+    );
+    let failed = |source| BootError::Home {
+        path: path.clone(),
+        source,
+    };
+    std::fs::create_dir_all(&path).map_err(failed)?;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).map_err(failed)?;
+    Ok(path)
+}
+
+/// A file's text, none when it is not there.
+fn optional(path: &Path) -> Result<Option<String>, BootError> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(source) => Err(BootError::Read {
+            path: path.to_owned(),
+            source,
+        }),
+    }
+}
+
+/// The core's start: every harness resolved against this machine.
+///
+/// # Errors
+/// [`BootError`] when a configuration file cannot be read or does not parse, or the sources do
+/// not merge.
+pub async fn boot(home: &Path, env: &BTreeMap<String, String>) -> Result<Boot, BootError> {
+    let Harnesses {
+        resolved,
+        default_harness,
+    } = harnesses(home, env).await?;
+    Ok(Boot {
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        harnesses: resolved.iter().map(entry).collect(),
+        default_harness,
+        seed: seed(),
+        wall_ms: wall_ms(),
+        // The shell's own reads, filled in by `serve` once the store and `access.toml` are open.
+        access: localixd_core::access::Settings::default(),
+        facts: BTreeMap::new(),
+        // How each harness says its usage in its `_meta`, from its definition's `limits`.
+        limits: resolved
+            .iter()
+            .filter_map(|harness| {
+                let limits = crate::limits::limits(harness.limits.as_ref()?)?;
+                Some((harness.info.id.clone(), limits))
+            })
+            .collect(),
+        // What the sessions read by path, from its definition's `unguardedModes` and `subagents`.
+        rules: resolved
+            .iter()
+            .filter_map(|harness| Some((harness.info.id.clone(), crate::rules::rules(harness)?)))
+            .collect(),
+    })
+}
+
+/// The harnesses of every source, resolved against this machine, in their order, and the one
+/// `harnesses.toml` names the default (`localixd harnesses` prints them; `boot` starts the core
+/// from them).
+#[derive(Debug, Clone)]
+pub struct Harnesses {
+    /// Every harness, as resolving left it.
+    pub resolved: Vec<ResolvedHarness>,
+    /// The default `harnesses.toml` names, when it names one.
+    pub default_harness: Option<localixd_contracts::ids::HarnessId>,
+}
+
+/// Every harness resolved against this machine.
+///
+/// # Errors
+/// As [`boot`].
+pub async fn harnesses(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+) -> Result<Harnesses, BootError> {
+    let config_path = home.join("harnesses.toml");
+    let config = match optional(&config_path)? {
+        Some(text) => UserConfig::parse(&text).map_err(|source| BootError::Config {
+            path: config_path,
+            source,
+        })?,
+        None => UserConfig::default(),
+    };
+    let installed_path = home.join("harnesses.installed.json");
+    let installed = match optional(&installed_path)? {
+        Some(text) => Installed::parse(&text).map_err(|source| BootError::Config {
+            path: installed_path,
+            source,
+        })?,
+        None => Installed::default(),
+    };
+    // Found already installed here, from the registry's cache and with no network, each with
+    // the registry's icon.
+    let detected = crate::registry::detected_at_start(home, env).await;
+    let sources = Sources {
+        config: &config,
+        installed: installed.definitions(),
+        detected: &detected,
+    };
+    let machine = machine(&merge_definitions(sources)?, env).await;
+    Ok(Harnesses {
+        resolved: resolve_harnesses(sources, &machine)?,
+        default_harness: config.default_harness().cloned(),
+    })
+}
+
+/// The facts resolving reads: the environment, where each command is, what each version call
+/// printed (each asked once, all at once, each by its own deadline).
+async fn machine(
+    definitions: &[localixd_harness::definition::HarnessDefinition],
+    env: &BTreeMap<String, String>,
+) -> Machine {
+    let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
+    let path = env.get("PATH").map(String::as_str);
+    let found: BTreeMap<String, String> = commands_to_find(definitions)
+        .into_iter()
+        .filter_map(|command| {
+            let at = localixd_fs::command::find_command(&command, path, &cwd)?;
+            Some((command, at.to_string_lossy().into_owned()))
+        })
+        .collect();
+    let asks = versions_to_ask(definitions, &found)
+        .into_iter()
+        .map(|(program, args)| async move {
+            let run = Run::new(
+                Program::new(&program)
+                    .args(&args)
+                    .env([("PATH", path_of(env))]),
+            )
+            .deadline(Duration::from_millis(VERSION_TIMEOUT_MS));
+            let printed = localixd_process::run(&run).await.ok()?;
+            let code = match printed.ended {
+                Ended::Exit(Exit::Code(code)) => code,
+                Ended::Exit(Exit::Signal(_)) | Ended::TimedOut => return None,
+            };
+            let version = version_in(&String::from_utf8_lossy(&printed.stdout), code)?;
+            Some(((program, args), version))
+        });
+    let versions = futures::future::join_all(asks)
+        .await
+        .into_iter()
+        .flatten()
+        .collect();
+    Machine {
+        env: env.clone(),
+        found,
+        versions,
+    }
+}
+
+fn path_of(env: &BTreeMap<String, String>) -> &str {
+    env.get("PATH").map_or("", String::as_str)
+}
+
+/// A resolved harness as the core keeps it: what clients are told, and how to start it when it
+/// can run.
+pub(crate) fn entry(resolved: &ResolvedHarness) -> HarnessEntry {
+    let launch = match resolved.state {
+        HarnessState::Ready | HarnessState::Outdated { .. } => Some(Launch {
+            argv: resolved
+                .argv
+                .args()
+                .iter()
+                .map(|arg| arg.as_str().to_owned())
+                .collect(),
+            env: resolved.env.clone(),
+        }),
+        HarnessState::Missing { .. } | HarnessState::Unsupported { .. } => None,
+    };
+    let summary = HarnessSummary {
+        id: resolved.info.id.clone(),
+        name: resolved.info.name.as_str().to_owned(),
+        description: resolved
+            .info
+            .description
+            .as_ref()
+            .map(|text| text.as_str().to_owned()),
+        icon: resolved
+            .info
+            .icon
+            .as_ref()
+            .map(|icon| icon.as_str().to_owned()),
+        state: resolved.state.kind(),
+        source: resolved.source,
+    };
+    HarnessEntry {
+        summary,
+        launch,
+        sessions_dir: resolved.sessions_dir.clone(),
+        checked: checked(resolved),
+    }
+}
+
+/// What decided the harness's state, as `_ai.localix/harnesses/list` tells it.
+fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
+    let Some(checked) = &resolved.checked else {
+        return localixd_core::Checked::default();
+    };
+    localixd_core::Checked {
+        command: Some(checked.command.clone()),
+        found: checked.found.clone().map(String::from),
+        tested: checked.tested.clone().map(String::from),
+        install: checked.install.clone().map(String::from),
+        upgrade: checked.upgrade.clone().map(String::from),
+        url: checked.url.clone().map(String::from),
+    }
+}
+
+/// The wall clock now, in milliseconds since the Unix epoch: the core's moment zero, taken as
+/// boot ends, just before the shell starts its own clock.
+fn wall_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        })
+}
+
+/// A seed from the system's entropy, without a vendor: std's hasher keys are drawn from it once
+/// per process (`RandomState`), and hashing the moment mixes in the time.
+fn seed() -> u64 {
+    use std::hash::BuildHasher as _;
+    let moment = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    std::collections::hash_map::RandomState::new().hash_one(moment)
+}

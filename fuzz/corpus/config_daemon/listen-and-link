@@ -1,0 +1,6 @@
+# where serve listens
+[listen]
+tcp = "127.0.0.1:7787" # for the browser
+
+[link] # the way out
+url = "ws://127.0.0.1:9/daemon/link"

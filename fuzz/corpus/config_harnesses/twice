@@ -1,0 +1,7 @@
+[[harness]]
+id = "mine"
+name = "Mine"
+argv = ["mine"]
+[[harness]]
+id = "mine"
+disabled = true

@@ -1,0 +1,2 @@
+session/request_permission
+{"sessionId":"s1","toolCall":{"toolCallId":"t1","title":"Run"},"options":[{"optionId":"a","name":"Allow","kind":"allow_once"}]}

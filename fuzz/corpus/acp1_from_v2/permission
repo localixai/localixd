@@ -1,0 +1,2 @@
+session/request_permission
+{"sessionId":"s1","title":"Run?","subject":{"type":"command","command":"ls","cwd":"/w"},"options":[{"optionId":"a","name":"Allow","kind":"allow_once"}]}

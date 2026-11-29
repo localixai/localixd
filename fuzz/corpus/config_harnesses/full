@@ -1,0 +1,8 @@
+[[harness]]
+id = "x"
+name = "X"
+argv = ["/usr/bin/x"]
+requires = [{ command = "x", tested = "1.2.3", url = "https://e.x" }]
+unguardedModes = ["yolo"]
+sessionsAt = { env = "X_HOME", home = "~/.x", under = "s" }
+limits = { at = ["_meta", "k"], window = ["w"], used = ["u"], usedOf = 100, windows = { w = { id = "weekly", label = "Weekly" } } }

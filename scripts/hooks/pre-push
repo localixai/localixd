@@ -1,0 +1,11 @@
+#!/bin/sh
+# Git's pre-push hook (scripts/setup installs it): the fast checks on the tree being pushed. The
+# checks read the working tree, so uncommitted changes to tracked files are refused first.
+set -eu
+dirty=$(git status --porcelain --untracked-files=no)
+if [ -n "$dirty" ]; then
+  echo "pre-push: the working tree differs from what is pushed; commit or stash first:" >&2
+  printf '%s\n' "$dirty" >&2
+  exit 1
+fi
+exec "$(git rev-parse --show-toplevel)/scripts/check" --fast

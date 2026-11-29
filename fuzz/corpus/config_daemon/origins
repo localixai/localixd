@@ -1,0 +1,4 @@
+[listen]
+socket = false
+tcp = "[::1]:9"
+allowed_origins = ["http://localhost:5173"]

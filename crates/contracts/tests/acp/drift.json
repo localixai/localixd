@@ -1,0 +1,206 @@
+{
+  "rust_schema": "1.22.0",
+  "ts_sdk": "2.9.1",
+  "differ": {
+    "AgentNotification": {
+      "only": "ts",
+      "why": "the TypeScript file wraps the union of what an agent sends in a JSON-RPC envelope as a definition of its own; the Rust crate inlines the union. Each member is its own definition here, compared by its x-method and x-side"
+    },
+    "AgentRequest": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "AgentResponse": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "ClientNotification": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "ClientRequest": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "ClientResponse": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "Error": {
+      "rust": {
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/ErrorCode"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ErrorData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-deserialize-default-on-error": {}
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "message"],
+        "type": "object"
+      },
+      "ts": {
+        "if": {
+          "properties": {
+            "code": {
+              "const": -32022
+            }
+          }
+        },
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/ErrorCode"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ErrorData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-deserialize-default-on-error": {}
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "message"],
+        "then": {
+          "properties": {
+            "data": {
+              "$ref": "#/$defs/UnsupportedProtocolVersionErrorData"
+            }
+          },
+          "required": ["data"]
+        },
+        "type": "object"
+      },
+      "why": "real drift: the TypeScript file requires UnsupportedProtocolVersionErrorData as the data of -32022 (if/then); the Rust crate takes any ErrorData there. The daemon writes -32022 with that data either way (D3)"
+    },
+    "MessageMcpRequest": {
+      "rust": {
+        "if": {
+          "properties": {
+            "toolCallId": {
+              "type": "string"
+            }
+          },
+          "required": ["toolCallId"]
+        },
+        "properties": {
+          "_meta": {
+            "additionalProperties": {},
+            "type": ["object", "null"],
+            "x-deserialize-default-on-error": {}
+          },
+          "method": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {},
+            "type": ["object", "null"]
+          },
+          "requestId": {
+            "$ref": "#/$defs/McpRequestId"
+          },
+          "serverId": {
+            "$ref": "#/$defs/McpServerAcpId"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "toolCallId": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ToolCallId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-deserialize-default-on-error": {}
+          }
+        },
+        "required": ["serverId", "requestId", "method"],
+        "then": {
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            }
+          },
+          "required": ["sessionId"]
+        },
+        "type": "object",
+        "x-method": "mcp/message",
+        "x-scope": {
+          "mcpServer": ["serverId"],
+          "session": ["sessionId"],
+          "toolCall": ["toolCallId"]
+        },
+        "x-side": "client"
+      },
+      "ts": {
+        "properties": {
+          "_meta": {
+            "additionalProperties": {},
+            "type": ["object", "null"],
+            "x-deserialize-default-on-error": {}
+          },
+          "method": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {},
+            "type": ["object", "null"]
+          },
+          "requestId": {
+            "$ref": "#/$defs/McpRequestId"
+          },
+          "serverId": {
+            "$ref": "#/$defs/McpServerAcpId"
+          }
+        },
+        "required": ["serverId", "requestId", "method"],
+        "type": "object",
+        "x-method": "mcp/message",
+        "x-scope": {
+          "mcpServer": ["serverId"]
+        },
+        "x-side": "client"
+      },
+      "why": "real drift: the Rust crate (a newer revision of the specification) adds sessionId and toolCallId to the mcp/message request a client is sent (x-side client), with toolCallId requiring sessionId; the TypeScript SDK has neither. mcp/message is todo in AGENT_METHODS_V2, so nothing the daemon serves carries it"
+    },
+    "ProxyNotification": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "ProxyRequest": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    },
+    "ProxyResponse": {
+      "only": "ts",
+      "why": "a JSON-RPC envelope in the TypeScript file, inlined in the Rust crate; each member compared on its own"
+    }
+  }
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+export NODE_PATH="/home/me/pnpm/global/5/.pnpm/@example+agent@1.2.3/node_modules/@example/agent/bin/node_modules:/home/me/pnpm/global/5/.pnpm/@example+agent@1.2.3/node_modules/@example/agent/node_modules"
+exec node "$basedir/global/5/.pnpm/@example+agent@1.2.3/node_modules/@example/agent/bin/run.js" "$@"

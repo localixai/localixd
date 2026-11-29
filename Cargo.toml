@@ -1,0 +1,235 @@
+# localixd: one ACP endpoint over a person's coding-agent harnesses, on their own machine.
+# AGENTS.md holds the rules (R, P, D, S, V, C and E5, each with its lab id); docs/development.md
+# says what each crate owns. Layers point inward only, checked by `crates/localixd/tests/layers.rs`:
+#
+#   0  contracts   the wire's and the ports' types: ACP v2 (the official schema crate), the
+#                  `_ai.localix/*` contract, ids, limits, the ports the shell drives adapters by
+#   1  pure        sans-IO state machines and parsers, each knowing only `contracts`:
+#                  core, link, e2e, files, git, registry, harness, config
+#   2  adapters    one vendor each behind a port, each knowing only `contracts`:
+#                  acp (the SDK), transport, store, fs, process, http
+#   3  app         `localixd`: the command line, the shell that drives the core, the assembly
+#   -  tests       testkit (deterministic simulation, fakes), conformance (black-box runs)
+[workspace]
+resolver = "3"
+# `benches/` is the budget gate over every crate's criterion benchmarks (V7). `fuzz/` is
+# cargo-fuzz's own workspace (nightly and libFuzzer, AGENTS.md V5), kept out of this one so
+# stable builds, clippy and cargo deny never link libFuzzer.
+members = ["crates/*", "benches"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The toolchain is pinned in rust-toolchain.toml; MSRV is that toolchain (D7: fresh, exact).
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+# Exact pins (D7). A pin is raised in its own change, with the conformance suite run.
+[workspace.dependencies]
+# The ACP SDK, by revision of its main (v5.6.1, 2026-11-25), only in `acp`; no transport
+# feature of its own (they use async-io; we feed it tokio streams through `Lines`).
+agent-client-protocol = { git = "https://github.com/agentclientprotocol/rust-sdk", rev = "4656755a625c6747ecde84b3358a0a9e8af9f9b0", default-features = false, features = [
+  "unstable_protocol_v2",
+  "unstable_session_options",
+] }
+# The schema crate that revision pins exactly (=1.22.0), so Cargo.lock holds one copy. Of the
+# draft's unstable pieces, exactly those `contracts/src/protocol/` calls done: `session/options`
+# and initial `configOptions` (`unstable_session_options`, advertised at `initialize`).
+agent-client-protocol-schema = { version = "=1.22.0", default-features = false, features = [
+  "unstable_protocol_v2",
+  "unstable_session_options",
+] }
+flowschema = { git = "https://github.com/localixai/flowschema", rev = "76bd12f977e11f17ed22c748a3c6e3293953846a" }
+serde = { version = "=1.0.229", features = ["derive"] }
+# The `Sink` and `Stream` traits the ACP SDK's `Lines` is made of (`localixd-acp`, and the
+# transports that make lines): the copy the SDK already links, no feature of its own beyond std.
+futures = { version = "=0.3.34", default-features = false, features = ["std"] }
+serde_json = "=1.0.154"
+thiserror = "=2.0.21"
+# Noise handshakes only; frames are ours (transport mode caps a message at 65535 bytes,
+# snow-0.10.0/src/transportstate.rs:60, and ours carry up to 32 MiB). `use-chacha20poly1305` only
+# because snow 0.10.0 imports the `KeyInit` its AES-GCM needs under a ChaCha feature alone
+# (src/resolvers/default.rs:23-24): without it AES-GCM does not build.
+snow = { version = "=0.10.0", default-features = false, features = [
+  "use-aes-gcm",
+  "use-chacha20poly1305",
+  "use-sha2",
+  "use-curve25519",
+  "use-getrandom",
+  "risky-raw-split",
+] }
+tokio = { version = "=1.54.1", default-features = false }
+# Lines over byte streams (stdio, a harness's pipes) as the `Sink` and `Stream` the ACP SDK's
+# `Lines` takes: `LinesCodec` with a bound on a line (S6). Lost: the SDK's `ByteStreams` (no bound
+# on a line, so one endless line holds all of memory) and our own line splitter.
+tokio-util = { version = "=0.7.18", default-features = false, features = ["codec"] }
+# The one wire, ACP over WebSocket, one text frame per message (plan section 5): the Unix socket
+# now, the loopback port and the link with their waves. Lost: fastwebsockets (faster, but through
+# hyper's upgrade and younger), the SDK's `-http` (axum and async-tungstenite).
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+# A process group signalled as one (`localixd-process`, P5): `kill_process_group` and
+# `test_kill_process_group` are safe calls, and tokio's `process_group(0)` puts each child at the
+# head of its own group without a `pre_exec`. The copy `tempfile` already links. Lost: `libc`
+# (`killpg` is `unsafe`), `nix` (the same safe call over a second binding of the C library, and
+# more of it than one call needs).
+rustix = { version = "=1.1.6", default-features = false, features = ["std", "process"] }
+# The command line is read and its help printed by `localixd`'s own `cli` (commander 15.1.0's
+# rules over the commands as data), held to the Bun daemon's text by `tests/cli.rs`. Lost: clap
+# (4.6.10): its help, usage line, wrapping and error words are its own, so every line of the Bun
+# daemon's help and errors would differ (clap_builder-4.6.10/src/output/help_template.rs).
+toml = "=1.2.3"
+# The configuration's edits that keep the person's comments and layout (`localixd-config`,
+# AGENTS.md R2): the same spec-1.1 parser `toml` reads with (toml_parser, toml_datetime and
+# toml_writer are shared, one copy each), no `unsafe` of its own. Lost: the Bun daemon's line edits
+# ported as they are (regular expressions over lines: they cannot place an edit in an inline
+# table, under dotted keys or past a `[` inside a multi-line string, and fall back to writing the
+# whole file afresh, the comments lost); `toml` alone (it writes a value, not the text around it).
+toml_edit = { version = "=0.25.20", default-features = false, features = ["parse", "display"] }
+# The store (plan section 5): the Bun daemon's own file format, so SQLite itself; `bundled` so
+# every target links one known SQLite and no system library, `cache` for prepared statements.
+# Lost to sqlx (an async pool and macros for two tables) and redb/sled (another format: every
+# machine would lose its session ids at the cutover).
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
+# e2e's frames, pairing codes and fingerprints (plan section 5): the RustCrypto line snow 0.10.0
+# already links (aes-gcm 0.10, aes 0.8, digest 0.10 with sha2 0.10), so the binary holds one
+# AES-GCM and one SHA-256. Lost: the newer lines (aes-gcm 0.11, sha2 0.11, hkdf/hmac/pbkdf2 0.13),
+# which would put a second copy of every primitive beside snow's; ring (C and assembly, and snow's
+# `std` feature already keeps it out of the graph); snow's own transport (65535 bytes a message).
+aes = { version = "=0.8.4", default-features = false, features = ["zeroize"] }
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["zeroize"] }
+sha2 = { version = "=0.10.9", default-features = false }
+hkdf = { version = "=0.12.4", default-features = false }
+pbkdf2 = { version = "=0.12.2", default-features = false, features = ["hmac"] }
+zeroize = { version = "=1.9.2", default-features = false }
+# X25519 for snow's handshakes, the copy snow links: our own `Dh` over it keeps the private key
+# zeroized on drop and refuses an all-zero result as WebCrypto does (snow's own does neither).
+curve25519-dalek = { version = "=4.1.3", default-features = false, features = ["zeroize"] }
+# deflate-raw for frame bodies: pure Rust with `forbid(unsafe_code)`, slices in and out. Lost:
+# flate2 (an io::Read/Write wrapper over this same crate, which a sans-IO codec does not need);
+# zlib-rs (faster, but unsafe throughout).
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+# The machine's watches (`localixd-fs`, plan section 5): FSEvents on macOS, inotify on Linux, as
+# `RecommendedWatcher` only (`PollWatcher` is refused in clippy.toml, E5); folding the events is
+# `localixd-files`'s, as due moments. Lost: notify-debouncer-full 0.8.0 (its thread runs
+# `loop { ... std::thread::sleep(tick) }`, a period, src/lib.rs); watchman (an outside daemon);
+# fsevent-sys and inotify by hand (two backends of our own for what notify already does).
+notify = { version = "=9.0.0", default-features = false, features = ["macos_fsevent"] }
+# A machine's name cut where a person sees a character end (`localixd`'s `machine/name.rs`, Bun
+# `machine-name.ts`'s `Intl.Segmenter`): the copy the ACP schema's derive already links, no
+# `unsafe`, no dependency. Lost: a cut by `char` (it splits a flag or a letter and its accent);
+# ICU4X's segmenter (a data provider and several crates for one call).
+unicode-segmentation = { version = "=1.13.3", default-features = false }
+# Tests and benchmarks only (test-proptest-properties, test-criterion-bench, test-fixture-raii).
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support"] }
+tempfile = "=3.27.0"
+# The ACP drift test only (contracts' tests/acp_drift.rs, plan risk K1): the schema crate's own
+# derive, the one its `schemars` feature takes (schemars 1), so the Rust types' schema is the one
+# the spec is generated from, compared with the TypeScript SDK's file. Lost: reading the spec
+# repository's schema.unstable.json at the crate's revision (not shipped in the crate, and it
+# would compare two files instead of the types this workspace compiles).
+schemars = { version = "=1.2.3", default-features = false, features = ["std"] }
+# HTTPS for the registry, its icons and the builds `harness add` downloads (`localixd-http` only,
+# plan section 5): HTTP/1.1 over rustls with ring and the system's verifier, nothing else (no
+# gzip, cookies or JSON). `rustls-no-provider`, not `rustls`: the latter also turns on
+# `rustls-webpki-roots` (ureq-3.5.2/Cargo.toml `[features]`), a second source of trust; ring is
+# handed in as the provider (`localixd-http`'s `fetch.rs`). `platform-verifier`: the verifier
+# below (`RootCerts::PlatformVerifier`, ureq-3.5.2/src/tls/rustls.rs). Lost: reqwest 0.13.5
+# (hyper, tower, h2 for a few downloads a person asks for; its default TLS is aws-lc-rs, a larger
+# C build than ring); hyper-util with hyper-rustls by hand.
+ureq = { version = "=3.5.2", default-features = false, features = [
+  "rustls-no-provider",
+  "platform-verifier",
+] }
+# TLS for the link (`localixd-transport`'s `wss`): the rustls ureq already links (0.23.46, ring),
+# so the binary holds one rustls and one ring, and our own `ClientConfig` (ring and the system's
+# verifier) is handed to tokio-tungstenite's `__rustls-tls` connector. Lost: tokio-tungstenite's
+# `rustls-tls-webpki-roots` (it pulls webpki-roots 0.26, a second roots crate beside ureq's 1.0,
+# tokio-tungstenite-0.30.0/Cargo.toml `[dependencies.webpki-roots]`); `native-tls` (Security.framework
+# and OpenSSL: another TLS stack per platform); rustls's default `aws-lc-rs` (a C build, and a
+# second provider beside ureq's ring).
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring"] }
+# Trust is the system's, and only the system's (P6, 2026-11-28): every TLS connection, the link
+# and every HTTPS request, is verified by the platform's own verifier, so a self-hosted Localix
+# Remote behind a private CA the machine trusts works, and a CA the person distrusted is refused.
+# macOS: Security.framework's trust evaluation, with the user's and admin's trust settings and
+# revocation (rustls-platform-verifier-0.7.1/src/verification/apple.rs); Linux: the system's
+# store read by rustls-native-certs (`SSL_CERT_FILE`, `SSL_CERT_DIR`, the distribution's bundle)
+# under webpki, read again by each new verifier (src/verification/others.rs). No roots of our
+# own beside it, not even as a fallback: one source of trust. 0.7.1 is the version ureq 3.5.2
+# asks for (`^0.7.0`), so Cargo.lock holds one copy. Lost: webpki-roots alone (Mozilla's list
+# compiled in: a private CA is refused, and a root the system distrusts stays trusted until a
+# rebuild); rustls-native-certs alone (the store loaded once as plain anchors: macOS trust
+# settings only in part, no platform verification or revocation; its own README,
+# rustls-native-certs-0.8.5/README.md, points to the platform verifier instead); native-tls (a
+# second TLS stack per platform).
+rustls-platform-verifier = { version = "=0.7.1", default-features = false }
+# A TLS server for the transport's tests only (a self-signed certificate the roots refuse): the
+# copy tokio-tungstenite's connector links. Lost: a hand-made TLS handshake in the test.
+tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
+# The fake relay of the link's conformance only (`localixd-conformance`, test code, R5): the sync
+# WebSocket under tokio-tungstenite 0.30.0, the copy it already links, so Cargo.lock gains no
+# crate; `handshake` for the accept key. Lost: tokio-tungstenite itself (a runtime in a test
+# helper that is threads and blocking sockets), a hand-made frame codec (masking, fragments,
+# close handshakes written again).
+tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+
+[workspace.lints.cargo]
+# A dependency no target uses is an error (P6): cargo's own check, so no separate tool is needed.
+unused_dependencies = "deny"
+
+[workspace.lints.rust]
+# No unsafe anywhere (P5): what needs it (setsid, killpg) has a safe API in std or rustix.
+unsafe_code = "forbid"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+
+[workspace.lints.clippy]
+# Pedantic as a whole (lint-pedantic-selective is taken stricter: all of it, set aside only in
+# place with `#[expect(..., reason = "...")]`, never here).
+pedantic = { level = "deny", priority = -1 }
+# A panic is a bug (err-no-unwrap-prod, anti-unwrap-abuse): none in working code.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+string_slice = "deny"
+# What reaches stdout is the protocol; people read stderr through the log (S7).
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+mem_forget = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+clone_on_ref_ptr = "deny"
+redundant_clone = "deny"
+# Our own enums are matched exhaustively (pat-exhaustive-enum).
+wildcard_enum_match_arm = "deny"
+map_err_ignore = "deny"
+unwrap_in_result = "deny"
+unused_result_ok = "deny"
+significant_drop_in_scrutinee = "deny"
+unchecked_time_subtraction = "deny"
+# One module layout: `x.rs` beside `x/`, never `x/mod.rs`.
+mod_module_files = "deny"
+partial_pub_fields = "deny"
+iter_over_hash_type = "deny"
+rc_mutex = "deny"
+mutex_atomic = "deny"
+infinite_loop = "deny"
+panic_in_result_fn = "deny"
+large_futures = "deny"
+await_holding_lock = "deny"
+
+[profile.release]
+# perf-release-profile, opt-lto-release, opt-codegen-units; panic stays unwind so a task's
+# panic is contained and logged rather than killing every session.
+lto = "fat"
+codegen-units = 1
+strip = true

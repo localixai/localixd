@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 375e8629c8cd57299b5167575c264c7a98de422baa1d2f7d10a2189ea50e2948 # shrinks to calls = [IdFor(0, 0, 0), IdFor(0, 1, 0), IdFor(0, 2, 0), IdFor(1, 0, 0), IdFor(0, 3, 0), IdFor(1, 1, 0), IdFor(2, 3, 0), Remove(Known(2852517795539729433)), Rebind(Known(8162411996663855109), 2, 3)]

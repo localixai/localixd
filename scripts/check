@@ -1,0 +1,79 @@
+#!/bin/sh
+# localixd's gate, one entry point for hand, hooks and CI (AGENTS.md "Checks", LS-GATE-1):
+#
+#   scripts/check            everything: shellcheck, fmt, clippy, tests (the conformance suite
+#                            too), every bench once (its fixture, not its budget), deny, notices,
+#                            install
+#   scripts/check --fast     shellcheck, fmt, clippy and the layer rules: no daemon is started
+#   scripts/check --only a,b the named checks alone (shell, fmt, clippy, layers, test, benches,
+#                            deny, notices, install)
+#
+# It runs the checks in a fixed order and stops at the first failure with its output.
+# Exit 0: all passed; 1: one failed; 2: a usage error.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+all="shell fmt clippy layers test benches deny notices install"
+# The cargo-deny CI installs (.github/workflows/ci.yml).
+deny_version=0.22.2
+fast="shell fmt clippy layers"
+checks=$all
+case "${1:-}" in
+  "") ;;
+  --fast) checks=$fast ;;
+  --only)
+    [ $# -ge 2 ] || { echo "check: --only needs names (scripts/check --help)" >&2; exit 2; }
+    checks=$(echo "$2" | tr ',' ' ')
+    ;;
+  -h | --help)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  *) echo "check: unknown option $1 (scripts/check --help)" >&2; exit 2 ;;
+esac
+
+run() {
+  name=$1
+  shift
+  printf '%-8s %s\n' "$name" "$*"
+  if ! "$@"; then
+    echo "check: $name failed" >&2
+    exit 1
+  fi
+}
+
+for check in $checks; do
+  case $check in
+    # install.sh and every script here (ci.yml installs shellcheck; here it is PATH's).
+    shell)
+      command -v shellcheck >/dev/null 2>&1 ||
+        { echo "check: shell needs shellcheck on PATH" >&2; exit 1; }
+      # Paths under scripts/ hold no spaces: splitting the list into arguments is meant.
+      # shellcheck disable=SC2046
+      run shell shellcheck install.sh $(find scripts -type f | LC_ALL=C sort)
+      ;;
+    fmt) run fmt cargo fmt --all --check ;;
+    clippy) run clippy cargo clippy --workspace --all-targets --locked -- -D warnings ;;
+    # The layer rules alone: R1-R5, P1, D1 (crates/localixd/tests/layers.rs).
+    layers) run layers cargo test --locked -p localixd --test layers ;;
+    test) run test cargo test --workspace --locked ;;
+    # Every bench run once, timing nothing (V7): a fixture that no longer holds fails here, not
+    # first under `cargo bench`, which alone holds the budgets.
+    benches) run benches cargo test --workspace --benches --locked ;;
+    # cargo-deny is PATH's; CI pins it (ci.yml), and another version may judge otherwise.
+    deny)
+      have=$(cargo deny --version 2>/dev/null || true)
+      [ "$have" = "cargo-deny $deny_version" ] ||
+        echo "check: CI runs cargo-deny $deny_version; this is ${have:-no cargo-deny}" >&2
+      run deny cargo deny --locked check
+      ;;
+    # THIRD_PARTY_NOTICES.txt is what Cargo.lock gives (scripts/notices, cargo-about).
+    notices) run notices scripts/notices --check ;;
+    # install.sh against signed releases in a local folder, no network (scripts/install-test).
+    install) run install scripts/install-test ;;
+    *) echo "check: no check named $check ($all)" >&2; exit 2 ;;
+  esac
+done
+echo "check: passed ($checks)"

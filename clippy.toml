@@ -1,0 +1,28 @@
+# The workspace's lints are in Cargo.toml; this is their configuration (AGENTS.md P1-P6).
+
+# Tests may unwrap, panic and print: a failed test is the panic's job.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true
+
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 15
+
+disallowed-methods = [
+  { path = "std::process::exit", reason = "the process ends in main.rs only, with its exit code" },
+  { path = "std::env::set_var", reason = "the environment is read once at start and passed down" },
+  { path = "std::env::remove_var", reason = "the environment is read once at start and passed down" },
+  { path = "std::thread::spawn", reason = "tasks run on tokio; a blocking call is spawn_blocking (async-spawn-blocking)" },
+  { path = "std::thread::sleep", reason = "no sleeping: wait on an event or one due moment (E5)" },
+  { path = "tokio::time::interval", reason = "no periodic timer (E5): the shell arms one sleep_until for the core's next due moment" },
+  { path = "tokio::time::interval_at", reason = "no periodic timer (E5)" },
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "bounded channels only (async-bounded-channel, S6)" },
+  { path = "std::sync::mpsc::channel", reason = "bounded channels only (async-bounded-channel, S6)" },
+]
+disallowed-types = [
+  { path = "std::sync::Mutex", reason = "one task owns state (P2); a shared value is an atomic or a tokio channel" },
+  { path = "std::sync::RwLock", reason = "one task owns state (P2)" },
+  { path = "notify::PollWatcher", reason = "no polling backend (E5): RecommendedWatcher, FSEvents or inotify" },
+]

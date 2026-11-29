@@ -1,0 +1,28 @@
+[package]
+name = "localixd-registry"
+description = "The ACP registry: entries, what each becomes here, detection over a snapshot of PATH"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+# The harness definition an entry becomes, held to its checks (AGENTS.md R2: as `config`).
+localixd-harness = { path = "../harness" }
+serde.workspace = true
+# The registry, its cache and a package's manifest are JSON.
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+localixd-bench = { path = "../../benches" }
+proptest.workspace = true
+
+[[bench]]
+name = "registry"
+harness = false
+
+[lints]
+workspace = true

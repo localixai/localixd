@@ -1,0 +1,23 @@
+[package]
+name = "localixd-acp1"
+description = "ACP v1 spoken to a v1 client or harness over the core's v2 frames, sans IO: one translator per connection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+agent-client-protocol-schema.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Every frame the translator makes is checked against the official schema of its target
+# version (stable v1, unstable v2), whole JSON-RPC message by method (AGENTS.md V3).
+localixd-conformance = { path = "../conformance" }
+proptest.workspace = true
+
+[lints]
+workspace = true

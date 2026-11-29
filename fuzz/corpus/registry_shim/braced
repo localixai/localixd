@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node "${basedir}/../lib/node_modules/x/cli.js"

@@ -1,0 +1,34 @@
+[package]
+name = "localixd-transport"
+description = "The daemon's wire: the Unix socket, the loopback port, stdio and the link out, as lines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures.workspace = true
+# The link's TLS (`wss`): ring and the system's verifier, the copies ureq links (root Cargo.toml).
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+thiserror.workspace = true
+# `net` (the Unix socket, the link's TCP), `io-std` (stdio), `io-util`, `fs` (the socket's folder
+# and mode), `rt`, `sync` and `macros` (a link stream's one task, its bounded channels and the
+# 4 MiB it may hold toward a slow peer).
+tokio = { workspace = true, features = ["net", "io-std", "io-util", "fs", "rt", "sync", "macros"] }
+# `__rustls-tls`: the `Connector::Rustls` the link is dialled with, over our own `ClientConfig`.
+tokio-tungstenite = { workspace = true, features = ["__rustls-tls"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "io-std", "io-util", "fs", "rt", "macros", "time"] }
+tokio-rustls.workspace = true
+
+[[test]]
+name = "transport"
+path = "tests/transport/main.rs"
+
+[lints]
+workspace = true

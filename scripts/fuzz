@@ -1,0 +1,30 @@
+#!/bin/sh
+# Fuzz every target, one after another (never in parallel: the laptop stays usable).
+#
+#   scripts/fuzz [SECONDS] [TARGET...]
+#
+# SECONDS is each target's budget (default 30). With no TARGET, every target in fuzz/Cargo.toml.
+# New inputs go to fuzz/target/corpus/<target> (ignored by git); the committed seeds in
+# fuzz/corpus/<target> are only read, so a run never adds files to the repository. A crash is left
+# in fuzz/artifacts/<target> and the script exits non-zero after the remaining targets ran.
+# Needs cargo-fuzz and the nightly toolchain.
+set -eu
+cd "$(dirname "$0")/.."
+seconds=${1:-30}
+[ $# -gt 0 ] && shift
+targets=${*:-$(cargo +nightly fuzz list)}
+failed=0
+for target in $targets; do
+  work="fuzz/target/corpus/$target"
+  mkdir -p "$work" "fuzz/corpus/$target"
+  printf '%s: ' "$target"
+  if cargo +nightly fuzz run "$target" "$work" "fuzz/corpus/$target" -- \
+    -max_total_time="$seconds" -rss_limit_mb=2048 >"fuzz/target/$target.log" 2>&1; then
+    runs=$(grep -oE '^#[0-9]+[[:space:]]+DONE' "fuzz/target/$target.log" | tail -n 1 | tr -dc '0-9')
+    echo "ok, ${runs:-?} runs"
+  else
+    echo "FAILED (fuzz/target/$target.log, fuzz/artifacts/$target)"
+    failed=1
+  fi
+done
+exit "$failed"

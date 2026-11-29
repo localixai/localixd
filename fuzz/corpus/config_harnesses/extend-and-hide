@@ -1,0 +1,7 @@
+[[harness]]
+id = "my-agent"
+extends = "my-agent"
+env = { B = "2" }
+[[harness]]
+id = "other-agent"
+disabled = true

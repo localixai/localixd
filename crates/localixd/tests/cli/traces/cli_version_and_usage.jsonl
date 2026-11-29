@@ -1,0 +1,27 @@
+{"args":["--version"],"code":0,"stdout":"0.1.0\n","stderr":""}
+{"args":["-v"],"code":0,"stdout":"0.1.0\n","stderr":""}
+{"args":["-vx"],"code":0,"stdout":"0.1.0\n","stderr":""}
+{"args":["serve","-v"],"code":0,"stdout":"0.1.0\n","stderr":""}
+{"args":["devices","list","--version"],"code":0,"stdout":"0.1.0\n","stderr":""}
+{"args":["nope"],"code":2,"stdout":"","stderr":"error: unknown command 'nope'\n"}
+{"args":["sevre"],"code":2,"stdout":"","stderr":"error: unknown command 'sevre'\n(Did you mean serve?)\n"}
+{"args":["harnes"],"code":2,"stdout":"","stderr":"error: unknown command 'harnes'\n(Did you mean harness?)\n"}
+{"args":["devics","list"],"code":2,"stdout":"","stderr":"error: unknown command 'devics'\n(Did you mean devices?)\n"}
+{"args":["--nope"],"code":2,"stdout":"","stderr":"error: unknown option '--nope'\n"}
+{"args":["--hep"],"code":2,"stdout":"","stderr":"error: unknown option '--hep'\n(Did you mean --help?)\n"}
+{"args":["-hv"],"code":2,"stdout":"","stderr":"error: unknown option '-hv'\n"}
+{"args":["serve","extra"],"code":2,"stdout":"","stderr":"error: too many arguments for 'serve'. Expected 0 arguments but got 1: extra.\n"}
+{"args":["serve","a","b"],"code":2,"stdout":"","stderr":"error: too many arguments for 'serve'. Expected 0 arguments but got 2: a, b.\n"}
+{"args":["harness","check"],"code":2,"stdout":"","stderr":"error: missing required argument 'id'\n"}
+{"args":["harness","nope"],"code":2,"stdout":"","stderr":"error: unknown command 'nope'\n"}
+{"args":["harness","add","a","--forse"],"code":2,"stdout":"","stderr":"error: unknown option '--forse'\n(Did you mean --force?)\n"}
+{"args":["devices","--json"],"code":2,"stdout":"","stderr":"error: unknown option '--json'\n"}
+{"args":["devices","list","--jsn"],"code":2,"stdout":"","stderr":"error: unknown option '--jsn'\n(Did you mean --json?)\n"}
+{"args":["devices","list","--json=x"],"code":2,"stdout":"","stderr":"error: unknown option '--json=x'\n(Did you mean --json?)\n"}
+{"args":["devices","allow","x"],"code":2,"stdout":"","stderr":"error: missing required argument 'capability'\n"}
+{"args":["devices","add","--profile"],"code":2,"stdout":"","stderr":"error: option '--profile <profile>' argument missing\n"}
+{"args":["devices","add","a","b"],"code":2,"stdout":"","stderr":"error: too many arguments for 'add'. Expected 1 argument but got 2: a, b.\n"}
+{"args":["devices","show"],"code":2,"stdout":"","stderr":"error: missing required argument 'id'\n"}
+{"args":["link"],"code":2,"stdout":"","stderr":"a code, please: localixd link XXXX-XXXX-XXXX (or --status)\n"}
+{"args":["link","a","b"],"code":2,"stdout":"","stderr":"error: too many arguments for 'link'. Expected 1 argument but got 2: a, b.\n"}
+{"args":["link","--service"],"code":2,"stdout":"","stderr":"error: option '--service <address>' argument missing\n"}

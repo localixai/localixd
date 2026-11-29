@@ -1,0 +1,2 @@
+session/prompt
+{"sessionId":"s1","prompt":[{"type":"text","text":"hi"}],"idempotencyKey":"k"}

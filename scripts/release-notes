@@ -1,0 +1,32 @@
+#!/bin/sh
+# Prints one version's section of CHANGELOG.md: the lines under its `## [<version>]` heading
+# (`## [0.1.0] - 2026-11-29`, Keep a Changelog) up to the next `## ` heading. The release
+# workflow's check fails when the section is missing or empty, and the GitHub release takes the
+# section as its notes (docs/development.md, "Release").
+#
+#   scripts/release-notes 0.1.0
+#
+# Exit 0: the notes on stdout; 1: no notes for that version; 2: a usage error.
+set -eu
+
+[ $# -eq 1 ] || { echo "usage: scripts/release-notes <version>" >&2; exit 2; }
+version=${1#v}
+changelog="$(cd "$(dirname "$0")/.." && pwd)/CHANGELOG.md"
+
+notes=$(awk -v want="$version" '
+  /^## / {
+    if (found) exit
+    heading = $2
+    gsub(/[][]/, "", heading)
+    if (heading == want) { found = 1; next }
+  }
+  found { print }
+' "$changelog")
+
+# Leading blank lines dropped; the command substitution already dropped the trailing ones.
+notes=$(printf '%s\n' "$notes" | sed '/./,$!d')
+if [ -z "$notes" ]; then
+  echo "release-notes: CHANGELOG.md has no notes for $version (a '## [$version]' section)" >&2
+  exit 1
+fi
+printf '%s\n' "$notes"

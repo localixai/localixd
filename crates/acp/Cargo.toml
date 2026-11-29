@@ -1,0 +1,24 @@
+[package]
+name = "localixd-acp"
+description = "The ACP SDK seam: a client connection served and a harness connection driven over lines"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+agent-client-protocol.workspace = true
+localixd-contracts = { path = "../contracts" }
+# The `Sink` and `Stream` the SDK's `Lines` is made of, the same copy the SDK links.
+futures.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# A connection's one bounded outbox and the select over it and the SDK's close.
+tokio = { workspace = true, features = ["sync", "macros"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["sync", "macros", "rt", "time", "io-util"] }
+
+[lints]
+workspace = true

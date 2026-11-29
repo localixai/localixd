@@ -1,0 +1,33 @@
+{"args":["devices","list"],"code":0,"stdout":"local                This machine         owner      -          0  -                   -\n","stderr":""}
+{"args":["devices","list","--json"],"code":0,"stdout":"[\n  {\n    \"id\": \"local\",\n    \"name\": \"This machine\",\n    \"profile\": \"owner\",\n    \"tokens\": 0\n  }\n]\n","stderr":""}
+{"args":["devices","add","--token"],"code":1,"stdout":"","stderr":"a name, please: localixd devices add <name> --token\n"}
+{"args":["devices","add","","--token"],"code":1,"stdout":"","stderr":"a name, please: localixd devices add <name> --token\n"}
+{"args":["devices","add","My CI box","--token","--profile","nope"],"code":1,"stdout":"","stderr":"no profile nope; one of owner, full, chat, approver, viewer\n"}
+{"args":["devices","add","My CI box","--token","--folders","/abs, ./rel ,,/x/../y","--harnesses","codex","--expires","2099-01-01"],"code":0,"stdout":"added my-ci-box with profile chat; its token, shown only now:\n<token>\nno TCP port is set: add [listen] tcp = \"127.0.0.1:7787\" to daemon.toml\n","stderr":""}
+{"args":["devices","add","My CI box","--token","--profile=viewer"],"code":0,"stdout":"added my-ci-box-2 with profile viewer; its token, shown only now:\n<token>\nno TCP port is set: add [listen] tcp = \"127.0.0.1:7787\" to daemon.toml\n","stderr":""}
+{"args":["devices","show","my-ci-box"],"code":0,"stdout":"my-ci-box (My CI box)\n  allow: sessions.read sessions.prompt sessions.approve sessions.cancel sessions.start files.read usage.read\n  ask:   -\n  deny:  sessions.configure sessions.delete fs.browse files.write git.write agents.login mcp.local daemon.update devices.manage\n  folders:   /abs <home>/rel /y\n  harnesses: codex\n","stderr":""}
+{"args":["devices","show","my-ci-box-2"],"code":0,"stdout":"my-ci-box-2 (My CI box)\n  allow: sessions.read files.read usage.read\n  ask:   -\n  deny:  sessions.prompt sessions.approve sessions.cancel sessions.start sessions.configure sessions.delete fs.browse files.write git.write agents.login mcp.local daemon.update devices.manage\n  folders:   every folder\n  harnesses: every harness\n","stderr":""}
+{"args":["devices","show","local"],"code":0,"stdout":"local (This machine)\n  allow: sessions.read sessions.prompt sessions.approve sessions.cancel sessions.start sessions.configure sessions.delete fs.browse files.read files.write git.write usage.read agents.login mcp.local daemon.update devices.manage\n  ask:   -\n  deny:  -\n  folders:   every folder\n  harnesses: every harness\n","stderr":""}
+{"args":["devices","show","nope"],"code":1,"stdout":"","stderr":"nope may do nothing: not listed, expired, or an unknown profile\n"}
+{"args":["devices","show","-5"],"code":1,"stdout":"","stderr":"-5 may do nothing: not listed, expired, or an unknown profile\n"}
+{"args":["devices","set","my-ci-box","--name","CI","--profile","full","--expires","never"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","allow","my-ci-box","files.write","git.write"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","deny","my-ci-box","files.write","files.write"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","ask","my-ci-box","devices.manage","git.write"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","ask","my-ci-box","bogus","files.read","worse"],"code":1,"stdout":"","stderr":"unknown capability bogus, worse; one of sessions.read, sessions.prompt, sessions.approve, sessions.cancel, sessions.start, sessions.configure, sessions.delete, fs.browse, files.read, files.write, git.write, usage.read, agents.login, mcp.local, daemon.update, devices.manage\n"}
+{"args":["devices","ask","nope","files.read"],"code":1,"stdout":"","stderr":"no device nope; localixd devices list shows them\n"}
+{"args":["devices","allow","local","files.read"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","set","nope","--name","x"],"code":1,"stdout":"","stderr":"no device nope; localixd devices list shows them\n"}
+{"args":["devices","set","my-ci-box","--profile","nope"],"code":1,"stdout":"","stderr":"no profile nope; one of owner, full, chat, approver, viewer\n"}
+{"args":["devices","set","my-ci-box-2","--expires","2000-01-01"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","show","my-ci-box"],"code":0,"stdout":"my-ci-box (CI)\n  allow: sessions.read sessions.prompt sessions.approve sessions.cancel sessions.start sessions.configure sessions.delete fs.browse files.read usage.read agents.login mcp.local daemon.update\n  ask:   git.write devices.manage\n  deny:  files.write\n  folders:   /abs <home>/rel /y\n  harnesses: codex\n","stderr":""}
+{"args":["devices","show","my-ci-box-2"],"code":1,"stdout":"","stderr":"my-ci-box-2 may do nothing: not listed, expired, or an unknown profile\n"}
+{"args":["devices","show","local"],"code":0,"stdout":"local (local)\n  allow: sessions.read sessions.prompt sessions.approve sessions.cancel sessions.start sessions.configure sessions.delete fs.browse files.read files.write git.write usage.read agents.login mcp.local daemon.update devices.manage\n  ask:   -\n  deny:  -\n  folders:   every folder\n  harnesses: every harness\n","stderr":""}
+{"args":["devices","list"],"code":0,"stdout":"local                This machine         owner      -          0  -                   -\nmy-ci-box            CI                   full       -          1  -                   -\nmy-ci-box-2          My CI box            viewer     2000-01-01 1  -                   -\n","stderr":""}
+{"args":["devices","list","--json"],"code":0,"stdout":"[\n  {\n    \"id\": \"local\",\n    \"name\": \"This machine\",\n    \"profile\": \"owner\",\n    \"tokens\": 0\n  },\n  {\n    \"id\": \"my-ci-box\",\n    \"name\": \"CI\",\n    \"profile\": \"full\",\n    \"tokens\": 1,\n    \"created\": \"<now>\"\n  },\n  {\n    \"id\": \"my-ci-box-2\",\n    \"name\": \"My CI box\",\n    \"profile\": \"viewer\",\n    \"expires\": \"2000-01-01\",\n    \"tokens\": 1,\n    \"created\": \"<now>\"\n  }\n]\n","stderr":""}
+{"args":["devices","log"],"code":0,"stdout":"","stderr":""}
+{"args":["devices","revoke","my-ci-box"],"code":0,"stdout":"revoked my-ci-box (1 token)\n","stderr":""}
+{"args":["devices","revoke","my-ci-box"],"code":1,"stdout":"","stderr":"no device my-ci-box\n"}
+{"args":["devices","revoke","local"],"code":1,"stdout":"","stderr":"local is this machine; narrow it with devices set or deny, it cannot go\n"}
+{"args":["devices","add"],"code":1,"stdout":"","stderr":"localixd is not running: start it (localixd serve), then add the browser\n"}
+{"args":["devices","list"],"code":0,"stdout":"local                This machine         owner      -          0  -                   -\nmy-ci-box-2          My CI box            viewer     2000-01-01 1  -                   -\n","stderr":""}

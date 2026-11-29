@@ -1,0 +1,2550 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "localixd extensions to ACP",
+  "description": "Methods named `_ai.localix/*` and `_meta` keys `ai.localix/*` that localixd adds to the Agent Client Protocol. The daemon advertises the extension under `ai.localix/protocol` in its initialize capabilities `_meta`; it sends a client the notifications and requests here only when that client advertised the same key.",
+  "x-methods": {
+    "_ai.localix/harnesses/list": {
+      "description": "Every harness the daemon knows, as it last checked them on this machine.",
+      "params": {
+        "$ref": "#/$defs/HarnessesListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/HarnessesListResult"
+      }
+    },
+    "_ai.localix/harnesses/refresh": {
+      "description": "Checks every harness on this machine again now (commands on PATH, their versions) and answers the new list, with the ids whose state changed. Asked by a client, never on a timer.",
+      "params": {
+        "$ref": "#/$defs/HarnessesRefreshParams"
+      },
+      "result": {
+        "$ref": "#/$defs/HarnessesRefreshResult"
+      }
+    },
+    "_ai.localix/files/list": {
+      "description": "The entries of one folder inside a root, folders first, each by name.",
+      "params": {
+        "$ref": "#/$defs/FilesListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesListResult"
+      }
+    },
+    "_ai.localix/files/read": {
+      "description": "One file: its text when it is text and small enough, and always its size and hash.",
+      "params": {
+        "$ref": "#/$defs/FilesReadParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesReadResult"
+      }
+    },
+    "_ai.localix/files/write": {
+      "description": "Writes a file whole, atomically. `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is.",
+      "params": {
+        "$ref": "#/$defs/FilesWriteParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesWriteResult"
+      }
+    },
+    "_ai.localix/files/mkdir": {
+      "description": "Makes a folder, and the folders above it that are missing; one that exists is `exists`.",
+      "params": {
+        "$ref": "#/$defs/FilesMkdirParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesMkdirResult"
+      }
+    },
+    "_ai.localix/files/rename": {
+      "description": "Renames or moves a file, folder or link inside the root; never over something that exists (`exists`). A link is moved as a link.",
+      "params": {
+        "$ref": "#/$defs/FilesRenameParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesRenameResult"
+      }
+    },
+    "_ai.localix/files/delete": {
+      "description": "Deletes a file, a link (never what it points to) or a folder, for good: there is no trash. A folder with anything in it needs `recursive`, else `not-empty`. The client confirms first.",
+      "params": {
+        "$ref": "#/$defs/FilesDeleteParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesDeleteResult"
+      }
+    },
+    "_ai.localix/files/search": {
+      "description": "Files and folders whose names match `query`, best first: in a repository the files git lists (tracked, and untracked ones not ignored), elsewhere a bounded walk that skips `.git` and `node_modules`. An empty query answers the shortest paths.",
+      "params": {
+        "$ref": "#/$defs/FilesSearchParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesSearchResult"
+      }
+    },
+    "_ai.localix/files/watch": {
+      "description": "Sends this connection `_ai.localix/files/changed` for the root until it unwatches or goes away; watching a root already watched does nothing more.",
+      "params": {
+        "$ref": "#/$defs/FilesWatchParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesWatchResult"
+      }
+    },
+    "_ai.localix/files/unwatch": {
+      "description": "Stops the changes of a root reaching this connection.",
+      "params": {
+        "$ref": "#/$defs/FilesUnwatchParams"
+      },
+      "result": {
+        "$ref": "#/$defs/FilesUnwatchResult"
+      }
+    },
+    "_ai.localix/git/status": {
+      "description": "The folder's repository: branch, upstream distance and every changed file.",
+      "params": {
+        "$ref": "#/$defs/GitStatusParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitStatusResult"
+      }
+    },
+    "_ai.localix/git/diff": {
+      "description": "One file's unified diff: the work tree against the index, or with `staged` the index against the head. An untracked file is its whole text as added.",
+      "params": {
+        "$ref": "#/$defs/GitDiffParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitDiffResult"
+      }
+    },
+    "_ai.localix/git/branches": {
+      "description": "The local branches, the one checked out, and how far each is from its upstream.",
+      "params": {
+        "$ref": "#/$defs/GitBranchesParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitBranchesResult"
+      }
+    },
+    "_ai.localix/git/log": {
+      "description": "A page of the commits reachable from the head, newest first: `skip` of them left out, at most `limit`; `more` when there are others after. An empty repository has none.",
+      "params": {
+        "$ref": "#/$defs/GitLogParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitLogResult"
+      }
+    },
+    "_ai.localix/git/stage": {
+      "description": "Puts the paths as they are in the work tree into the index, deletions included.",
+      "params": {
+        "$ref": "#/$defs/GitStageParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitStageResult"
+      }
+    },
+    "_ai.localix/git/unstage": {
+      "description": "Takes the paths out of the index back to the head; the work tree is left as it is.",
+      "params": {
+        "$ref": "#/$defs/GitUnstageParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitUnstageResult"
+      }
+    },
+    "_ai.localix/git/commit": {
+      "description": "Commits what is staged with the person's own git identity and hooks; refused (`GIT_REFUSED`) when nothing is staged or git has no identity.",
+      "params": {
+        "$ref": "#/$defs/GitCommitParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitCommitResult"
+      }
+    },
+    "_ai.localix/git/checkout": {
+      "description": "Switches to an existing local branch; refused (`would-overwrite`, naming the files) when changes in the work tree would be lost.",
+      "params": {
+        "$ref": "#/$defs/GitCheckoutParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitCheckoutResult"
+      }
+    },
+    "_ai.localix/git/discard": {
+      "description": "Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms.",
+      "params": {
+        "$ref": "#/$defs/GitDiscardParams"
+      },
+      "result": {
+        "$ref": "#/$defs/GitDiscardResult"
+      }
+    },
+    "_ai.localix/usage/list": {
+      "description": "Each harness's usage as it last said it in the `_meta` of its updates and answers, read by its definition's `limits`; a harness without `limits` is `unavailable`, `not-supported`. Only the harnesses the device may see.",
+      "params": {
+        "$ref": "#/$defs/UsageListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/UsageListResult"
+      }
+    },
+    "_ai.localix/usage/refresh": {
+      "description": "A person looks: the list as the daemon holds it now, with each figure's `ageMs` and `stale`. Nothing is read: a harness tells its own usage while it works.",
+      "params": {
+        "$ref": "#/$defs/UsageRefreshParams"
+      },
+      "result": {
+        "$ref": "#/$defs/UsageRefreshResult"
+      }
+    },
+    "_ai.localix/usage/watch": {
+      "description": "Sends this connection `_ai.localix/usage/changed` whenever a figure changes or goes stale, until it unwatches or goes away. Readings on activity run only while a connection watches; the first watcher of a stale or unread harness has it read at once.",
+      "params": {
+        "$ref": "#/$defs/UsageWatchParams"
+      },
+      "result": {
+        "$ref": "#/$defs/UsageWatchResult"
+      }
+    },
+    "_ai.localix/usage/unwatch": {
+      "description": "Stops `_ai.localix/usage/changed` reaching this connection.",
+      "params": {
+        "$ref": "#/$defs/UsageUnwatchParams"
+      },
+      "result": {
+        "$ref": "#/$defs/UsageUnwatchResult"
+      }
+    },
+    "_ai.localix/machine/info": {
+      "description": "The machine's system, processor, name and memory, and the daemon's version and uptime.",
+      "params": {
+        "$ref": "#/$defs/MachineInfoParams"
+      },
+      "result": {
+        "$ref": "#/$defs/MachineInfoResult"
+      }
+    },
+    "_ai.localix/session/rename": {
+      "description": "Gives a session the person's title, kept by the daemon over any title its harness gives, shown in session/list and told to every client following the session as ACP `session_info_update`.",
+      "params": {
+        "$ref": "#/$defs/SessionRenameParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SessionRenameResult"
+      }
+    },
+    "_ai.localix/session/history": {
+      "description": "A page of the history the daemon keeps of a session, older than `before` (a mark a tail or an earlier page gave), oldest first: ACP `session/update` updates as the harness's replay had them, within the bounds of a tail. `older` marks the page before it; `expired` says the history the mark was in is no longer kept (open the session again).",
+      "params": {
+        "$ref": "#/$defs/SessionHistoryParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SessionHistoryResult"
+      }
+    },
+    "_ai.localix/sessions/since": {
+      "description": "The changes to the session list after `cursor` (a `session/list` or `_ai.localix/sessions/changed` cursor), the last per session, that this client may list; `reset` when they are no longer kept or the cursor is of another daemon run: read `session/list` again. `pending`: the harnesses still being read for the first time, as `session/list` would name them now; absent when none is. Answered from memory.",
+      "params": {
+        "$ref": "#/$defs/SessionsSinceParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SessionsSinceResult"
+      }
+    },
+    "_ai.localix/devices/invite": {
+      "description": "Holds a one-time invite for one more browser, by the nameplate and pre-shared key of a pairing code the caller made: the browser that pairs with it within ten minutes becomes a device of the profile named. Answers when the invite runs out.",
+      "params": {
+        "$ref": "#/$defs/DevicesInviteParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DevicesInviteResult"
+      }
+    },
+    "_ai.localix/devices/list": {
+      "description": "This machine's devices (id, name, profile, a browser's fingerprint, when paired and last seen) and the profiles an invite may name. A device that manages devices sees every one; any other sees itself alone.",
+      "params": {
+        "$ref": "#/$defs/DevicesListParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DevicesListResult"
+      }
+    },
+    "_ai.localix/devices/revoke": {
+      "description": "Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile.",
+      "params": {
+        "$ref": "#/$defs/DevicesRevokeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/DevicesRevokeResult"
+      }
+    }
+  },
+  "x-client-methods": {
+    "_ai.localix/access/ask": {
+      "description": "Asks a device that manages devices whether another device may do what its grant says to ask about. The first answer wins; the daemon withdraws the others with $/cancel_request. Never put to the device that asks.",
+      "params": {
+        "$ref": "#/$defs/AccessAskParams"
+      },
+      "result": {
+        "$ref": "#/$defs/AccessAskResult"
+      }
+    }
+  },
+  "x-notifications": {
+    "_ai.localix/access/changed": {
+      "description": "This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections.",
+      "params": {
+        "$ref": "#/$defs/AccessChangedNotification"
+      }
+    },
+    "_ai.localix/files/changed": {
+      "description": "Folders under a watched root changed (`_ai.localix/files/watch`).",
+      "params": {
+        "$ref": "#/$defs/FilesChangedNotification"
+      }
+    },
+    "_ai.localix/harnesses/changed": {
+      "description": "A harness was installed, upgraded, removed or found missing: every harness the device may use, as harnesses/list gives them, and the ids that changed.",
+      "params": {
+        "$ref": "#/$defs/HarnessesChangedNotification"
+      }
+    },
+    "_ai.localix/session/gap": {
+      "description": "A watcher did not get every update of a session after its cursor; `reason` says whether the whole history follows (`restart`, `expired`) or it resumes after `cursor` (`behind`).",
+      "params": {
+        "$ref": "#/$defs/SessionGapNotification"
+      }
+    },
+    "_ai.localix/sessions/changed": {
+      "description": "A session this client could list was created, updated (its turn started, waits on the person or ended, its title changed) or deleted, here or by the harness outside the daemon.",
+      "params": {
+        "$ref": "#/$defs/SessionsChangedNotification"
+      }
+    },
+    "_ai.localix/sessions/pending": {
+      "description": "A harness's sessions were read for the first time, after the `created` changes of that read, or its first read failed: the harnesses this client may list that are still read (`pending`, empty when none) and those whose first read failed, with the error (`failed`, absent when none; each is read again by the next list).",
+      "params": {
+        "$ref": "#/$defs/SessionsPendingNotification"
+      }
+    },
+    "_ai.localix/usage/changed": {
+      "description": "A harness's usage reads differently now (`_ai.localix/usage/watch`).",
+      "params": {
+        "$ref": "#/$defs/UsageChangedNotification"
+      }
+    }
+  },
+  "x-meta": {
+    "ai.localix/daemon": [
+      {
+        "on": "the initialize result",
+        "schema": {
+          "$ref": "#/$defs/DaemonMeta"
+        }
+      }
+    ],
+    "ai.localix/protocol": [
+      {
+        "on": "capabilities._meta of the initialize result, and of the initialize params of a client that takes the _ai.localix/* notifications and requests (v1: agentCapabilities._meta, clientCapabilities._meta): the protocol number that side speaks",
+        "schema": {
+          "$ref": "#/$defs/ProtocolMeta"
+        }
+      }
+    ],
+    "ai.localix/harness": [
+      {
+        "on": "a session (session/new, session/resume results) and each session/list entry",
+        "schema": {
+          "$ref": "#/$defs/HarnessMeta"
+        }
+      },
+      {
+        "on": "session/new and session/options params",
+        "schema": {
+          "$ref": "#/$defs/HarnessPick"
+        }
+      }
+    ],
+    "ai.localix/subagent": [
+      {
+        "on": "a session/update made by or launching a subagent the harness runs in the session",
+        "schema": {
+          "$ref": "#/$defs/SubagentMeta"
+        }
+      }
+    ],
+    "ai.localix/cursor": [
+      {
+        "on": "every session/update the daemon sends a watcher, and replay_complete",
+        "schema": {
+          "$ref": "#/$defs/Cursor"
+        }
+      }
+    ],
+    "ai.localix/at": [
+      {
+        "on": "every numbered session/update: when the daemon first saw it (ms since the epoch)",
+        "schema": {
+          "$ref": "#/$defs/At"
+        }
+      }
+    ],
+    "ai.localix/turn": [
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed",
+        "schema": {
+          "$ref": "#/$defs/TurnMeta"
+        }
+      }
+    ],
+    "ai.localix/list": [
+      {
+        "on": "a session/list result",
+        "schema": {
+          "$ref": "#/$defs/ListMeta"
+        }
+      }
+    ],
+    "ai.localix/prompt": [
+      {
+        "on": "a live user_message or user_message_chunk reporting a prompt sent with an idempotencyKey",
+        "schema": {
+          "$ref": "#/$defs/PromptMeta"
+        }
+      }
+    ],
+    "ai.localix/place": [
+      {
+        "on": "the update of every session/update the daemon sends (the update's _meta), live or as history, and of a history page",
+        "schema": {
+          "$ref": "#/$defs/PlaceMeta"
+        }
+      }
+    ],
+    "ai.localix/history": [
+      {
+        "on": "the session/update's own _meta of the replay_complete that ends a tail (_ai.localix/tail): where the older history is read with _ai.localix/session/history, and whether the daemon keeps all of it",
+        "schema": {
+          "$ref": "#/$defs/HistoryMeta"
+        }
+      }
+    ],
+    "ai.localix/approvals": [
+      {
+        "on": "a value of a config option of category mode under which the agent acts without asking",
+        "schema": {
+          "$ref": "#/$defs/ApprovalsMeta"
+        }
+      }
+    ]
+  },
+  "x-errors": {
+    "-32003": {
+      "message": "refused for want of a capability",
+      "data": {
+        "$ref": "#/$defs/AccessRefusal"
+      }
+    },
+    "-32011": {
+      "message": "git refused the change",
+      "data": {
+        "$ref": "#/$defs/GitRefusal"
+      }
+    }
+  },
+  "$defs": {
+    "AccessAskParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "name"]
+        },
+        "capability": {
+          "type": "string",
+          "enum": [
+            "sessions.read",
+            "sessions.prompt",
+            "sessions.approve",
+            "sessions.cancel",
+            "sessions.start",
+            "sessions.configure",
+            "sessions.delete",
+            "fs.browse",
+            "files.read",
+            "files.write",
+            "git.write",
+            "usage.read",
+            "agents.login",
+            "mcp.local",
+            "daemon.update",
+            "devices.manage"
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "harness": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          }
+        },
+        "method": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "capability", "target", "method"]
+    },
+    "AccessAskResult": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "enum": ["once", "session", "always", "deny"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["answer"]
+    },
+    "AccessChangedNotification": {
+      "type": "object",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/DeviceGrant"
+        }
+      },
+      "required": ["access"]
+    },
+    "AccessRefusal": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "type": "string",
+          "enum": [
+            "sessions.read",
+            "sessions.prompt",
+            "sessions.approve",
+            "sessions.cancel",
+            "sessions.start",
+            "sessions.configure",
+            "sessions.delete",
+            "fs.browse",
+            "files.read",
+            "files.write",
+            "git.write",
+            "usage.read",
+            "agents.login",
+            "mcp.local",
+            "daemon.update",
+            "devices.manage"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["not-granted", "denied", "timeout", "nobody-to-ask", "revoked"]
+        }
+      },
+      "required": ["reason"]
+    },
+    "ApprovalsMeta": {
+      "type": "boolean",
+      "const": false
+    },
+    "At": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ProtocolMeta": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Cursor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,32}:(0|[1-9][0-9]{0,14})$"
+    },
+    "DaemonMeta": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessSummary"
+          }
+        },
+        "access": {
+          "$ref": "#/$defs/DeviceGrant"
+        }
+      },
+      "required": ["version", "protocol", "harnesses"]
+    },
+    "DeviceGrant": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "decisions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "sessions.read",
+              "sessions.prompt",
+              "sessions.approve",
+              "sessions.cancel",
+              "sessions.start",
+              "sessions.configure",
+              "sessions.delete",
+              "fs.browse",
+              "files.read",
+              "files.write",
+              "git.write",
+              "usage.read",
+              "agents.login",
+              "mcp.local",
+              "daemon.update",
+              "devices.manage"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["allow", "ask", "deny"]
+          },
+          "required": [
+            "sessions.read",
+            "sessions.prompt",
+            "sessions.approve",
+            "sessions.cancel",
+            "sessions.start",
+            "sessions.configure",
+            "sessions.delete",
+            "fs.browse",
+            "files.read",
+            "files.write",
+            "git.write",
+            "usage.read",
+            "agents.login",
+            "mcp.local",
+            "daemon.update",
+            "devices.manage"
+          ]
+        },
+        "folders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["device", "name", "decisions"]
+    },
+    "DevicesInviteParams": {
+      "type": "object",
+      "properties": {
+        "nameplate": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "psk": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["nameplate", "psk"]
+    },
+    "DevicesInviteResult": {
+      "type": "object",
+      "properties": {
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["until"]
+    },
+    "DevicesListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "DevicesListResult": {
+      "type": "object",
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "profile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "created": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "lastSeen": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "expires": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": ["id", "name", "profile"]
+          }
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["devices", "profiles"]
+    },
+    "DevicesRevokeParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device"]
+    },
+    "DevicesRevokeResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "FilesChangedNotification": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "dirs": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "git": {
+          "type": "boolean"
+        },
+        "dropped": {
+          "type": "boolean"
+        }
+      },
+      "required": ["root", "dirs", "git"]
+    },
+    "FilesDeleteParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "recursive": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["root", "path"]
+    },
+    "FilesDeleteResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "FilesListParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "default": "",
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root"]
+    },
+    "FilesListResult": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["file", "dir", "link", "other"]
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "modified": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": ["name", "kind", "modified"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["entries", "truncated"]
+    },
+    "FilesMkdirParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "path"]
+    },
+    "FilesMkdirResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "FilesReadParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "path"]
+    },
+    "FilesReadResult": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "modified": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hash": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "binary": {
+          "type": "boolean"
+        },
+        "tooLarge": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["size", "modified", "hash", "binary", "tooLarge"]
+    },
+    "FilesRenameParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "from", "to"]
+    },
+    "FilesRenameResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "FilesSearchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["root", "query"]
+    },
+    "FilesSearchResult": {
+      "type": "object",
+      "properties": {
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["file", "dir"]
+              }
+            },
+            "required": ["path", "kind"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["matches", "truncated"]
+    },
+    "FilesUnwatchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"]
+    },
+    "FilesUnwatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "FilesWatchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"]
+    },
+    "FilesWatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "FilesWriteParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "text": {
+          "type": "string"
+        },
+        "base": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["root", "path", "text", "base"]
+    },
+    "FilesWriteResult": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["hash", "size"]
+    },
+    "GitBranchesParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"]
+    },
+    "GitBranchesResult": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "boolean"
+        },
+        "current": {
+          "type": "string"
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "upstream": {
+                "type": "string"
+              },
+              "ahead": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "behind": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "gone": {
+                "type": "boolean"
+              }
+            },
+            "required": ["name", "head", "ahead", "behind", "gone"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["repository", "branches", "truncated"]
+    },
+    "GitCheckoutParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["root", "branch"]
+    },
+    "GitCheckoutResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "GitCommitParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": ["root", "message"]
+    },
+    "GitCommitResult": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["commit"]
+    },
+    "GitDiffParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "staged": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["root", "path"]
+    },
+    "GitDiffResult": {
+      "type": "object",
+      "properties": {
+        "diff": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["diff", "truncated"]
+    },
+    "GitDiscardParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      },
+      "required": ["root", "paths"]
+    },
+    "GitDiscardResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "GitLogParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "skip": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["root"]
+    },
+    "GitLogResult": {
+      "type": "object",
+      "properties": {
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hash": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              }
+            },
+            "required": ["hash", "subject", "author", "date"]
+          }
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["commits", "more"]
+    },
+    "GitRefusal": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "not-a-repository",
+            "nothing-staged",
+            "no-identity",
+            "unknown-branch",
+            "would-overwrite",
+            "failed"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["kind", "message"]
+    },
+    "GitStageParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      },
+      "required": ["root", "paths"]
+    },
+    "GitStageResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "GitStatusParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"]
+    },
+    "GitStatusResult": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "upstream": {
+          "type": "string"
+        },
+        "ahead": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "behind": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "index": {
+                "type": "string",
+                "enum": [
+                  "unmodified",
+                  "modified",
+                  "added",
+                  "deleted",
+                  "renamed",
+                  "copied",
+                  "type-changed",
+                  "untracked",
+                  "ignored",
+                  "conflicted"
+                ]
+              },
+              "worktree": {
+                "type": "string",
+                "enum": [
+                  "unmodified",
+                  "modified",
+                  "added",
+                  "deleted",
+                  "renamed",
+                  "copied",
+                  "type-changed",
+                  "untracked",
+                  "ignored",
+                  "conflicted"
+                ]
+              }
+            },
+            "required": ["path", "index", "worktree"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["repository", "ahead", "behind", "files", "truncated"]
+    },
+    "GitUnstageParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      },
+      "required": ["root", "paths"]
+    },
+    "GitUnstageResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "HarnessDetail": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["ready", "outdated", "missing", "unsupported"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["installed", "config", "detected"]
+        },
+        "command": {
+          "type": "string"
+        },
+        "found": {
+          "type": "string"
+        },
+        "tested": {
+          "type": "string"
+        },
+        "install": {
+          "type": "string"
+        },
+        "upgrade": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name", "state"]
+    },
+    "HarnessesChangedNotification": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["harnesses", "changed"]
+    },
+    "HarnessesListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "HarnessesListResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["harnesses"]
+    },
+    "HarnessesRefreshParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "HarnessesRefreshResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["harnesses", "changed"]
+    },
+    "HarnessMeta": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name"]
+    },
+    "HarnessPick": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        }
+      },
+      "required": ["id"]
+    },
+    "HarnessSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["ready", "outdated", "missing", "unsupported"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["installed", "config", "detected"]
+        }
+      },
+      "required": ["id", "name", "state"]
+    },
+    "HarnessUsage": {
+      "type": "object",
+      "properties": {
+        "harness": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["ok", "unavailable"]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["not-supported"]
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "usedPercent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "seenAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": ["id", "label", "usedPercent"]
+          }
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "ageMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "required": ["harness", "state", "windows", "checkedAt", "ageMs", "stale"]
+    },
+    "HistoryMeta": {
+      "type": "object",
+      "properties": {
+        "older": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": ["complete"]
+    },
+    "ListMeta": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "partial": {
+          "type": "boolean",
+          "const": true
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["cursor"]
+    },
+    "MachineInfoParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "MachineInfoResult": {
+      "type": "object",
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "osName": {
+          "type": "string"
+        },
+        "kernel": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "cpus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "memory": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "daemon": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "startedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "uptimeSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["version", "startedAt", "uptimeSeconds"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["os", "kernel", "arch", "name", "hostname", "cpus", "memory", "daemon"]
+    },
+    "PlaceMeta": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        }
+      },
+      "required": ["turn"]
+    },
+    "PromptMeta": {
+      "type": "object",
+      "properties": {
+        "idempotencyKey": {
+          "type": "string"
+        }
+      },
+      "required": ["idempotencyKey"]
+    },
+    "SessionGapNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["restart", "expired", "behind"]
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["sessionId", "reason"]
+    },
+    "SessionHistoryParams": {
+      "type": "object",
+      "properties": {
+        "turns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 16777216
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "before"]
+    },
+    "SessionHistoryResult": {
+      "type": "object",
+      "properties": {
+        "older": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "expired": {
+          "type": "boolean",
+          "const": true
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["complete", "updates"]
+    },
+    "SessionRenameParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\n\\r]*$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "title"]
+    },
+    "SessionRenameResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "SessionsChangedNotification": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": ["created", "updated", "deleted"]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "title": {
+              "type": ["string", "null"]
+            },
+            "updatedAt": {
+              "type": ["string", "null"]
+            },
+            "_meta": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["sessionId", "cwd"]
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["op", "sessionId"]
+    },
+    "SessionsPendingNotification": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "code": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["harness", "code", "message"]
+          }
+        }
+      },
+      "required": ["cursor", "pending"]
+    },
+    "SessionsSinceParams": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["cursor"]
+    },
+    "SessionsSinceResult": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionsChangedNotification"
+          }
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "reset": {
+          "type": "boolean",
+          "const": true
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["changes", "cursor"]
+    },
+    "SubagentMeta": {
+      "type": "object",
+      "properties": {
+        "parent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "launch": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+        "report": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "TurnMeta": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["idle", "running", "waiting"]
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["state"]
+    },
+    "UsageChangedNotification": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessUsage"
+          }
+        }
+      },
+      "required": ["usage"]
+    },
+    "UsageListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "UsageListResult": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessUsage"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["usage"]
+    },
+    "UsageRefreshParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "UsageRefreshResult": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessUsage"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["usage"]
+    },
+    "UsageUnwatchParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "UsageUnwatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "UsageWatchParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    },
+    "UsageWatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      }
+    }
+  }
+}

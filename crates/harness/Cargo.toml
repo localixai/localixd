@@ -1,0 +1,16 @@
+[package]
+name = "localixd-harness"
+description = "A harness definition as data, and the checks every definition is held to"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

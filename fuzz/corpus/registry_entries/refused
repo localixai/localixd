@@ -1,0 +1,1 @@
+{"agents": [{"id": "broken", "name": "", "version": "latest", "distribution": {}}, "x", {"id": "climb", "name": "C", "version": "1.0.0", "description": "d", "distribution": {"binary": {"linux-x86_64": {"archive": "https://e.example/a.dmg", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cmd": "../../bin/sh"}}}}, null]}

@@ -1,0 +1,88 @@
+[package]
+name = "localixd"
+description = "localixd: one ACP agent over a person's coding agents, on their own machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "localixd"
+path = "src/main.rs"
+
+# The composition root (R4): it may know every crate; each wave adds the ones it wires.
+[dependencies]
+localixd-acp = { path = "../acp" }
+# ACP v1 spoken for the core's v2 to a v1 client or harness (`src/versions.rs`, D3).
+localixd-acp1 = { path = "../acp1" }
+localixd-config = { path = "../config" }
+localixd-contracts = { path = "../contracts" }
+localixd-core = { path = "../core" }
+localixd-files = { path = "../files" }
+localixd-fs = { path = "../fs" }
+localixd-git = { path = "../git" }
+localixd-link = { path = "../link" }
+localixd-http = { path = "../http" }
+localixd-harness = { path = "../harness" }
+localixd-process = { path = "../process" }
+localixd-registry = { path = "../registry" }
+localixd-store = { path = "../store" }
+localixd-transport = { path = "../transport" }
+# Devices: a browser key's fingerprint and pairing codes (`devices`, `devices_command`).
+localixd-e2e = { path = "../e2e" }
+# A browser key as `devices.json` keys it: its SHA-256 (`devices/hex.rs`).
+sha2.workspace = true
+# The terminal's width the help wraps to, as commander takes it (`cli/help.rs`).
+rustix = { workspace = true, features = ["termios"] }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-segmentation.workspace = true
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "sync",
+  "time",
+  "macros",
+  "signal",
+  "net",
+] }
+
+[dev-dependencies]
+localixd-bench = { path = "../../benches" }
+localixd-conformance = { path = "../conformance" }
+localixd-testkit = { path = "../testkit" }
+proptest.workspace = true
+serde_json.workspace = true
+# The digest a test's registry pins for the archive it serves.
+sha2.workspace = true
+# Temporary repositories and folders, removed when a test ends (test-fixture-raii).
+tempfile.workspace = true
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "sync",
+  "time",
+  "macros",
+  "signal",
+  "net",
+  "test-util",
+  "process",
+  "io-util",
+] }
+toml.workspace = true
+# A client of the listeners in `tests/listen.rs`: a WebSocket with headers of its own.
+tokio-tungstenite.workspace = true
+
+[[bench]]
+name = "git"
+harness = false
+
+[[bench]]
+name = "files"
+harness = false
+
+[lints]
+workspace = true

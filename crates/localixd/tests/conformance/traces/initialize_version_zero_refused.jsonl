@@ -1,0 +1,2 @@
+{"dir":"to-daemon","msg":{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"auth":{"terminal":false},"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"localixd-conformance","version":"0"},"protocolVersion":0}}}
+{"dir":"from-daemon","msg":{"error":{"code":-32022,"data":{"requested":0,"supported":[1,2]},"message":"Unsupported protocol version"},"id":1,"jsonrpc":"2.0"}}

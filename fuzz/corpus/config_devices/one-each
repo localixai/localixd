@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "tokens": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "device": "laptop",
+      "created": "2026-11-28T10:00:00.000Z"
+    }
+  },
+  "keys": {
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "device": "web-1a2b",
+      "public": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "name": "Safari",
+      "created": "2026-11-28T10:00:00.000Z"
+    }
+  }
+}

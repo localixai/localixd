@@ -1,0 +1,34 @@
+# cargo-about: THIRD_PARTY_NOTICES.txt, the licences of every crate the `localixd` binary links,
+# read from the cargo graph (`scripts/notices`; `scripts/check`'s `notices` keeps the file from
+# drifting). One file for every release target, so it names the union of their graphs. The
+# template is `notices.tpl`: handlebars under a name the formatter does not read, since its line
+# breaks are the file's.
+#
+# The licences a release may carry are deny.toml's `[licenses] allow` list, the one place that
+# decides them; this list repeats it because cargo-about reads its own file, and `scripts/notices`
+# refuses to run when the two differ.
+accepted = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "MIT",
+  "BSD-3-Clause",
+  "Unicode-3.0",
+  "Zlib",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  "CDLA-Permissive-2.0",
+]
+# The release targets (`.github/workflows/release.yml`), not the machine that runs it:
+# FSEvents' crates on macOS and inotify's on Linux are both named, wherever it is generated.
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-musl",
+  "x86_64-unknown-linux-musl",
+]
+# What runs at build time or only in tests is not in the binary.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# Our own crates (`publish = false`) are the daemon, not a third party.
+private = { ignore = true }
