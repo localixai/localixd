@@ -52,7 +52,8 @@ impl Core {
         let sessions = Sessions::remembering(&boot.facts)
             .following(&boot.harnesses)
             .ruled(boot.rules);
-        let pool = harnesses::Pool::new(boot.harnesses, boot.default_harness);
+        let pool =
+            harnesses::Pool::new(boot.harnesses, boot.default_harness).idling(boot.harness_idle_ms);
         Self {
             world: World::new(boot.version, pool, boot.seed, boot.wall_ms),
             protocol: Protocol,

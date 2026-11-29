@@ -35,6 +35,7 @@ pub fn boot(seed: u64) -> Boot {
             checked: localixd_core::Checked::default(),
         }],
         default_harness: Some(id),
+        harness_idle_ms: localixd_core::harnesses::IDLE_MS,
         seed,
         wall_ms: WALL_MS,
         access: localixd_core::access::Settings::default(),

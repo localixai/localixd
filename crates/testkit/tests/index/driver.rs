@@ -77,6 +77,7 @@ impl Daemon {
             version: "0.1.0".to_owned(),
             harnesses: vec![entry(ALPHA, "Alpha", Some(ROOT)), entry(BETA, "Beta", None)],
             default_harness: Some(harness(ALPHA)),
+            harness_idle_ms: localixd_core::harnesses::IDLE_MS,
             seed: 7,
             wall_ms: WALL_MS,
             access: localixd_core::access::Settings::default(),

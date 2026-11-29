@@ -118,6 +118,7 @@ impl Rig {
             version: "0.1.0".to_owned(),
             harnesses: vec![entry("alpha"), entry("beta")],
             default_harness: Some(id("alpha")),
+            harness_idle_ms: localixd_core::harnesses::IDLE_MS,
             seed: 3,
             wall_ms: WALL_MS,
             access: localixd_core::access::Settings::default(),

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
+use localixd_config::daemon::DaemonSettings;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, Store};
 use localixd_core::{Boot, Core, HarnessEntry, Input, Level, Log};
@@ -134,10 +135,16 @@ async fn serve(
     let home = home.to_owned();
     // Read with access, in every mode that serves: made when missing.
     let owner = crate::listen::owner_token(&home, log).map_err(RunError::Link)?;
+    let settings = if serving {
+        boot::daemon_settings(&home)?
+    } else {
+        stdio_settings(&home, log)
+    };
     let started = boot::boot(&home, env).await?;
     let access = AccessFile::read(&home, env)?;
     let store = SqliteStore::open(&home.join("daemon.db")).map_err(BootError::from)?;
     let started = Boot {
+        harness_idle_ms: boot::harness_idle_ms(&settings),
         access: access.settings(&home),
         facts: remembered(&store, &started.harnesses, log),
         ..started
@@ -178,7 +185,8 @@ async fn serve(
     adapters.keep_groups(crate::groups::Keeper::start(&home, log));
     let listening = if let Some(claimed) = claimed {
         let socket = claimed.path().to_owned();
-        let listening = listeners((&home, env, log), owner, send.clone(), claimed).await?;
+        let listening =
+            listeners((&home, env, log), &settings, owner, send.clone(), claimed).await?;
         follow_program(&adapters, env, log).await;
         crate::autostart::say_serving(&socket);
         Some(listening)
@@ -209,6 +217,20 @@ async fn serve(
     Ok(())
 }
 
+/// `daemon.toml` for a daemon on stdio: `acp --embedded` and `acp`'s fallback serve exactly when
+/// `serve` cannot, and `serve` refuses a file it cannot read, so here such a file is said in the
+/// log and the defaults are used (a harness unused for `IDLE_MS` is stopped).
+fn stdio_settings(home: &Path, log: Logger) -> DaemonSettings {
+    boot::daemon_settings(home).unwrap_or_else(|error| {
+        log.write(
+            &Log::new(Level::Warn, "daemon_toml.ignored")
+                .with("file", home.join("daemon.toml").display())
+                .with("error", error),
+        );
+        DaemonSettings::default()
+    })
+}
+
 /// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be
 /// read starts with none, said in the log.
 fn remembered(
@@ -236,18 +258,11 @@ fn remembered(
 /// the socket, so a second `serve` is refused first); the owner's token made on first use.
 async fn listeners(
     (home, env, log): (&Path, &BTreeMap<String, String>, Logger),
+    settings: &DaemonSettings,
     owner: String,
     mailbox: Mailbox,
     socket: Socket,
 ) -> Result<crate::listen::Listening, RunError> {
-    let path = home.join("daemon.toml");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(source) => return Err(BootError::Read { path, source }.into()),
-    };
-    let settings = localixd_config::daemon::DaemonSettings::parse(&text)
-        .map_err(|source| BootError::Config { path, source })?;
     let tcp = match &settings.listen.tcp {
         Some(tcp) => Some(Tcp::bind(&tcp.hostname, tcp.port).await?),
         None => None,

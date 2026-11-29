@@ -8,7 +8,9 @@
 //! earlier one's facts, D5), as ACP lets a snapshot answer. With a `sessionId` it is what opening
 //! that session would give: a live one's options and commands, else its harness's as last learned
 //! in its folder, `-32002` for a session the daemon does not know. Each device is shown the picker
-//! it may use (S1).
+//! it may use (S1). Answered for a new session, a harness with no process is started after the
+//! answer (`harnesses/warm.rs`), so the `session/new` that follows finds it ready; the gate let the
+//! call through only for a device that may start a session there (`sessions.start`).
 
 use localixd_contracts::acp::{Error, SessionOptionsRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
@@ -58,7 +60,9 @@ impl Sessions {
         };
         if !world.pool().advertised(&harness, &["session", "options"]) {
             let answer = self.offered(world, from.conn, (&harness, &cwd), true);
-            return world.answer(from.conn, from.req, Ok(answer));
+            world.answer(from.conn, from.req, Ok(answer));
+            // The `session/new` this composer leads to finds the harness started (`warm.rs`).
+            return world.warm(&harness);
         }
         let waiting = Wait::Optioned {
             from,

@@ -21,6 +21,14 @@ Every change a person who runs localixd would notice. The format is
   the next `acp` starts the new version.
 - `acp` exits 0 when the `serve` it bridged to ended on purpose (an update, `localixd stop`) and
   1 when it failed or was killed, so a client knows whether to start it again at once.
+- `session/options` for a new chat starts its agent's process when none runs, after answering, so
+  the `session/new` that follows does not wait for the agent to start. Asked of an agent already
+  running, it keeps that process ten more idle minutes.
+- `[harnesses] idle_minutes` in `daemon.toml` (1 to 10080, default 10): how long an agent's
+  process nobody uses keeps running before it is stopped. `serve` refuses a broken `daemon.toml`
+  as before; `acp --embedded`, and `acp` serving on its own when `serve` cannot start, now read
+  the file too, and on one they cannot read they log a warning (`daemon_toml.ignored`, naming the
+  file and the error) and go on with the defaults.
 
 ### Changed
 

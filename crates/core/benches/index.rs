@@ -67,6 +67,7 @@ fn core() -> Core {
             checked: localixd_core::Checked::default(),
         }],
         default_harness: Some(alpha()),
+        harness_idle_ms: localixd_core::harnesses::IDLE_MS,
         seed: 1,
         wall_ms: 1_764_288_000_000,
         access: localixd_core::access::Settings::default(),

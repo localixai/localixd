@@ -55,7 +55,7 @@ impl World {
     }
 
     /// The connection of `harness`'s process, started (and asked `initialize`) when none runs.
-    fn started(&mut self, harness: &HarnessId) -> Result<HarnessConn, Error> {
+    pub(super) fn started(&mut self, harness: &HarnessId) -> Result<HarnessConn, Error> {
         if let Some(running) = self.pool.running.get(harness) {
             return match running.phase {
                 Phase::Waiting(_) | Phase::Starting(_) | Phase::Ready => Ok(running.conn),

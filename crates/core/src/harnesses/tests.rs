@@ -17,6 +17,7 @@ use crate::effect::Effect;
 use crate::{HarnessConn, World, machine};
 
 mod model;
+mod warm;
 
 fn id(name: &str) -> HarnessId {
     HarnessId::try_from(name.to_owned()).unwrap()

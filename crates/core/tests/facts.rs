@@ -124,6 +124,7 @@ fn the_picker_offers_a_harness_by_what_an_earlier_run_learned() {
         version: "0.1.0".to_owned(),
         harnesses: vec![entry("alpha", "Alpha"), entry("beta", "Beta")],
         default_harness: Some(id("alpha")),
+        harness_idle_ms: localixd_core::harnesses::IDLE_MS,
         seed: 1,
         wall_ms: 1_764_288_000_000,
         access: localixd_core::access::Settings::default(),

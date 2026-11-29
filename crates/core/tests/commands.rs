@@ -90,7 +90,12 @@ fn each_folder_has_its_own_the_latest_stands_for_others_and_a_restart_keeps_them
     assert_eq!(seen(&mut rig, me, CWD, None), commands("review"));
     assert_eq!(seen(&mut rig, me, "/third", None), commands("deploy"));
     assert_eq!(seen(&mut rig, me, CWD, Some(&id)), commands("review"));
-    assert!(rig.spawned.is_empty(), "no harness was started to answer");
+    // Answered from the facts: the harness is not asked, only warmed once for the chat to come.
+    assert!(
+        !rig.was_asked("session/options"),
+        "no harness was asked to answer"
+    );
+    assert_eq!(rig.spawned.len(), 1, "the harness warmed once");
 }
 
 #[test]

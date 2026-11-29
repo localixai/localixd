@@ -65,6 +65,26 @@ A `serve` started by `acp` reads the login shell's `PATH` once as it starts (`$S
 supervisor, run `localixd serve` in tmux (`tmux attach -t localixd` shows its log), screen or a
 service manager before any `acp` starts one.
 
+A harness's process starts when a session needs it, and as soon as a client asks
+`session/options` for a new chat in it (the composer of a new chat), so the `session/new` that
+follows finds it running instead of waiting out its start; the options are answered at once either
+way, and a start that fails is logged and fails as any start does. A process nothing holds (no
+session a client watches, no turn, no work beside one, no question waiting, no request in flight,
+and its start done) is stopped as a group after ten minutes, the time counted from when the last of
+these ended or from the last such `session/options`. `daemon.toml` sets that time:
+
+```toml daemon
+[harnesses]
+idle_minutes = 30   # 1 to 10080 (a week); absent, 10
+```
+
+`serve` refuses a `daemon.toml` it cannot read. `acp --embedded`, and `acp` serving on its own,
+run exactly when `serve` cannot, so for such a file they log a warning (`daemon_toml.ignored`,
+naming the file and the error) and use the defaults.
+
+A session whose harness was stopped opens again in a new process on its next use (D6), as after
+the harness ended on its own.
+
 `serve` follows the file it was started from. When that file is replaced (`install.sh` links
 `~/.local/bin/localixd` to a new version, npm writes a new file) it retires: it serves on until no
 session has a turn running, work beside one or a question waiting (D6), then ends as on SIGTERM.
@@ -102,7 +122,7 @@ wider, refused when another user's). No files or git call, and no session, may u
 
 | File                                                            | What                                                                                                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `daemon.toml`                                                   | `[listen]` (socket, loopback port, allowed origins) and `[link]`                                                                                                          |
+| `daemon.toml`                                                   | `[listen]` (socket, loopback port, allowed origins), `[link]` and `[harnesses]` (how long an unused harness process runs)                                                 |
 | `harnesses.toml`                                                | the person's harnesses and changes to the ones they added                                                                                                                 |
 | `access.toml`                                                   | each device's profile, allow, ask and deny lists, folders and harnesses                                                                                                   |
 | `devices.json`                                                  | which device each token and browser key is (0600, written by the daemon)                                                                                                  |

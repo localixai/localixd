@@ -238,14 +238,16 @@ icon. Clients draw it as an image, in `currentColor`.
 
 ## How a harness runs
 
-- The daemon starts a harness when a session needs it, with `argv` as given and the environment
-  above. The harness leads a process group of its own and is stopped as a group with everything
-  it started. The daemon offers it no file system and no terminal of a client.
+- The daemon starts a harness when a session needs it, or when a client asks `session/options`
+  for a new chat in it, with `argv` as given and the environment above. The harness leads a
+  process group of its own and is stopped as a group with everything it started. The daemon
+  offers it no file system and no terminal of a client.
 - A start Linux calls busy (ETXTBSY: a program written a moment ago, while the daemon starts
   another process) is tried again up to three times within 200 ms. A harness that crashes is
   restarted with a cooldown.
-- After ten idle minutes it is stopped: SIGTERM to the group, then SIGKILL to what is left once
-  the harness has ended, or 3 s later if it has not. A daemon killed with SIGKILL leaves the groups
+- After ten idle minutes (`[harnesses] idle_minutes` in `daemon.toml`,
+  [running.md](running.md#running-it)) it is stopped: SIGTERM to the group, then SIGKILL to what
+  is left once the harness has ended, or 3 s later if it has not. A daemon killed with SIGKILL leaves the groups
   it started to the next one on the same folder, which stops them (`harness-groups/` in the
   daemon's folder).
 - Every wait on a harness but a turn has a deadline, and a message from a harness is at most

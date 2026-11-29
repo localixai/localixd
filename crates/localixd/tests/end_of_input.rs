@@ -104,6 +104,37 @@ async fn embedded_answers_what_it_read_before_its_input_closed() {
     answers_what_it_read(&home, child).await;
 }
 
+/// `acp --embedded` serves when `serve` cannot, and `serve` refuses a broken `daemon.toml`: the
+/// embedded daemon says the file in its log, takes the defaults and answers.
+#[tokio::test]
+async fn embedded_with_a_broken_daemon_toml_warns_and_answers() {
+    let home = Home::new();
+    let settings = home.path().join("daemon.toml");
+    std::fs::write(&settings, "[harnesses]\nidle_minutes = 0\n").unwrap();
+    let file = home.path().join("embedded.log");
+    let mut child = localixd(&home, &["acp", "--embedded"])
+        .env("LOCALIXD_LOG_FILE", &file)
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    input.write_all(initialize(1).as_bytes()).await.unwrap();
+    drop(input);
+    let messages = rest_and_exit(&mut child).await;
+    assert_eq!(answer(&messages, 1)["result"]["protocolVersion"], 2);
+    let log = std::fs::read_to_string(&file).unwrap();
+    let warned = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .find(|line| line["event"] == "daemon_toml.ignored")
+        .unwrap_or_else(|| panic!("no warning in {log}"));
+    assert_eq!(warned["level"], "warn");
+    let named = warned.to_string();
+    assert!(
+        named.contains("daemon.toml") && named.contains("idle_minutes"),
+        "{named}"
+    );
+}
+
 /// A turn waiting on a question nobody can answer any more, for a client of `version`: the daemon
 /// ends, its harness with it, the turn fails (D6) and the process exits; every request was
 /// answered, a v1 client's `session/prompt` (answered when its turn ends) with that failure.

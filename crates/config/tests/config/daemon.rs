@@ -137,3 +137,32 @@ fn a_link_is_wss_or_ws_to_this_machine() {
         );
     }
 }
+
+#[test]
+fn harnesses_idle_minutes_is_one_minute_to_a_week_and_unset_says_the_daemons_own() {
+    assert_eq!(parse("").harnesses.idle_minutes, None);
+    let set = parse("[harnesses]\nidle_minutes = 30\n");
+    assert_eq!(set.harnesses.idle_minutes.unwrap().millis(), 30 * 60_000);
+    assert!(DaemonSettings::parse("[harnesses]\nidle_minutes = 10080\n").is_ok());
+    for bad in ["0", "10081", "-1", "1.5", "\"10\""] {
+        let text = format!("[harnesses]\nidle_minutes = {bad}\n");
+        assert!(DaemonSettings::parse(&text).is_err(), "{bad}");
+    }
+    assert!(DaemonSettings::parse("[harnesses]\nidle = 10\n").is_err());
+}
+
+#[test]
+fn harnesses_are_written_only_when_set_and_kept_by_a_link_edit() {
+    assert!(!parse("").print().unwrap().contains("[harnesses]"));
+    let set = parse("[harnesses]\nidle_minutes = 30\n");
+    let printed = set.print().unwrap();
+    assert!(
+        printed.contains("[harnesses]\nidle_minutes = 30"),
+        "{printed}"
+    );
+    assert_eq!(parse(&printed), set);
+    let edited =
+        DaemonSettings::edit_link("[harnesses]\nidle_minutes = 30\n", Some(&link())).unwrap();
+    assert_eq!(edited.config.harnesses, set.harnesses);
+    assert_eq!(parse(&edited.text).link, Some(link()));
+}

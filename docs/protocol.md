@@ -233,6 +233,12 @@ a `sessionId`, it is what opening that session gives: a live session's own, else
 learned in its folder; `-32002` for one the daemon does not know. It needs `sessions.start` for
 that folder and harness.
 
+For a new session, a harness with no process is started once the answer is sent, so the
+`session/new` that follows finds it running; the answer never waits for that start, and a start
+that fails does not change it. A harness that runs keeps running ten idle minutes from that
+`session/options` ([running.md](running.md#running-it)). A client asks it as it shows a new chat's
+composer.
+
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":9,"method":"session/options","params":{"cwd":"/home/ana/shop","_meta":{"ai.localix/harness":{"id":"codex-acp"}}}}
 {"jsonrpc":"2.0","id":9,"result":{"configOptions":[{"type":"select","configId":"model","category":"model","name":"Model","currentValue":"codex-acp/default","options":[{"groupId":"codex-acp","name":"Codex","options":[{"name":"Default","value":"codex-acp/default"}],"_meta":{"ai.localix/harness":{"id":"codex-acp","name":"Codex"}}}]}]}}

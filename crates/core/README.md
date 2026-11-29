@@ -158,17 +158,20 @@ harness gone is `missing`, one found speaking neither ACP v1 nor v2 stays `unsup
 is started the same way. One check runs at a time; the refreshes asked while it runs share the next one. What
 changed is told to every client before the callers are answered.
 
-The pool (`src/harnesses.rs`, `harnesses/start.rs`, `end.rs`, `idle.rs`, `states.rs`) starts a
+The pool (`src/harnesses.rs`, `harnesses/start.rs`, `end.rs`, `idle.rs`, `states.rs`, `warm.rs`) starts a
 harness on first use and refuses one by its state (missing, unsupported) or for ending
 `CRASHES` times in `CRASH_WINDOW_MS` (until `CRASH_COOLDOWN_MS` after the last end), each in
 the SDK's words. A process is let go at once when it answers `initialize` in another
 version (its state becomes `unsupported`, `_ai.localix/harnesses/changed` is told) or fails it,
-and when nothing has held it for `IDLE_MS`: after every step the core asks the sessions whether
+and when nothing has held it for its idle time (`Boot::harness_idle_ms`, `daemon.toml`'s
+`[harnesses] idle_minutes`, else `IDLE_MS`): after every step the core asks the sessions whether
 they hold each harness (`Sessions::holds`: a watcher, a turn, work beside one, an open
 question) and the pool arms one due moment for a ready process held by nothing and no request in
 flight, or disarms it (`World::settle_idle`). What was asked of a process let go or ended fails
 after the step (`World::failing`); a new process of a harness waits until the one let go has
-ended, so two never run at once.
+ended, so two never run at once. `session/options` for a new session warms its harness
+(`harnesses/warm.rs`, `World::warm`): started after the answer when it has no process, its idle
+stop armed anew from that moment when it has one.
 
 `src/usage.rs` (`usage/limits.rs`, `board.rs`, `resets.rs`, `view.rs`) serves `_ai.localix/usage/*`
 (list, refresh, watch, unwatch) and tells `_ai.localix/usage/changed`: the daemon's usage board.

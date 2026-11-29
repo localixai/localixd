@@ -8,6 +8,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use localixd_config::daemon::{DaemonSettings, IdleMinutes};
 use localixd_config::harnesses::UserConfig;
 use localixd_config::json::Installed;
 use localixd_config::merge::{Sources, merge_definitions};
@@ -85,6 +86,26 @@ fn optional(path: &Path) -> Result<Option<String>, BootError> {
     }
 }
 
+/// `daemon.toml`: where `serve` listens, its link and how long an unused harness runs; an absent
+/// file says the defaults.
+///
+/// # Errors
+/// [`BootError::Read`] when the file cannot be read, [`BootError::Config`] when it does not parse.
+pub fn daemon_settings(home: &Path) -> Result<DaemonSettings, BootError> {
+    let path = home.join("daemon.toml");
+    let text = optional(&path)?.unwrap_or_default();
+    DaemonSettings::parse(&text).map_err(|source| BootError::Config { path, source })
+}
+
+/// How long a harness process nothing holds keeps running, as `settings` say.
+#[must_use]
+pub fn harness_idle_ms(settings: &DaemonSettings) -> u64 {
+    settings
+        .harnesses
+        .idle_minutes
+        .map_or(localixd_core::harnesses::IDLE_MS, IdleMinutes::millis)
+}
+
 /// The core's start: every harness resolved against this machine.
 ///
 /// # Errors
@@ -99,6 +120,8 @@ pub async fn boot(home: &Path, env: &BTreeMap<String, String>) -> Result<Boot, B
         version: env!("CARGO_PKG_VERSION").to_owned(),
         harnesses: resolved.iter().map(entry).collect(),
         default_harness,
+        // `daemon.toml`'s, filled in by `serve`, which reads that file once for its listeners too.
+        harness_idle_ms: localixd_core::harnesses::IDLE_MS,
         seed: seed(),
         wall_ms: wall_ms(),
         // The shell's own reads, filled in by `serve` once the store and `access.toml` are open.

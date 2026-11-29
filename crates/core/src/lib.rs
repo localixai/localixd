@@ -93,6 +93,9 @@ pub struct Boot {
     pub harnesses: Vec<HarnessEntry>,
     /// `harnesses.toml`'s `default`.
     pub default_harness: Option<HarnessId>,
+    /// How long a harness process nothing holds keeps running, in milliseconds: `daemon.toml`'s
+    /// `[harnesses] idle_minutes`, else [`harnesses::IDLE_MS`].
+    pub harness_idle_ms: u64,
     /// The seed of the run's random numbers (the system's entropy, or a simulation's seed).
     pub seed: u64,
     /// The wall clock at the core's moment zero, in milliseconds since the Unix epoch: what

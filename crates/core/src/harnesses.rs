@@ -5,8 +5,10 @@
 //! from then on (D3), its state `unsupported`; one that ends fails what was asked of it; one that ends
 //! [`CRASHES`] times in [`CRASH_WINDOW_MS`] is not started again until [`CRASH_COOLDOWN_MS`] after
 //! its last end. One that nothing holds (no request in flight, no session watched, turning or
-//! asking) is stopped [`IDLE_MS`] after the moment the last hold ended: one due moment armed then
-//! (E5), disarmed the moment anything holds it again, and started anew on the next use.
+//! asking) is stopped its idle time (`daemon.toml`'s `[harnesses] idle_minutes`, else
+//! [`IDLE_MS`]) after the moment the last hold ended: one due moment armed then (E5), disarmed the
+//! moment anything holds it again, and started anew on the next use. A client about to start a
+//! session warms its harness (`warm.rs`): started before the `session/new` that needs it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,8 +33,9 @@ mod states;
     reason = "test code: a broken fixture is the test's failure"
 )]
 mod tests;
+mod warm;
 
-/// How long a harness nothing holds keeps running: ten minutes.
+/// How long a harness nothing holds keeps running when `daemon.toml` does not say: ten minutes.
 pub const IDLE_MS: u64 = 10 * 60_000;
 /// How many ends within [`CRASH_WINDOW_MS`] stop a harness being started for a while.
 pub const CRASHES: usize = 3;
@@ -113,7 +116,7 @@ pub enum Waiting {
 /// What the pool keeps due.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {
-    /// The harness process `conn` has been held by nothing for [`IDLE_MS`]: it is stopped.
+    /// The harness process `conn` has been held by nothing for its idle time: it is stopped.
     Idle(HarnessConn),
 }
 
@@ -180,6 +183,8 @@ pub struct Pool {
     exits: BTreeMap<HarnessId, Vec<Now>>,
     /// The processes whose idle stop is armed.
     idle: BTreeSet<HarnessConn>,
+    /// How long a process nothing holds keeps running, in milliseconds.
+    idle_ms: u64,
     shutting_down: bool,
     /// Each harness found speaking another ACP version, with the argv it was started by: a
     /// refresh keeps it `unsupported` while it is started the same way (`refresh`).
@@ -191,13 +196,22 @@ pub struct Pool {
 }
 
 impl Pool {
+    /// A pool of `entries` whose processes nothing holds stop after [`IDLE_MS`].
     pub(crate) fn new(entries: Vec<HarnessEntry>, default: Option<HarnessId>) -> Self {
         Self {
             entries,
             default,
+            idle_ms: IDLE_MS,
             next_conn: 1,
             ..Self::default()
         }
+    }
+
+    /// The same pool, its processes nothing holds stopped after `idle_ms` instead.
+    #[must_use]
+    pub(crate) const fn idling(mut self, idle_ms: u64) -> Self {
+        self.idle_ms = idle_ms;
+        self
     }
 
     /// Whether the daemon is ending: what its harnesses were asked fails because it stops them.

@@ -133,6 +133,7 @@ impl Rig {
             version: "0.1.0".into(),
             harnesses: harnesses.clone(),
             default_harness,
+            harness_idle_ms: localixd_core::harnesses::IDLE_MS,
             seed: 7,
             wall_ms: 1_700_000_000_000,
             access: localixd_core::access::Settings::default(),

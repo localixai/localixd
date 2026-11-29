@@ -1,4 +1,5 @@
-//! `daemon.toml` in the daemon's home: where `localixd serve` listens, and the link out. One wire
+//! `daemon.toml` in the daemon's home: where `localixd serve` listens, the link out, and how long a
+//! harness process nothing uses keeps running. One wire
 //! everywhere (ACP over WebSocket); what a client may do is never decided here but by its device in
 //! `access.toml`.
 //!
@@ -10,6 +11,9 @@
 //!
 //! [link]                        # a way out, to a service that cannot reach this machine
 //! url = "wss://service.example.com/daemon/link"
+//!
+//! [harnesses]
+//! idle_minutes = 10             # a harness process nothing uses is stopped after this long
 //! ```
 //!
 //! The link's credential is `link.token` beside this file, never in it. A link names no device.
@@ -159,6 +163,64 @@ pub struct Link {
     pub url: LinkUrl,
 }
 
+/// How long a harness process nothing uses keeps running, in whole minutes: one minute to a week.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u32", into = "u32")]
+pub struct IdleMinutes(u32);
+
+impl IdleMinutes {
+    /// The longest a person may set: a week (S6, every wait is bounded).
+    pub const MOST: u32 = 7 * 24 * 60;
+
+    /// The time in milliseconds, as the core counts it.
+    #[must_use]
+    pub fn millis(self) -> u64 {
+        u64::from(self.0).saturating_mul(60_000)
+    }
+}
+
+impl TryFrom<u32> for IdleMinutes {
+    type Error = TextError;
+
+    fn try_from(minutes: u32) -> Result<Self, Self::Error> {
+        if (1..=Self::MOST).contains(&minutes) {
+            Ok(Self(minutes))
+        } else {
+            Err(TextError {
+                what: "a number of minutes from 1 to 10080 (a week)",
+                value: minutes.to_string(),
+            })
+        }
+    }
+}
+
+impl From<IdleMinutes> for u32 {
+    fn from(minutes: IdleMinutes) -> Self {
+        minutes.0
+    }
+}
+
+/// `[harnesses]`: how the daemon treats the harness processes it starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Harnesses {
+    /// How long a process nothing uses keeps running; absent, the daemon's own (ten minutes).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub idle_minutes: Option<IdleMinutes>,
+}
+
+impl Harnesses {
+    /// Whether it says nothing: then it is not written.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.idle_minutes.is_none()
+    }
+}
+
 /// What `daemon.toml` says; an absent file says the defaults.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -173,6 +235,9 @@ pub struct DaemonSettings {
         skip_serializing_if = "Option::is_none"
     )]
     pub link: Option<Link>,
+    /// How the harness processes are treated.
+    #[serde(default, skip_serializing_if = "Harnesses::is_empty")]
+    pub harnesses: Harnesses,
 }
 
 impl DaemonSettings {
@@ -184,7 +249,8 @@ impl DaemonSettings {
         Ok(toml::from_str(text)?)
     }
 
-    /// The whole file written afresh: `[listen]` with its socket always said, then `[link]`.
+    /// The whole file written afresh: `[listen]` with its socket always said, then `[link]`,
+    /// then `[harnesses]` when it says anything.
     ///
     /// # Errors
     /// [`ConfigError::Write`], which valid settings never give.
@@ -193,6 +259,10 @@ impl DaemonSettings {
         let mut tables = vec![(vec!["listen".to_owned()], listen)];
         if let Some(link) = &self.link {
             tables.push((vec!["link".to_owned()], fields_of(link, &["url"])?));
+        }
+        if !self.harnesses.is_empty() {
+            let harnesses = fields_of(&self.harnesses, &["idle_minutes"])?;
+            tables.push((vec!["harnesses".to_owned()], harnesses));
         }
         Ok(fresh(&tables))
     }
