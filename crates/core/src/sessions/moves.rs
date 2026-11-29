@@ -241,6 +241,7 @@ impl Sessions {
         self.held.used(id, harness);
         self.seen.remove(id);
         self.learn(world, harness, made.get("configOptions"));
+        self.learn_commands(world, (harness, &cwd), made.get("availableCommands"));
         let rebind = StoreCall::Rebind {
             id: id.clone(),
             harness: harness.clone(),

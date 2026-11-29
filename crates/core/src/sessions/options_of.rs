@@ -1,12 +1,14 @@
 //! `session/options` (unstable ACP v2): the options a session would start with, without making or
 //! opening one, and touching no session (no update, no list entry). For a new session it is what
 //! `session/new` there would answer: the daemon's picker, the harness of `_meta`
-//! `ai.localix/harness` (else the default) first, and that harness's other options. A harness that
+//! `ai.localix/harness` (else the default) first, that harness's other options, and the slash
+//! commands it last offered in that folder, else anywhere (`commands.rs`). A harness that
 //! advertised `session.options` this run is asked for its folder, and what it answers is learned
 //! for every picker; any other is answered from what the daemon learned of it (this run, or an
 //! earlier one's facts, D5), as ACP lets a snapshot answer. With a `sessionId` it is what opening
-//! that session would give: a live one's options, else its harness's as last learned, `-32002`
-//! for a session the daemon does not know. Each device is shown the picker it may use (S1).
+//! that session would give: a live one's options and commands, else its harness's as last learned
+//! in its folder, `-32002` for a session the daemon does not know. Each device is shown the picker
+//! it may use (S1).
 
 use localixd_contracts::acp::{Error, SessionOptionsRequest};
 use localixd_contracts::ids::{HarnessId, SessionId};
@@ -55,7 +57,7 @@ impl Sessions {
             return world.answer(from.conn, from.req, Err(error));
         };
         if !world.pool().advertised(&harness, &["session", "options"]) {
-            let answer = self.offered(world, from.conn, (&harness, &cwd), true, None);
+            let answer = self.offered(world, from.conn, (&harness, &cwd), true);
             return world.answer(from.conn, from.req, Ok(answer));
         }
         let waiting = Wait::Optioned {
@@ -71,8 +73,8 @@ impl Sessions {
         }
     }
 
-    /// The harness said what a session in the folder would start with: learnt, then answered as
-    /// the daemon presents it.
+    /// The harness said what a session in the folder would start with: learnt (its commands for
+    /// the folder too), then answered as the daemon presents it.
     pub(super) fn optioned(
         &mut self,
         world: &mut World,
@@ -81,8 +83,8 @@ impl Sessions {
         answer: &Value,
     ) {
         self.learn(world, harness, answer.get("configOptions"));
-        let commands = answer.get("availableCommands").cloned();
-        let answer = self.offered(world, from.conn, (harness, cwd), true, commands);
+        self.learn_commands(world, (harness, cwd), answer.get("availableCommands"));
+        let answer = self.offered(world, from.conn, (harness, cwd), true);
         world.answer(from.conn, from.req, Ok(answer));
     }
 
@@ -100,19 +102,18 @@ impl Sessions {
             return world.answer(from.conn, from.req, Err(error));
         };
         let place = (&record.harness, record.cwd.as_str());
-        let answer = self.offered(world, from.conn, place, !record.kept, None);
+        let answer = self.offered(world, from.conn, place, !record.kept);
         world.answer(from.conn, from.req, Ok(answer));
     }
 
     /// The answer: the picker and the harness's other options as `conn`'s device may use them in
-    /// `cwd`, and the commands the harness said, if it did.
+    /// `cwd`, and the commands it last offered there (else anywhere), once it offered any.
     fn offered(
         &self,
         world: &World,
         conn: crate::ConnId,
         (harness, cwd): (&HarnessId, &str),
         switchable: bool,
-        commands: Option<Value>,
     ) -> Value {
         let known = self.learned.get(harness).map_or(&[][..], Vec::as_slice);
         let options = picker::present(world.pool(), &self.learned, (harness, known), switchable);
@@ -120,8 +121,8 @@ impl Sessions {
         picker::shown_to(world, conn, cwd, &mut options);
         let mut answer = Map::new();
         answer.insert("configOptions".to_owned(), options);
-        if let Some(commands) = commands.filter(Value::is_array) {
-            answer.insert("availableCommands".to_owned(), commands);
+        if let Some(commands) = self.commands.of(harness, cwd) {
+            answer.insert("availableCommands".to_owned(), commands.clone());
         }
         Value::Object(answer)
     }

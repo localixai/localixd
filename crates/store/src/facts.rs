@@ -1,6 +1,6 @@
 //! The `harness_facts` table: what the daemon last learned about each harness (its options, the
-//! version they were learned at, its sign-in methods), so a picker lists a harness's models
-//! without that harness running. Kept as a JSON object, the format's; the shape is the caller's
+//! version they were learned at, its slash commands, its sign-in methods), so a picker lists a
+//! harness's models and its commands without that harness running. Kept as a JSON object, the format's; the shape is the caller's
 //! type `F` (the port's facts type, `contracts`), so this adapter knows storage only.
 //!
 //! A save merges what changed over what was kept, key by key at the top level, the change's keys

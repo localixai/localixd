@@ -14,6 +14,7 @@ mod asks;
 mod book;
 mod call;
 mod close;
+mod commands;
 mod delete;
 mod elicit;
 mod feed;
@@ -72,6 +73,7 @@ pub(crate) use streams::epoch_of;
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, World, harnesses, index};
 use asks::Asks;
+use commands::Commands;
 use folder::Then;
 use held::Held;
 use live::Table;
@@ -151,6 +153,8 @@ pub struct Sessions {
     /// Sessions a connection closed: unknown to it until it resumes them.
     closed: BTreeMap<ConnId, BTreeSet<SessionId>>,
     learned: Learned,
+    /// Each harness's slash commands as last offered, per folder (`commands.rs`).
+    commands: Commands,
     /// `session/new` answers held until the list has the session, so it is told first.
     announcing: BTreeMap<SessionId, (Caller, Value)>,
     /// `session_info_update`s held until the list has their new title, so it is told first.

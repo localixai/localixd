@@ -30,7 +30,7 @@ pub(crate) const PICKER_ID: &str = "model";
 pub(crate) type Learned = BTreeMap<HarnessId, Vec<Value>>;
 
 impl super::Sessions {
-    /// Sessions that know what earlier runs learned of each harness's options.
+    /// Sessions that know what earlier runs learned of each harness's options and commands.
     #[must_use]
     pub fn remembering(facts: &BTreeMap<HarnessId, HarnessFacts>) -> Self {
         let learned = facts.iter().filter_map(|(harness, facts)| {
@@ -39,6 +39,7 @@ impl super::Sessions {
         });
         Self {
             learned: learned.collect(),
+            commands: super::commands::Commands::remembering(facts),
             ..Self::default()
         }
     }

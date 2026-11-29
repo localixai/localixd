@@ -185,6 +185,7 @@ impl Sessions {
         live.commands = answer.get("availableCommands").cloned();
         live.spoke_at = Some(world.now());
         self.learn(world, &harness, answer.get("configOptions"));
+        self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         self.live.add(id.clone(), live);
         self.held.used(&id, &harness);
         self.streams

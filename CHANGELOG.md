@@ -8,6 +8,12 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- `session/options` answers `availableCommands` before any session exists, so a client can offer
+  a harness's slash commands in a new chat. The daemon learns them from what each harness offers
+  in its sessions, per folder with the harness's latest for a folder it has not seen, and keeps
+  them with the harness's options across restarts. Before, only a harness that answers
+  `session/options` itself gave them.
+
 - localixd on npm: `npx localixd` runs it and `npm i -g localixd` installs it. The package
   `localixd` is a Node launcher, and the platform packages `@localix-ai/localixd-<os>-<arch>`
   hold each release's signed executable for macOS and Linux on arm64 and x64. No install script

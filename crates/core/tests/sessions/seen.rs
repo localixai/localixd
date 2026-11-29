@@ -62,6 +62,9 @@ impl Rig {
                 if change.options.is_some() {
                     facts.options = change.options;
                 }
+                if change.commands.is_some() {
+                    facts.commands = change.commands;
+                }
                 StoreAnswer::Done
             }
             StoreCall::Keep(id) => {

@@ -146,8 +146,12 @@ impl Sessions {
                 json!({ "sessionUpdate": "config_option_update", "configOptions": options })
             }
             Kind::Commands => {
-                if let Some(live) = self.live.get_mut(id) {
+                let place = self.live.get_mut(id).map(|live| {
                     live.commands = update.get("availableCommands").cloned();
+                    (live.harness.clone(), live.cwd.clone())
+                });
+                if let Some((harness, cwd)) = place {
+                    self.learn_commands(world, (&harness, &cwd), update.get("availableCommands"));
                 }
                 update
             }

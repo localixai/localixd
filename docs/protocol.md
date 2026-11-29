@@ -221,10 +221,16 @@ model, or one the harness refuses, is ignored, as ACP asks.
 
 `session/options` answers what a session would start with, and makes none: the model select (its
 harness `_meta` `ai.localix/harness`, else the default) and that harness's other options, as the
-daemon last learned them from it. A harness that itself offers `session.options` and has run
-since the daemon started is asked for the folder, and its answer (with `availableCommands`) is
-learned. With a `sessionId`, it is what opening that session gives; `-32002` for one the daemon
-does not know. It needs `sessions.start` for that folder and harness.
+daemon last learned them from it, and `availableCommands`, the slash commands that harness last
+offered in that folder, else in any folder, once it has offered some. Commands are learned from
+every `available_commands_update` of the harness's sessions and from the `availableCommands` of
+its `session/new`, load and resume answers, per folder (a project adds commands of its own, up to
+32 folders per harness, the least recently seen dropped), and kept with its options across
+restarts. A harness that itself offers `session.options` and has run since the daemon started is
+asked for the folder, and its answer is what is answered and learned, its commands with it. With
+a `sessionId`, it is what opening that session gives: a live session's own, else its harness's as
+learned in its folder; `-32002` for one the daemon does not know. It needs `sessions.start` for
+that folder and harness.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":9,"method":"session/options","params":{"cwd":"/home/ana/shop","_meta":{"ai.localix/harness":{"id":"codex-acp"}}}}

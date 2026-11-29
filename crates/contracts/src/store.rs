@@ -1,11 +1,12 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
-//! people gave, and each harness's last facts. The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, so a
-//! machine keeps its ids from one build to the next).
+//! people gave, and each harness's last facts (its options, slash commands and sign-in methods).
+//! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, so a machine
+//! keeps its ids from one build to the next).
 
 use serde::{Deserialize, Serialize};
 
-use crate::acp::{AuthMethod, SessionConfigOption};
+use crate::acp::{AuthMethod, AvailableCommand, SessionConfigOption};
 use crate::ids::{HarnessId, SessionId};
 
 /// One of the daemon's sessions: the id clients see, and the harness session it stands for.
@@ -74,6 +75,32 @@ pub struct HarnessFacts {
     /// How the harness signs in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_methods: Option<Vec<AuthMethod>>,
+    /// The harness's slash commands, as it last offered them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commands: Option<HarnessCommands>,
+}
+
+/// A harness's slash commands as it last offered them: per folder, since a project adds commands
+/// of its own, and the latest in any folder for one not seen yet. The core bounds how many
+/// folders it keeps and writes the whole of it each time, so the store's key-by-key merge
+/// replaces it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessCommands {
+    /// The latest the harness offered, in any folder.
+    pub latest: Vec<AvailableCommand>,
+    /// Each folder's latest, the most recently seen last.
+    pub folders: Vec<FolderCommands>,
+}
+
+/// The slash commands a harness last offered in one folder.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderCommands {
+    /// The folder, its real path (S2).
+    pub cwd: String,
+    /// What the harness offered there.
+    pub commands: Vec<AvailableCommand>,
 }
 
 /// The store, as the shell calls it: synchronous, run off the async threads by the shell

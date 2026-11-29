@@ -137,8 +137,9 @@ impl Sessions {
         if let Some(commands) = answer.get("availableCommands") {
             live.commands = Some(commands.clone());
         }
-        let (harness, joined) = (live.harness.clone(), live.replay_joined);
+        let (harness, joined, cwd) = (live.harness.clone(), live.replay_joined, live.cwd.clone());
         self.learn(world, &harness, answer.get("configOptions"));
+        self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         if let Some(work) = work {
             self.opened(world, id, work, replay && !joined);
         }
