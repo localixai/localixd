@@ -22,7 +22,7 @@ const site: SiteConfig = {
   ],
   image: {
     path: '/og.png',
-    alt: 'localixd, the unified interface for coding agents: an ACP client starts a session in the agent it names',
+    alt: 'localixd, the unified interface for coding agents: localixd harnesses lists Claude Agent, Codex and OpenCode, all ready behind one endpoint',
   },
   bar: {
     links: [
