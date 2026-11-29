@@ -40,6 +40,8 @@ pub struct Core {
     host: Host,
     usage: Usage,
     held: BTreeMap<HoldId, (Caller, Call)>,
+    /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
+    retiring: bool,
     exited: bool,
 }
 
@@ -62,6 +64,7 @@ impl Core {
             host: Host::new(boot.access.home.clone()),
             usage: Usage::new(boot.limits),
             held: BTreeMap::new(),
+            retiring: false,
             exited: false,
         }
     }
@@ -71,6 +74,27 @@ impl Core {
     pub fn on(&mut self, now: Now, input: Input) -> std::vec::Drain<'_, Effect> {
         self.world.now = self.world.now.max(now);
         self.step(input);
+        self.settle_events();
+        // A retiring daemon ends once the step left no turn in flight; never twice.
+        if self.retiring && !self.world.shutting_down() && !self.sessions.turning() {
+            self.world.shut_down();
+            self.settle_events();
+        }
+        // After the step and all it raised: each ready harness nothing holds gets its idle stop.
+        let sessions = &self.sessions;
+        self.world.settle_idle(|harness| sessions.holds(harness));
+        // And the harnesses' checks and install folders, as the step left the pool and peers.
+        self.host.settle(&mut self.world);
+        if self.world.ended() && !self.exited {
+            self.exited = true;
+            self.world.out.push(Effect::Exit);
+        }
+        self.world.out.drain(..)
+    }
+
+    /// Delivers every event the step raised to every machine, failing first what was asked of a
+    /// process let go.
+    fn settle_events(&mut self) {
         loop {
             // What was asked of a process let go this step fails before the events are told.
             let failing = std::mem::take(&mut self.world.failing);
@@ -85,16 +109,6 @@ impl Core {
             };
             self.deliver(&event);
         }
-        // After the step and all it raised: each ready harness nothing holds gets its idle stop.
-        let sessions = &self.sessions;
-        self.world.settle_idle(|harness| sessions.holds(harness));
-        // And the harnesses' checks and install folders, as the step left the pool and peers.
-        self.host.settle(&mut self.world);
-        if self.world.ended() && !self.exited {
-            self.exited = true;
-            self.world.out.push(Effect::Exit);
-        }
-        self.world.out.drain(..)
     }
 
     /// The next moment something is due, for the shell's one timer; none, no timer.
@@ -135,6 +149,13 @@ impl Core {
                 }
             }
             Input::Shutdown => self.world.shut_down(),
+            Input::Retire => {
+                self.world.log(
+                    Log::new(Level::Info, "daemon.retiring")
+                        .with("turning", self.sessions.turning()),
+                );
+                self.retiring = true;
+            }
             // Only an `Effect::Devices` is answered so, and its ask waits on access alone.
             Input::Devices(ask, answer) => {
                 if let Some(asked) = self.world.asks.remove(&ask)

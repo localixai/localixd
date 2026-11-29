@@ -1,6 +1,7 @@
 //! The Unix socket: its folder private, a file left by a
 //! daemon that is gone removed, the socket 0600 so holding it is being the device `local`, and
-//! every connection's request read and upgraded by `served` (`/acp`, ACP over WebSocket).
+//! every connection's request read and upgraded by `served` (`/acp`, ACP over WebSocket). A claim
+//! is one step under the lock of the pid file beside it (`holder`), which names who holds it.
 
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
@@ -14,8 +15,17 @@ use tokio_tungstenite::tungstenite::{self, Message};
 use crate::TransportError;
 use crate::lines::Lines;
 
+mod holder;
+
 /// The longest socket path the kernel takes (macOS's `sun_path`, the shorter of the two).
 const MOST_PATH_BYTES: usize = 103;
+
+/// The daemon that holds a socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Holder {
+    /// Its process id, as its claim wrote it; none when the file holds no number.
+    pub pid: Option<u32>,
+}
 
 /// The daemon's socket, removed when dropped.
 #[derive(Debug)]
@@ -25,17 +35,25 @@ pub struct Socket {
 }
 
 impl Socket {
-    /// Binds `path`: its folder made private (0700), a stale socket removed, the socket 0600.
+    /// Whether a socket may be made at `path`: the kernel takes paths this long.
+    #[must_use]
+    pub fn fits(path: &Path) -> bool {
+        path.as_os_str().len() <= MOST_PATH_BYTES
+    }
+
+    /// Binds `path`: its folder made private (0700), a stale socket removed, the socket 0600, this
+    /// process's pid in the file beside it; all under that file's lock, so of two claims at once
+    /// one binds and the other finds it running.
     ///
     /// # Errors
     /// [`TransportError`] when the path is too long, something else is there, another daemon
-    /// answers on it, or the system refuses.
+    /// answers on it ([`TransportError::Running`], with its pid), or the system refuses.
     pub async fn claim(path: &Path) -> Result<Self, TransportError> {
         let failed = |source| TransportError::Io {
             path: path.to_owned(),
             source,
         };
-        if path.as_os_str().len() > MOST_PATH_BYTES {
+        if !Self::fits(path) {
             return Err(TransportError::PathTooLong {
                 path: path.to_owned(),
                 most: MOST_PATH_BYTES,
@@ -48,13 +66,23 @@ impl Socket {
                 .await
                 .map_err(failed)?;
         }
+        let mut held = holder::Held::take(path)
+            .await
+            .map_err(|source| TransportError::Io {
+                path: holder::pid_path(path),
+                source,
+            })?;
         match tokio::fs::symlink_metadata(path).await {
             Ok(found) if !found.file_type().is_socket_like() => {
                 return Err(TransportError::NotASocket(path.to_owned()));
             }
             Ok(_) => {
                 if UnixStream::connect(path).await.is_ok() {
-                    return Err(TransportError::Running(path.to_owned()));
+                    let pid = held.pid();
+                    return Err(TransportError::Running {
+                        path: path.to_owned(),
+                        pid,
+                    });
                 }
                 tokio::fs::remove_file(path).await.map_err(failed)?;
             }
@@ -66,10 +94,35 @@ impl Socket {
         tokio::fs::set_permissions(path, own)
             .await
             .map_err(failed)?;
+        held.write_own().map_err(|source| TransportError::Io {
+            path: holder::pid_path(path),
+            source,
+        })?;
         Ok(Self {
             listener,
             path: path.to_owned(),
         })
+    }
+
+    /// Who holds the socket at `path`: `Some` with the pid its claim wrote when a daemon answers
+    /// on it, `None` when none does. Read under the claim's lock, so never mid-claim.
+    ///
+    /// # Errors
+    /// [`TransportError::Io`] when the pid file cannot be opened or locked.
+    pub async fn holder(path: &Path) -> Result<Option<Holder>, TransportError> {
+        let held = holder::Held::existing(path)
+            .await
+            .map_err(|source| TransportError::Io {
+                path: holder::pid_path(path),
+                source,
+            })?;
+        let Some(mut held) = held else {
+            return Ok(None);
+        };
+        if UnixStream::connect(path).await.is_err() {
+            return Ok(None);
+        }
+        Ok(Some(Holder { pid: held.pid() }))
     }
 
     /// Where it listens.
@@ -107,17 +160,22 @@ impl Socket {
             tokio_tungstenite::client_async_with_config("ws://localhost/acp", stream, Some(config))
                 .await
                 .map_err(TransportError::Upgrade)?;
-        Ok(lines_of(socket))
+        Ok(client_lines(socket))
     }
 }
 
-/// A WebSocket's text frames as lines.
-fn lines_of(socket: tokio_tungstenite::WebSocketStream<UnixStream>) -> Lines {
+/// A client's WebSocket text frames as lines. The daemon's close frame is the end of what comes:
+/// a daemon that ends on purpose closes its connections so, and its process may be gone before
+/// the answer to its close could be written. A connection that ends without one (the daemon
+/// killed) is an error.
+fn client_lines(socket: tokio_tungstenite::WebSocketStream<UnixStream>) -> Lines {
     let (sink, stream) = socket.split();
     let outgoing = sink
         .with(|line: String| future::ready(Ok::<_, tungstenite::Error>(Message::text(line))))
         .sink_map_err(ws_error);
-    let incoming = stream.filter_map(|message| future::ready(line_of(message)));
+    let incoming = stream
+        .take_while(|message| future::ready(!matches!(message, Ok(Message::Close(_)))))
+        .filter_map(|message| future::ready(line_of(message)));
     (Box::pin(outgoing), Box::pin(incoming))
 }
 

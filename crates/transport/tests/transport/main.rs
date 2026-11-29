@@ -54,15 +54,56 @@ async fn the_socket_is_private_carries_text_frames_and_is_gone_when_dropped() {
     assert_eq!(client.await.unwrap(), "{\"back\":2}");
 
     // A live daemon is refused (the probe is a connection of its own, so it comes last).
+    let own = Some(std::process::id());
     assert!(matches!(
         Socket::claim(&path).await,
-        Err(TransportError::Running(_))
+        Err(TransportError::Running { pid, .. }) if pid == own
     ));
+    let mode = std::fs::metadata(path.with_extension("pid"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(
+        mode & 0o777,
+        0o600,
+        "the pid file is the owner's alone (S4)"
+    );
+    assert_eq!(
+        Socket::holder(&path).await.unwrap(),
+        Some(localixd_transport::Holder { pid: own })
+    );
     drop(socket);
     assert!(!path.exists());
+    assert_eq!(
+        Socket::holder(&path).await.unwrap(),
+        None,
+        "nothing answers"
+    );
     std::fs::write(&path, "not a socket").unwrap();
     assert!(matches!(
         Socket::claim(&path).await,
         Err(TransportError::NotASocket(_))
     ));
+}
+
+/// Claims made at once never both bind (S4): one holds the socket, every other finds it running.
+#[tokio::test]
+async fn of_claims_at_once_exactly_one_binds() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("daemon.sock");
+    let claims: Vec<_> = (0..8)
+        .map(|_| {
+            let path = path.clone();
+            tokio::spawn(async move { Socket::claim(&path).await })
+        })
+        .collect();
+    let mut held = Vec::new();
+    for claim in claims {
+        match claim.await.unwrap() {
+            Ok(socket) => held.push(socket),
+            Err(TransportError::Running { .. }) => {}
+            Err(other) => panic!("{other}"),
+        }
+    }
+    assert_eq!(held.len(), 1);
 }

@@ -10,7 +10,8 @@
 //! `_ai.localix/files/watch` (`crate::files::follow`): each root's changes, and the git folder
 //! above a root inside a larger repository, reach the shell as [`WatchEvent::Files`]. And the
 //! folders the harnesses are installed in: any settled change there reaches the shell as
-//! [`WatchEvent::Install`]. Every channel is bounded (S6).
+//! [`WatchEvent::Install`]. And the daemon's own program ([`BinaryFollow`]): replaced, the shell
+//! is told [`Input::Retire`] once. Every channel is bounded (S6).
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -29,18 +30,21 @@ use crate::files::follow::{Follows, Listener};
 use crate::shell::Mail;
 
 mod access;
+mod binary;
 #[cfg(test)]
 mod tests;
 
 pub use access::AccessFollow;
+pub use binary::{BinaryFollow, program_file};
 
 /// How many calls and reports wait before their sender waits.
 const QUEUE: usize = 256;
 
-/// What the watches' task is asked: the core's watches, or `access.toml` followed.
+/// What the watches' task is asked: the core's watches, `access.toml` or the program followed.
 enum Order {
     Core(WatchCall),
     Access(AccessFollow),
+    Binary(BinaryFollow),
 }
 
 /// Whose names a fold follows.
@@ -49,6 +53,8 @@ enum Follower {
     Access(AccessFollow),
     /// An install folder, by the path the core named it with.
     Install(String),
+    /// A folder of the daemon's program (`Task::binary`).
+    Binary,
 }
 
 /// The watches' end the executor sends to.
@@ -73,6 +79,11 @@ impl WatchLink {
     pub async fn follow_access(&self, follow: AccessFollow) {
         drop(self.0.send(Order::Access(follow)).await);
     }
+
+    /// Follows the daemon's program from now on (`serve`).
+    pub async fn follow_binary(&self, follow: BinaryFollow) {
+        drop(self.0.send(Order::Binary(follow)).await);
+    }
 }
 
 /// The task's state: the folds, the machine watches open, and whose names each fold follows.
@@ -90,6 +101,8 @@ struct Task {
     found: mpsc::Sender<(String, u64, Option<String>)>,
     /// The install folders followed, each by its fold.
     installs: BTreeMap<String, NamesKey>,
+    /// The daemon's program, until it is found replaced.
+    binary: Option<BinaryFollow>,
 }
 
 async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
@@ -105,6 +118,7 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
         follows: Follows::default(),
         found,
         installs: BTreeMap::new(),
+        binary: None,
     };
     let mut out = Vec::with_capacity(8);
     loop {
@@ -132,6 +146,13 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
                     let home = real(follow.home.to_string_lossy().into_owned()).await;
                     let key = task.watches.watch_names(&home, &mut out);
                     task.followers.insert(key, Follower::Access(follow));
+                }
+                Some(Order::Binary(follow)) => {
+                    for folder in follow.folders() {
+                        let key = task.watches.watch_names(&real(folder).await, &mut out);
+                        task.followers.insert(key, Follower::Binary);
+                    }
+                    task.binary = Some(follow);
                 }
                 None => break,
             },
@@ -239,6 +260,17 @@ impl Task {
                         Some(Follower::Install(place)) => Input::Watch(WatchEvent::Install {
                             place: place.clone(),
                         }),
+                        Some(Follower::Binary) => {
+                            let replaced = match &self.binary {
+                                Some(follow) => follow.replaced().await,
+                                None => false,
+                            };
+                            if !replaced {
+                                continue;
+                            }
+                            self.binary = None;
+                            Input::Retire
+                        }
                         None => continue,
                     };
                     if self.mailbox.send(Mail::Input(input)).await.is_err() {

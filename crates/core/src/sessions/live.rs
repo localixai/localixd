@@ -226,6 +226,14 @@ impl Table {
         })
     }
 
+    /// Whether any session has a turn running, work beside one or a question waiting: what a
+    /// retiring daemon waits out (D6).
+    pub(crate) fn turning(&self) -> bool {
+        self.by_id
+            .values()
+            .any(|live| live.busy() || !live.asks.is_empty())
+    }
+
     /// The sessions of one harness.
     pub(crate) fn in_harness(&self, harness: &HarnessId) -> Vec<SessionId> {
         self.by_id

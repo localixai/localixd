@@ -66,9 +66,12 @@ Each adapter drives the CLI you already installed and signed in to (`claude`, `c
 `localixd harness check claude-acp` starts it once and makes a session to show it works.
 
 **3. Connect a client.** On the same machine, give any ACP client that takes an agent command the
-command `localixd` and the arguments `["acp"]`. To reach the machine from a phone or a browser,
-link it to a service with the code the service shows when you add a machine, and keep `serve`
-running:
+command `localixd` and the arguments `["acp"]`. The first one starts the daemon (`localixd serve`)
+in the background, and every editor window and script after it shares that one: the same
+sessions, the same agent processes, and a turn that goes on when the window that started it
+closes. `localixd stop` ends it; an update ends it once no turn is running, and the next client
+starts the new version. To reach the machine from a phone or a browser, link it to a service with
+the code the service shows when you add a machine, and keep `serve` running:
 
 ```sh
 localixd link XXXX-XXXX-XXXX --service https://remote.example.com
@@ -94,7 +97,7 @@ tmux new -d -s localixd localixd serve
 
 | From                             | How                                                                                            | Read                                                                                  |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through a running `serve` or on its own         | [Running](docs/running.md#running-it)                                                 |
+| an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
 | a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](docs/link.md#commands), [Devices](docs/devices.md)                             |
 | your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
 
@@ -107,7 +110,7 @@ the machine's files and git and each agent's plan usage through the daemon's own
 | Page                                  | What it holds                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
-| [Running localixd](docs/running.md)   | what `install.sh` checks, `serve` and `acp`, the daemon's folder and files, the log, every command |
+| [Running localixd](docs/running.md)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
 | [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
 | [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key                  |

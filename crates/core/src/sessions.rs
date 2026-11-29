@@ -195,6 +195,12 @@ impl Sessions {
         self.live.holds(harness)
     }
 
+    /// Whether any session has a turn running, work beside one or a question waiting.
+    #[must_use]
+    pub fn turning(&self) -> bool {
+        self.live.turning()
+    }
+
     /// How many `session/new` answers wait for the list (zero after every input).
     #[must_use]
     pub fn announcing(&self) -> usize {

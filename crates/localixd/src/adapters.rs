@@ -219,6 +219,11 @@ impl Adapters {
         self.watch.follow_access(follow).await;
     }
 
+    /// Follows the daemon's program from now on: replaced, the core is told to retire.
+    pub async fn follow_binary(&self, follow: crate::watch::BinaryFollow) {
+        self.watch.follow_binary(follow).await;
+    }
+
     /// Carries out the core's git calls from now on with `git` (built once at start), and the
     /// files calls, whose search runs git from the same environment.
     pub fn serve_git(&mut self, git: GitShell) {
@@ -354,7 +359,8 @@ impl Executor for Adapters {
             | Input::Watch(_)
             | Input::Grants(_)
             | Input::Due
-            | Input::Shutdown => {}
+            | Input::Shutdown
+            | Input::Retire => {}
         }
     }
 }

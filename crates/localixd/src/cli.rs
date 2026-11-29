@@ -27,6 +27,8 @@ pub enum Command {
         /// Serve in this process even when `localixd serve` runs.
         embedded: bool,
     },
+    /// `stop`.
+    Stop,
     /// `harnesses [--json]`.
     Harnesses {
         /// As JSON.
@@ -120,6 +122,7 @@ fn dispatch(command: Command) -> ExitCode {
         Command::Serve => crate::serve::run(crate::serve::Mode::Serve),
         Command::Acp { embedded: true } => crate::serve::run(crate::serve::Mode::Embedded),
         Command::Acp { embedded: false } => crate::serve::run(crate::serve::Mode::Acp),
+        Command::Stop => crate::stop::run(),
         Command::Harnesses { json } => crate::listing::run(json),
         Command::Harness(Harness::Check { id }) => crate::check::run(&id),
         Command::Harness(Harness::Available) => crate::added::run(&crate::added::Added::Available),

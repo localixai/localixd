@@ -181,17 +181,18 @@ pub(crate) const ROOT: Spec = Spec {
     commands: &[
         leaf(
             "serve",
-            "run the daemon in the foreground (tmux, screen or a supervisor of yours keeps it): \
-             every client, on its socket or the port daemon.toml sets, shares the same sessions \
-             and agents; SIGTERM or Ctrl-C stops it",
+            "run the daemon in the foreground (localixd acp starts one in the background when \
+             none runs): every client, on its socket or the port daemon.toml sets, shares the \
+             same sessions and agents; one already running is joined, not started twice; \
+             SIGTERM, Ctrl-C or localixd stop stops it",
             &[],
             &[],
             |_| Command::Serve,
         ),
         leaf(
             "acp",
-            "ACP on stdin and stdout (for an editor or a script): through localixd serve when it \
-             runs, else on its own",
+            "ACP on stdin and stdout (for an editor or a script): through localixd serve, started \
+             in the background when none runs, else on its own",
             &[],
             &[flag(
                 "--embedded",
@@ -200,6 +201,13 @@ pub(crate) const ROOT: Spec = Spec {
             |given| Command::Acp {
                 embedded: given.flag("--embedded"),
             },
+        ),
+        leaf(
+            "stop",
+            "stop the localixd serve of this folder, if one runs",
+            &[],
+            &[],
+            |_| Command::Stop,
         ),
         leaf(
             "harnesses",

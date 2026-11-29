@@ -9,11 +9,13 @@
 //! - [`run`]: one bounded run (git, version probes, `ps`, `tar`): input written, the head of the
 //!   output and the tail of the error output read, one deadline;
 //! - [`launch`]: a long-lived child spoken to over stdio (a harness) and its [`Life`];
-//! - [`stop_left_group`]: a group an earlier run left, stopped as the daemon's own are.
+//! - [`stop_left_group`]: a group an earlier run left, stopped as the daemon's own are;
+//! - [`detach`]: the one program meant to outlive its starter (`serve`, started by `acp`).
 //!
 //! No harness is named here (D1).
 
 mod capture;
+mod detach;
 mod error;
 mod group;
 mod launch;
@@ -23,6 +25,7 @@ mod run;
 mod signals;
 mod spawn;
 
+pub use detach::{Detached, FirstLine, detach};
 pub use error::ProcessError;
 pub use group::STOP_GRACE;
 pub use launch::{Finished, Launch, Launched, Life, launch};

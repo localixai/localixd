@@ -65,6 +65,8 @@ pub(crate) struct Rig {
     pub(crate) store_held: Option<Vec<(AskId, localixd_core::StoreCall)>>,
     /// Whether the core said `Effect::Exit`.
     pub(crate) exited: bool,
+    /// How many harness stops the core asked for.
+    pub(crate) stops: usize,
     /// The `capabilities` the harness answers `initialize` with (none when null).
     pub(crate) harness_caps: Value,
     /// What the core answered the harness's own requests, by their number.
@@ -157,6 +159,7 @@ impl Rig {
             refusals: BTreeMap::new(),
             store_held: None,
             exited: false,
+            stops: 0,
             harness_caps: Value::Null,
             harness_answers: BTreeMap::new(),
         }
@@ -218,8 +221,8 @@ impl Rig {
                     let result = result.map_err(|error| i32::from(error.code));
                     self.harness_answers.insert(req, result);
                 }
+                Effect::Stop(_) => self.stops += 1,
                 Effect::CloseClient(_)
-                | Effect::Stop(_)
                 | Effect::Log(_)
                 | Effect::Devices(..)
                 | Effect::Watch(_)

@@ -3,15 +3,22 @@
 //! agent exits once it has finished or stopped its work; D3: no request is dropped unanswered):
 //! what `serve` answers to the requests carried before it still reaches the client, and then the
 //! bridge exits. A turn's end is not waited for (an ACP v1 client's `session/prompt`, answered
-//! when its turn ends): `serve` goes on with the turn for whoever watches (D6).
+//! when its turn ends): `serve` goes on with the turn for whoever watches (D6). The bridge ends its
+//! side with a WebSocket close and waits, within a bound (S6), for `serve`'s answer to it, so a
+//! client leaving reads as a normal close there and only a connection really cut is a failure.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_transport::{LineSink, LineStream};
 use serde::Deserialize;
 use serde_json::Value;
+
+/// How long the bridge waits for `serve` to answer its close: a daemon that does not answer cannot
+/// hold a client's exit.
+const CLOSE_WITHIN: Duration = Duration::from_secs(5);
 
 /// What the bridge reads of a line: whether it is a request or an answer, and to what.
 #[derive(Deserialize)]
@@ -88,14 +95,47 @@ impl Owed {
 /// # Errors
 /// A side that cannot be read or written.
 pub async fn carry(
-    (mut to_stdout, mut from_stdin): (LineSink, LineStream),
+    stdio: (LineSink, LineStream),
     (mut to_daemon, mut from_daemon): (LineSink, LineStream),
 ) -> std::io::Result<()> {
+    let ended = relay(stdio, (&mut to_daemon, &mut from_daemon)).await;
+    match ended {
+        // The client is done: `serve` is told so by a close, and its answer waited for.
+        Ok(Ended::Client) => {
+            to_daemon.close().await?;
+            let answered = tokio::time::timeout(CLOSE_WITHIN, async {
+                while let Some(Ok(_line)) = from_daemon.next().await {}
+            });
+            drop(answered.await);
+            Ok(())
+        }
+        // `serve` closed first: the answer to its close is written, if it can still be.
+        Ok(Ended::Daemon) => {
+            drop(to_daemon.close().await);
+            Ok(())
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// Which side ended a bridge that ended well.
+enum Ended {
+    /// The client's input ended and every request but a turn was answered.
+    Client,
+    /// `serve` closed the connection.
+    Daemon,
+}
+
+/// Carries lines both ways until one side ends.
+async fn relay(
+    (mut to_stdout, mut from_stdin): (LineSink, LineStream),
+    (to_daemon, from_daemon): (&mut LineSink, &mut LineStream),
+) -> std::io::Result<Ended> {
     let mut owed = Owed::default();
     let mut input_ended = false;
     loop {
         if input_ended && owed.calls.is_empty() {
-            return Ok(());
+            return Ok(Ended::Client);
         }
         tokio::select! {
             line = from_stdin.next(), if !input_ended => match line {
@@ -112,7 +152,7 @@ pub async fn carry(
                     owed.down(&line);
                     to_stdout.send(line).await?;
                 }
-                None => return Ok(()),
+                None => return Ok(Ended::Daemon),
             },
         }
     }

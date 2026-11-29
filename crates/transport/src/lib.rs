@@ -17,11 +17,11 @@ mod socket;
 mod tcp;
 mod wss;
 
-pub use error::TransportError;
+pub use error::{Pid, TransportError};
 pub use lines::{LineSink, LineStream, Lines, over, stdio};
 pub use served::outgoing::REVOKED_CLOSE;
 pub use served::{Head, Request, Response, read_request};
-pub use socket::Socket;
+pub use socket::{Holder, Socket};
 pub use tcp::Tcp;
 pub use wss::{
     ControlEvent, ControlSocket, DialError, DialTo, Gone, MOST_BUFFERED, StreamEnd, StreamFrames,

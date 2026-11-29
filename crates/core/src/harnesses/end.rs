@@ -95,6 +95,11 @@ impl World {
         }
     }
 
+    /// Whether the daemon is ending: every harness stopped and none started again.
+    pub(crate) const fn shutting_down(&self) -> bool {
+        self.pool.shutting_down
+    }
+
     /// Whether the daemon is ending, nothing runs any more and the store has answered every
     /// write: what a client was told (an id, a move, a first turn) is on disk before the daemon
     /// ends (D5), however soon after its answer the client closes.

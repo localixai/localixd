@@ -17,8 +17,13 @@ pub enum TransportError {
     #[error("{} exists and is not a socket; move it away", .0.display())]
     NotASocket(PathBuf),
     /// Another daemon answers on the socket.
-    #[error("a daemon is already running on {}", .0.display())]
-    Running(PathBuf),
+    #[error("localixd is already running on {} ({})", path.display(), Pid(*pid))]
+    Running {
+        /// The socket.
+        path: PathBuf,
+        /// The pid its claim wrote; none when it cannot be read.
+        pid: Option<u32>,
+    },
     /// The socket or its folder could not be made.
     #[error("{}: {source}", path.display())]
     Io {
@@ -46,4 +51,17 @@ pub enum TransportError {
     /// A connection's WebSocket upgrade failed.
     #[error("the WebSocket upgrade failed: {0}")]
     Upgrade(#[source] tokio_tungstenite::tungstenite::Error),
+}
+
+/// A pid as a person reads it: `pid 123`, or `pid unknown`.
+#[derive(Debug, Clone, Copy)]
+pub struct Pid(pub Option<u32>);
+
+impl std::fmt::Display for Pid {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Some(pid) => write!(formatter, "pid {pid}"),
+            None => formatter.write_str("pid unknown"),
+        }
+    }
 }

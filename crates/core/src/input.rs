@@ -39,6 +39,10 @@ pub enum Input {
     /// The daemon is ending (`acp --embedded`'s input closed, SIGTERM): every harness is stopped,
     /// then [`Effect::Exit`](crate::Effect::Exit).
     Shutdown,
+    /// The daemon's program was replaced on disk (`serve` follows it): it ends as on
+    /// [`Input::Shutdown`], but only once no session has a turn running, work beside one or a
+    /// question waiting, so no turn is cut (D6). Until then it serves as before.
+    Retire,
     /// The devices' keeper's answer to an [`Effect::Devices`](crate::Effect::Devices).
     Devices(AskId, crate::io::DevicesAnswer),
 }

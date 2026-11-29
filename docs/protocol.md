@@ -39,10 +39,11 @@ connection.
 
 ### stdio
 
-`localixd acp` speaks ACP on stdin and stdout, newline-delimited. When a `localixd serve` runs on
-the same folder, it passes its stdio to that daemon byte for byte, so every client shares the
-same sessions and agent processes. When none runs, it serves on its own until stdin closes
-(`--embedded` always does). Any ACP client that starts an agent as a command can start this one:
+`localixd acp` speaks ACP on stdin and stdout, newline-delimited. It passes its stdio to the
+folder's `localixd serve` byte for byte, starting one in the background when none runs, so every
+client shares the same sessions and agent processes. When none can be reached, it serves on its
+own until stdin closes (`--embedded` always does). Its exit code tells the client whether the
+daemon handed over (0) or failed ([running.md](running.md#running-it)). Any ACP client that starts an agent as a command can start this one:
 the command `localixd`, the arguments `["acp"]`.
 
 ### The Unix socket

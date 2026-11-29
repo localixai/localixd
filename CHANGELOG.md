@@ -8,6 +8,27 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- One shared daemon per folder. `localixd acp` starts `localixd serve` in the background when
+  none runs (detached from the editor, its log in `~/.localixd/daemon.log`) and bridges to it, so
+  every editor window and script shares the same sessions and agent processes, and closing a
+  window no longer ends a turn running in it. When it cannot start one within 20 seconds it
+  serves on its own as before, and says why in its log. Two `acp` started at once start one
+  `serve`.
+- `localixd stop` ends the folder's `serve`; with none running it says so and exits 0.
+- A `serve` started by `acp` adds the login shell's `PATH` folders to its own, so it finds the
+  agents' commands when an editor started from the Dock has a short `PATH`.
+- A `serve` whose program is replaced (`install.sh`, npm) retires once no turn is in flight, and
+  the next `acp` starts the new version.
+- `acp` exits 0 when the `serve` it bridged to ended on purpose (an update, `localixd stop`) and
+  1 when it failed or was killed, so a client knows whether to start it again at once.
+
+### Changed
+
+- A `localixd serve` started while one runs says `localixd: already running on <socket> (pid
+  <n>)` and exits 0 instead of failing; a `serve` says `localixd: serving on <socket> (pid <n>)`
+  on stdout once it listens. The `serve` that holds the folder writes its pid to `daemon.pid`
+  (0600).
+
 - `session/options` answers `availableCommands` before any session exists, so a client can offer
   a harness's slash commands in a new chat. The daemon learns them from what each harness offers
   in its sessions, per folder with the harness's latest for a folder it has not seen, and keeps
