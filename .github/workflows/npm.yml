@@ -165,7 +165,8 @@ jobs:
             if npm view "$2@$VERSION" version > /dev/null 2>&1; then
               echo "npm has $2@$VERSION already"
             else
-              npm publish "$1" --provenance --access public
+              # "./" first: a bare "dir/file.tgz" is read by npm as a GitHub repository "owner/repo".
+              npm publish "./$1" --provenance --access public
             fi
           }
           for system in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
