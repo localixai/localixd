@@ -17,6 +17,8 @@
 
 <p align="center">
   <a href="https://github.com/localixai/localixd/actions/workflows/ci.yml"><img src="https://github.com/localixai/localixd/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=npm" alt="npm version"></a>
+  <a href="https://github.com/localixai/localixd/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localixd?color=black&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
 </p>
@@ -26,7 +28,8 @@
   <a href="#why-localixd">Why</a> ·
   <a href="#use-it-from">Use it from</a> ·
   <a href="#documentation">Docs</a> ·
-  <a href="#building-from-source">Building from source</a>
+  <a href="#building-from-source">Building from source</a> ·
+  <a href="https://localixd.localix.ai">localixd.localix.ai</a>
 </p>
 
 <p align="center">
@@ -41,7 +44,13 @@
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-With Node, `npx localixd` runs the same executable and `npm i -g localixd` installs it.
+or with Node 18 or newer, the same executable from npm:
+
+```sh
+npx localixd --version   # runs it without installing
+npm i -g localixd        # installs the localixd command
+```
+
 What the script checks and where it puts things: [Running localixd](docs/running.md#install).
 
 **2. Add your agents:**
