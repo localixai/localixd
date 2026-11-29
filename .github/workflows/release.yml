@@ -66,7 +66,7 @@ env:
 jobs:
   check:
     name: Check
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 45
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -282,7 +282,7 @@ jobs:
   linux:
     name: Build (Linux, static)
     needs: check
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -350,7 +350,7 @@ jobs:
   sign:
     name: Sign
     needs: [check, darwin, linux]
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -473,7 +473,7 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -526,7 +526,7 @@ jobs:
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true)) &&
       !github.event.repository.private
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     permissions:
       id-token: write
@@ -559,7 +559,7 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     permissions:
       contents: write
