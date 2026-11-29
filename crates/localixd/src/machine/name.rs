@@ -108,8 +108,8 @@ mod tests {
     #[test]
     fn macos_the_computer_name_asked_of_scutil() {
         assert_eq!(
-            named("darwin", Some("okak’s MacBook Pro\n"), HOST),
-            "okak’s MacBook Pro"
+            named("darwin", Some("Ana’s MacBook Pro\n"), HOST),
+            "Ana’s MacBook Pro"
         );
         assert_eq!(
             own_source("darwin"),

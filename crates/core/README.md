@@ -203,7 +203,7 @@ merge into one file.
   A family adds its own invariants to `Log::check` and its own steps to `Op`.
 - V7: `benches/core.rs`, its fixture the test kit's quiet run (`Run::quiet`), so it follows the
   core as it changes; `scripts/check` runs every bench once (`cargo test --benches`). Budgets
-  50 µs a client call and 150 µs a `session/new`, argued in the file. Measured on the owner's Mac (2026-11-28, criterion medians): `initialize`
+  50 µs a client call and 150 µs a `session/new`, argued in the file. Measured on an Apple M5 laptop (2026-11-28, criterion medians): `initialize`
   3.5 µs, a method nobody serves 61 ns, a whole `session/new` 0.94 µs.
   `benches/index.rs`: a `session/list` page of 10,000 sessions filtered by `cwd` 0.29 ms
   (budget 2 ms); a whole read of 10,000 with 1,000 changed and told 16.7 ms (budget 25 ms).

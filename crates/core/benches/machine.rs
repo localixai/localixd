@@ -8,7 +8,7 @@
 //! The budgets: a person opening a large folder or a busy repository waits on the machine, but
 //! every other client waits on the core meanwhile; 2 ms keeps that under an eighth of a phone's
 //! frame budget twice over, and a list of 5,000 entries is the largest the wire carries.
-//! Measured on the owner's Mac (2026-11-28, criterion medians): see `crates/core/README.md`.
+//! Measured on an Apple M5 laptop (2026-11-28, criterion medians): see `crates/core/README.md`.
 
 use std::hint::black_box;
 use std::process::ExitCode;

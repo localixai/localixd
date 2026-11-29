@@ -10,7 +10,7 @@
 //! and a daemon serves a handful of clients; 50 µs a call keeps ten clients' bursts of ten calls
 //! under a third of one frame. A `session/new` is several inputs (the client's call, the folder's
 //! real path, the harness's answer, the store's id, the list's) and gets three calls' budget.
-//! Measured on the owner's Mac (2026-11-28, criterion medians): see `README.md`, "Evidence".
+//! Measured on an Apple M5 laptop (2026-11-28, criterion medians): see `README.md`, "Evidence".
 
 use std::hint::black_box;
 use std::process::ExitCode;

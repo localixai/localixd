@@ -130,7 +130,7 @@
           "firstChunkMs": 1308.153334,
           "endMs": 5613.029458999999,
           "stopReason": "end_turn",
-          "text": "I’ll create `hello.txt` with the single word `hi`.Created [hello.txt](/private/tmp/claude-501/-Users-okak-Documents-localixai/3a2c0f51-9383-467e-97d6-bda172f4ad"
+          "text": "I’ll create `hello.txt` with the single word `hi`.Created [hello.txt](/tmp/work/3a2c0f51-9383-467e-97d6-bda172f4ad"
         }
       ],
       "updates": {

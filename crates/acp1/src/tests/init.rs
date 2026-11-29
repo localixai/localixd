@@ -15,7 +15,7 @@ fn a_v1_initialize_becomes_v2_with_info_and_the_markers_v2_has() {
             "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": true,
             "auth": { "terminal": true }, "elicitation": { "form": {} }, "plan": {},
         },
-        "clientInfo": { "name": "acpx", "version": "0.23.0" },
+        "clientInfo": { "name": "example-client", "version": "1.0.0" },
         "_meta": { "trace": 1 },
     });
     let step = client.from_client(request(1, "initialize", params));
@@ -28,7 +28,7 @@ fn a_v1_initialize_becomes_v2_with_info_and_the_markers_v2_has() {
         params,
         &json!({
             "protocolVersion": 2,
-            "info": { "name": "acpx", "version": "0.23.0" },
+            "info": { "name": "example-client", "version": "1.0.0" },
             "capabilities": { "auth": { "terminal": {} }, "elicitation": { "form": {} } },
             "_meta": { "trace": 1 },
         })

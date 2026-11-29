@@ -4,7 +4,7 @@
 //! of it, a whole refused call through the core the call's budget, the cut of an update a third
 //! of it (a turn streams hundreds of updates a second to every watcher), and an MCP server's
 //! address a few microseconds. `cargo bench -p localixd-core --bench access` fails when a median
-//! is over its budget. Measured on the owner's Mac (2026-11-28, criterion medians): the needs
+//! is over its budget. Measured on an Apple M5 laptop (2026-11-28, criterion medians): the needs
 //! and decisions 151 ns, a refused call through the core 0.50 µs, the cut of a 2 KB update (its
 //! copy included) 2.7 µs, two addresses read 0.34 µs.
 
