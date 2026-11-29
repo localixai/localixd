@@ -19,7 +19,7 @@ npm run sync         # the template's changes since sitekit.synced, as a patch
 | --- | --- | --- |
 | `content/` | the site | `site.ts` (name, address, install, structured data, analytics), `landing.ts` (the landing's words and its terminals), `docs/nav.ts` (empty: below), `theme.css` |
 | `public/` | the site | the logo (`logo.svg`, a copy of `../assets/logo.svg`), the icons, the link preview (`og.png`, drawn from `og-card.html`), the hero's film (`demo.cast`), `llms.txt`, `robots.txt` |
-| `recording/` | the site | how `public/demo.cast` is recorded: the client on screen, the typed script, the polish ([its README](recording/README.md)) |
+| `recording/` | the site | how `public/demo.cast` is recorded: the typed script, the take, the polish ([its README](recording/README.md)) |
 | `src/`, `scripts/`, the configs | the template | change one only where the site cannot say it in `content/` |
 
 ## What the site says is the repository's

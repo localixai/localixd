@@ -75,11 +75,11 @@ const landing: LandingContent = {
     logo: { src: '/logo.svg', width: 48, height: 48 },
     title: { before: 'The', chip: 'unified', rest: 'interface for coding agents' },
     lede: 'localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone or a browser anywhere, over a link encrypted end to end.',
-    under: 'A real session, recorded live. One executable for macOS and Linux, MIT licensed, [source on GitHub](https://github.com/localixai/localixd).',
+    under: 'Recorded live in a terminal. One executable for macOS and Linux, MIT licensed, [source on GitHub](https://github.com/localixai/localixd).',
     film: {
       src: '/demo.cast',
       label:
-        'A real terminal session recorded with asciinema. localixd harnesses lists four agents, all ready. A small client connects once to localixd acp: Claude Agent, on Haiku, fixes a failing test in a tiny project; a second session moves to Codex by picking a Codex model and runs the test, which passes; session/list shows both sessions under one daemon.',
+        'A terminal session recorded live with asciinema. npm i -g localixd installs it. localixd harness add adds Claude Agent and then Codex from the ACP registry, each download checked. localixd harnesses lists four agents, all ready: the two just added and Gemini CLI and OpenCode, found on the machine. localixd harness check claude-acp starts the agent and opens a session: ready, 14 models. Last, a comment says how an editor or any ACP client connects: the command localixd with the argument acp.',
     },
   },
   loop: {

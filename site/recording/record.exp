@@ -1,42 +1,26 @@
-# Drives one take of the localixd landing demo in a plain shell with a clean prompt.
-# Run by take.sh, under asciinema, in the take's folder /tmp/demo.
+# What the landing's film types, in a clean shell: install from npm, add two agents, list every agent,
+# check that one really starts a session, and how a client connects. Run by take.sh.
 set timeout 300
-set send_human {.05 .09 1 .03 .2}
-proc wait {n} { expect -timeout $n eof {} timeout {} }
 # Types like a person, one key at a time, reading each echo so the recording keeps the pace.
 proc type {s} {
     foreach c [split $s ""] {
         send -- $c
         expect -timeout 1 -re {.} {}
-        after [expr {35 + int(rand() * 55)}]
+        after [expr {22 + int(rand() * 26)}]
     }
 }
 proc prompt {} { expect -timeout 300 -re {~/demo \$ $} {} }
-spawn -noecho env -i HOME=$env(HOME) USER=$env(USER) TMPDIR=$env(TMPDIR) SHELL=/bin/bash PATH=$env(DEMO_PATH) TERM=xterm-256color LANG=en_US.UTF-8 \
-    BASH_SILENCE_DEPRECATION_WARNING=1 ACP_TOUR_LOG=$env(ACP_TOUR_LOG) \
-    "PS1=~/demo \$ " "PS2=    " /bin/bash --noprofile --norc -i
+proc run {line} { type $line; send "\r"; prompt }
+spawn -noecho env -i HOME=$env(HOME) USER=$env(USER) TMPDIR=$env(TMPDIR) PATH=$env(DEMO_PREFIX)/bin:$env(PATH) npm_config_prefix=$env(DEMO_PREFIX) \
+    LOCALIXD_HOME=$env(LOCALIXD_HOME) TERM=xterm-256color LANG=en_US.UTF-8 \
+    npm_config_progress=false npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false \
+    BASH_SILENCE_DEPRECATION_WARNING=1 "PS1=~/demo \$ " /bin/bash --noprofile --norc -i
 prompt
-wait 1
-type "localixd harnesses"
-wait 1
-send "\r"
-prompt
-wait 2
-type "acp-tour \\"
-send "\r"
-expect -timeout 1 -re "\n    " {}
-type "claude-acp/haiku     \"python3 test_cart.py fails. Fix cart.py; tell me the bug in one line.\" \\"
-send "\r"
-expect -timeout 1 -re "\n    " {}
-type "codex-acp/gpt-6-luna \"Run python3 test_cart.py: does it pass now? One line.\""
-wait 1
-send "\r"
-prompt
-wait 3
-type "python3 test_cart.py"
-wait 1
-send "\r"
-prompt
-wait 3
+run "npm i -g localixd"
+run "localixd harness add claude-acp | head -1"
+run "localixd harness add codex-acp | head -1"
+run "localixd harnesses"
+run "localixd harness check claude-acp | jq -c '{state, models}'"
+run "# in your editor or any ACP client: command \"localixd\", args \[\"acp\"\]"
 send "exit\r"
 expect eof
