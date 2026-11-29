@@ -6,6 +6,13 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- localixd on npm: `npx localixd` runs it and `npm i -g localixd` installs it. The package
+  `localixd` is a Node launcher, and the platform packages `@localix-ai/localixd-<os>-<arch>`
+  hold each release's signed executable for macOS and Linux on arm64 and x64. No install script
+  runs.
+
 ## [0.1.0] - 2026-11-29
 
 The first release. localixd runs on a person's machine and puts their coding agents behind one

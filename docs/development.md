@@ -118,7 +118,7 @@ test kit's fake agent and finds nothing.
 `.github/workflows/release.yml` runs on a tag `v<version>`, which must be `Cargo.toml`'s
 `[workspace.package]` version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
 (`scripts/release-notes <version>` prints it). It runs the gate, builds, signs and installs, then
-publishes in three places:
+publishes in four places:
 
 - https://dl.localix.ai (the R2 bucket `localixd-releases`): `localixd/<version>/` first, then
   `install.sh` at the root and `localixd/latest`. This is where `install.sh` reads from. A version
@@ -128,6 +128,12 @@ publishes in three places:
 - The GitHub release `v<version>`, with the version's `CHANGELOG.md` section as its notes and the
   files of the table below and `install.sh` attached.
 
+- npm, after the GitHub release (`.github/workflows/npm.yml`): the platform packages
+  `@localix-ai/localixd-<os>-<arch>`, each holding one executable as it was signed, then
+  `localixd`, the launcher that takes them as optional dependencies at the same version. Each is
+  published with provenance (`npm publish --provenance`). A version npm has already is left
+  alone.
+
 GitHub attests in a private repository only on Enterprise Cloud, so while the repository is
 private the attestation is skipped and the release goes out signed but not attested.
 
@@ -136,7 +142,10 @@ nothing: the gate, every build, the signing, the notarization and the install te
 release is left in the run's `release` artifact for seven days. The upload, the attestation and
 the GitHub release are three jobs (`publish`, `attest`, `github`) that run only on a tag, or on a
 dispatch with `publish` true from the tag, each after the one before has passed. They are the only
-jobs given the Cloudflare secrets, the right to attest and the right to write releases.
+jobs given the Cloudflare secrets, the right to attest and the right to write releases. The `npm`
+job runs on a dry run too, but only packs the npm packages and installs them on macOS and Linux
+(`scripts/npm-pack`, `scripts/npm-smoke`; the tarballs stay in the run's `npm` artifact). Its
+publishing job is the only one that sees `NPM_TOKEN`.
 
 ```sh
 gh workflow run release.yml --ref main -f publish=false -f version=0.1.0
@@ -144,6 +153,15 @@ gh workflow run release.yml --ref main -f publish=false -f version=0.1.0
 
 `version` must be `Cargo.toml`'s. A dispatch with `publish` true uploads only from the tag of that
 version (`--ref v<version>`); from anywhere else the check refuses it.
+
+A version already at dl.localix.ai reaches npm without a new release: `npm.yml` run by hand
+downloads it, checks its signature and sums, packs, installs and, with `publish` true from main or
+the version's tag, publishes. On a machine, the same with the release's files in a folder:
+
+```sh
+gh workflow run npm.yml --ref main -f version=0.1.0 -f publish=true
+scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
+```
 
 | File                                | What                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------- |

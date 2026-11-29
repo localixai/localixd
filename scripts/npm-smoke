@@ -1,0 +1,76 @@
+#!/bin/sh
+# The npm packages scripts/npm-pack made, installed and run as a person runs them, on this
+# machine, with no registry (docs/development.md, "Release"):
+#
+#   scripts/npm-smoke <version> <tarball-dir>
+#
+# A project in a temporary folder depends on the `localixd` tarball, and npm `overrides` point the
+# four platform packages at their tarballs, so npm picks this system's by `os` and `cpu` as it
+# does from the registry; the registry is an address that answers nothing, so a package fetched
+# from anywhere else fails the install. Then `npx localixd --version` must say the version, the
+# installed executable must be the tarball's byte for byte, `localixd acp --embedded` must answer
+# an initialize line, and an exit status must come through the launcher unchanged. The daemon's
+# folder is a temporary one. Needs node, npm and npx. Exit 0: passed; 1: a step failed.
+set -eu
+
+fail() {
+  echo "npm-smoke: $*" >&2
+  exit 1
+}
+
+[ $# -eq 2 ] || fail "usage: scripts/npm-smoke <version> <tarball-dir>"
+version=$1
+tarballs=$(cd "$2" && pwd) || fail "no folder $2"
+for tool in node npm npx; do
+  command -v "$tool" >/dev/null 2>&1 || fail "$tool is needed"
+done
+system=$(node -p 'process.platform + "-" + process.arch')
+launcher="$tarballs/localixd-$version.tgz"
+platform="$tarballs/localix-ai-localixd-$system-$version.tgz"
+[ -f "$launcher" ] || fail "no $launcher"
+[ -f "$platform" ] || fail "no package for $system: $platform"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT INT TERM
+mkdir -p "$work/project" "$work/home" "$work/cache"
+{
+  printf '{"private":true,"dependencies":{"localixd":"file:%s"},"overrides":{' "$launcher"
+  sep=
+  for each in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+    printf '%s"@localix-ai/localixd-%s":"file:%s/localix-ai-localixd-%s-%s.tgz"' \
+      "$sep" "$each" "$tarballs" "$each" "$version"
+    sep=,
+  done
+  printf '}}\n'
+} >"$work/project/package.json"
+
+cd "$work/project"
+npm install --no-audit --no-fund --registry=http://127.0.0.1:9 --cache "$work/cache" >/dev/null ||
+  fail "npm could not install the tarballs"
+installed="node_modules/@localix-ai/localixd-$system/bin/localixd"
+[ -x "$installed" ] || fail "npm did not install @localix-ai/localixd-$system"
+tar -xzf "$platform" -C "$work" package/bin/localixd
+cmp -s "$work/package/bin/localixd" "$installed" || fail "the installed executable is not the tarball's"
+
+export LOCALIXD_HOME="$work/home"
+said=$(npx --no -- localixd --version) || fail "npx localixd --version failed"
+[ "$said" = "$version" ] || fail "npx localixd --version said '$said', not $version"
+
+initialize='{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"npm-smoke","version":"1"},"capabilities":{"_meta":{"ai.localix/protocol":4}}}}'
+answer=$(printf '%s\n' "$initialize" | npx --no -- localixd acp --embedded) ||
+  fail "localixd acp --embedded failed"
+case "$answer" in
+  *'"id":0,"result":{"protocolVersion":2,'*"\"version\":\"$version\""*) ;;
+  *) fail "localixd acp --embedded answered: $answer" ;;
+esac
+
+# A usage error is the executable's own status (2), passed through the launcher unchanged.
+set +e
+"$installed" no-such-command 2>/dev/null
+direct=$?
+npx --no -- localixd no-such-command 2>/dev/null
+launched=$?
+set -e
+[ "$direct" != 0 ] && [ "$launched" = "$direct" ] ||
+  fail "the launcher ended $launched where the executable ends $direct"
+echo "npm-smoke: localixd $version from npm runs on $system"

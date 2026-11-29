@@ -132,6 +132,8 @@ every session ended), against `perf-release-profile`'s `abort`.
 | `cargo test -p localixd --test layers` | one target; also `--test conformance`, `-p localixd-e2e --test vectors` |
 | `scripts/install-test` | `install.sh` against signed releases in a local folder, no network |
 | `scripts/notices` | rewrites `THIRD_PARTY_NOTICES.txt` from `Cargo.lock`: a dependency change commits it (P6) |
+| `scripts/npm-pack <version> <dir> [<out>]` | the npm packages of a release: its signature and sums checked, then five tarballs (`npm.yml`) |
+| `scripts/npm-smoke <version> <out>` | those tarballs installed with no registry and run: `npx localixd --version`, `acp --embedded` |
 | `scripts/release-notes <version>` | prints the version's `CHANGELOG.md` section: the release's check and its GitHub release notes (C5) |
 | `scripts/fuzz [SECONDS]` | every fuzz target in turn (nightly) |
 

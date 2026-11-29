@@ -15,6 +15,11 @@ tmux new -d -s localixd localixd serve
 To build it yourself instead, see the [README](../README.md#building-from-source). The daemon is one static executable for macOS and
 Linux, arm64 and x86_64, on glibc or musl.
 
+With Node 18 or newer, `npx localixd <command>` runs it and `npm i -g localixd` installs it.
+The package `localixd` is a small launcher; npm adds the one platform package that fits
+(`@localix-ai/localixd-<os>-<arch>`), which holds the release's signed executable, and runs no
+install script.
+
 `install.sh` is POSIX sh with no sudo; it needs `curl` or `wget`, `gzip` and `ssh-keygen`. It
 reads `https://dl.localix.ai/localixd/latest` for the version (or takes `--version=<version>`,
 `LOCALIXD_VERSION`), downloads that version's `SHA256SUMS` and `SHA256SUMS.sig` and checks the

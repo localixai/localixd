@@ -41,6 +41,7 @@
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
+With Node, `npx localixd` runs the same executable and `npm i -g localixd` installs it.
 What the script checks and where it puts things: [Running localixd](docs/running.md#install).
 
 **2. Add your agents:**

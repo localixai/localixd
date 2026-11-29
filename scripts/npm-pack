@@ -1,0 +1,106 @@
+#!/bin/sh
+# Builds the npm packages of one release from its files (docs/development.md, "Release"):
+#
+#   scripts/npm-pack <version> <release-dir> [<out-dir>]
+#
+# <release-dir> holds what the release workflow signs, as https://dl.localix.ai/localixd/<version>/
+# serves it: the four `localixd-<version>-<os>-<arch>.gz`, `THIRD_PARTY_NOTICES.txt`, `SHA256SUMS`
+# and `SHA256SUMS.sig`. The signature is checked against install.sh's RELEASE_KEY and every file
+# against SHA256SUMS before anything is packed; a mismatch packs nothing. Then four platform
+# packages `@localix-ai/localixd-<os>-<arch>` (npm/platform/: the executable as it was signed,
+# with `os` and `cpu`) and the package `localixd` (npm/localixd/: the launcher, with the four as
+# optional dependencies of the same version) are packed into <out-dir> (default
+# <release-dir>/npm), platform packages first. No package has an install script.
+# Needs ssh-keygen, gzip, npm and sha256sum or shasum. Exit 0: five tarballs; 1: refused.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+namespace=localixd-release
+systems="darwin-arm64 darwin-x64 linux-arm64 linux-x64"
+
+fail() {
+  echo "npm-pack: $*" >&2
+  exit 1
+}
+
+[ $# -ge 2 ] && [ $# -le 3 ] || fail "usage: scripts/npm-pack <version> <release-dir> [<out-dir>]"
+version=$1
+case "$version" in
+  '' | *[!0-9.]* | .* | *. | *..*) fail "$version is not a version" ;;
+esac
+[ "$(printf '%s' "$version" | tr -cd . | wc -c | tr -d ' ')" = 2 ] || fail "$version is not a version"
+release=$(cd "$2" && pwd) || fail "no folder $2"
+out=${3:-$release/npm}
+for tool in ssh-keygen gzip npm; do
+  command -v "$tool" >/dev/null 2>&1 || fail "$tool is needed"
+done
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
+# The SHA-256 SHA256SUMS gives a name, or nothing (install.sh's `listed`).
+listed() { awk -v name="$1" 'NF == 2 && $2 == name { print $1 }' "$release/SHA256SUMS"; }
+
+# A file of the release as it was signed, or a refusal.
+verified() {
+  expected=$(listed "$1")
+  [ -n "$expected" ] || fail "SHA256SUMS does not list $1"
+  [ "$(sha256 "$release/$1")" = "$expected" ] || fail "$1 is not the file that was signed"
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT INT TERM
+
+key=$(sed -n 's/^RELEASE_KEY="\(.*\)"$/\1/p' "$root/install.sh")
+[ -n "$key" ] || fail "install.sh holds no RELEASE_KEY"
+printf '%s namespaces="%s" %s\n' "$namespace" "$namespace" "$key" >"$work/signers"
+ssh-keygen -Y verify -f "$work/signers" -I "$namespace" -n "$namespace" \
+  -s "$release/SHA256SUMS.sig" <"$release/SHA256SUMS" >/dev/null 2>&1 ||
+  fail "SHA256SUMS is not signed by install.sh's release key"
+verified THIRD_PARTY_NOTICES.txt
+for system in $systems; do
+  verified "localixd-$version-$system.gz"
+done
+
+# A package folder from its template: the placeholders filled in, nothing of them left.
+from_template() {
+  template=$1 stage=$2 os=$3 cpu=$4
+  mkdir -p "$stage"
+  for file in package.json README.md; do
+    sed -e "s/@VERSION@/$version/g" -e "s/@OS@/$os/g" -e "s/@CPU@/$cpu/g" \
+      "$root/npm/$template/$file" >"$stage/$file"
+    ! grep -q '@VERSION@\|@OS@\|@CPU@' "$stage/$file" || fail "$template/$file keeps a placeholder"
+  done
+  cp "$root/LICENSE" "$stage/LICENSE"
+}
+
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+for system in $systems; do
+  stage="$work/$system"
+  from_template platform "$stage" "${system%-*}" "${system#*-}"
+  mkdir -p "$stage/bin"
+  gzip -dc "$release/localixd-$version-$system.gz" >"$stage/bin/localixd" ||
+    fail "could not unpack localixd-$version-$system.gz"
+  chmod 755 "$stage/bin/localixd"
+  cp "$release/THIRD_PARTY_NOTICES.txt" "$stage/THIRD_PARTY_NOTICES.txt"
+  (cd "$stage" && npm pack --ignore-scripts --silent --pack-destination "$out" >/dev/null) ||
+    fail "npm pack failed for $system"
+done
+from_template localixd "$work/localixd" "" ""
+mkdir -p "$work/localixd/bin"
+cp "$root/npm/localixd/bin/localixd.js" "$work/localixd/bin/localixd.js"
+chmod 755 "$work/localixd/bin/localixd.js"
+(cd "$work/localixd" && npm pack --ignore-scripts --silent --pack-destination "$out" >/dev/null) ||
+  fail "npm pack failed for the launcher"
+
+for system in $systems; do
+  [ -f "$out/localix-ai-localixd-$system-$version.tgz" ] || fail "no tarball for $system"
+done
+[ -f "$out/localixd-$version.tgz" ] || fail "no tarball for localixd"
+ls -l "$out"/*.tgz

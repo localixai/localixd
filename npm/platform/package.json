@@ -1,0 +1,31 @@
+{
+  "name": "@localix-ai/localixd-@OS@-@CPU@",
+  "version": "@VERSION@",
+  "description": "The localixd executable for @OS@ @CPU@. Install the package localixd, which picks this one.",
+  "homepage": "https://github.com/localixai/localixd#readme",
+  "bugs": {
+    "url": "https://github.com/localixai/localixd/issues"
+  },
+  "license": "MIT",
+  "author": "Localix Lab (https://localix.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/localixai/localixd.git",
+    "directory": "npm/platform"
+  },
+  "os": [
+    "@OS@"
+  ],
+  "cpu": [
+    "@CPU@"
+  ],
+  "files": [
+    "bin/localixd",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "preferUnplugged": true,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
+}

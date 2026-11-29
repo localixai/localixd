@@ -1,0 +1,43 @@
+{
+  "name": "localixd",
+  "version": "@VERSION@",
+  "description": "The unified interface for coding agents: one ACP endpoint on your machine for Claude Code, Codex, OpenCode and any other ACP agent.",
+  "keywords": [
+    "acp",
+    "agent-client-protocol",
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "daemon"
+  ],
+  "homepage": "https://github.com/localixai/localixd#readme",
+  "bugs": {
+    "url": "https://github.com/localixai/localixd/issues"
+  },
+  "license": "MIT",
+  "author": "Localix Lab (https://localix.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/localixai/localixd.git",
+    "directory": "npm/localixd"
+  },
+  "bin": {
+    "localixd": "bin/localixd.js"
+  },
+  "files": [
+    "bin/localixd.js"
+  ],
+  "optionalDependencies": {
+    "@localix-ai/localixd-darwin-arm64": "@VERSION@",
+    "@localix-ai/localixd-darwin-x64": "@VERSION@",
+    "@localix-ai/localixd-linux-arm64": "@VERSION@",
+    "@localix-ai/localixd-linux-x64": "@VERSION@"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
+}

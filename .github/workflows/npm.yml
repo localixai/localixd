@@ -1,0 +1,174 @@
+# The npm packages of a localixd release (docs/development.md, "Release"): `localixd`, a Node
+# launcher, and the four platform packages `@localix-ai/localixd-<os>-<arch>` it takes as optional
+# dependencies, each holding the release's own signed executable. scripts/npm-pack checks the
+# release's signature against install.sh's key and every file against SHA256SUMS, then packs;
+# scripts/npm-smoke installs the tarballs with no registry and runs them on macOS and Linux.
+#
+# Called by release.yml after the GitHub release, on the files of its own run (`from_run`). Run
+# by hand, it reads a released version from https://dl.localix.ai, so a version released before
+# this workflow existed reaches npm too:
+#
+#   gh workflow run npm.yml --ref main -f version=0.1.0 -f publish=true
+#
+# With `publish` false it is a dry run: the packing and the smoke test run, the tarballs stay in
+# the run's `npm` artifact, nothing is published. Publishing is from main or the version's tag;
+# a package npm has at that version already is left alone, so a run that failed part way can run
+# again. The token is the organisation secret NPM_TOKEN; only the publishing job sees it.
+name: npm
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        required: true
+      from_run:
+        description: "The calling run's `release` artifact, else dl.localix.ai"
+        type: boolean
+        default: false
+    secrets:
+      NPM_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'A released version, as https://dl.localix.ai/localixd/<version>/ serves it'
+        type: string
+        required: true
+      publish:
+        description: 'Publish to npm; only from main or the tag v<version>'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DOWNLOADS: https://dl.localix.ai
+
+jobs:
+  pack:
+    name: Pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version and the ref may publish
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+          REF: ${{ github.ref }}
+        run: |
+          case "$VERSION" in
+            '' | *[!0-9.]* | .* | *. | *..*) echo "$VERSION is not a version" >&2; exit 1 ;;
+          esac
+          if [ "$PUBLISH" = true ]; then
+            case "$REF" in
+              refs/heads/main | "refs/tags/v$VERSION") ;;
+              *) echo "npm is published only from main or v$VERSION, not $REF" >&2; exit 1 ;;
+            esac
+          fi
+      - name: The release from this run
+        if: inputs.from_run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: The release from dl.localix.ai
+        if: ${{ !inputs.from_run }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p release
+          for name in SHA256SUMS SHA256SUMS.sig THIRD_PARTY_NOTICES.txt \
+            "localixd-$VERSION-darwin-arm64.gz" "localixd-$VERSION-darwin-x64.gz" \
+            "localixd-$VERSION-linux-arm64.gz" "localixd-$VERSION-linux-x64.gz"; do
+            curl -fsSL --proto '=https' --proto-redir '=https' -o "release/$name" \
+              "$DOWNLOADS/localixd/$VERSION/$name"
+          done
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Check and pack
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/npm-pack "$VERSION" release npm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: npm/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: Install from npm tarballs on ${{ matrix.runner }}
+    needs: pack
+    strategy:
+      matrix:
+        runner: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: npm
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/npm-smoke "$VERSION" npm
+
+  # Platform packages first and the launcher last, so `localixd` never names a version of one
+  # that is not there yet. Provenance links each package to the run that published it.
+  publish:
+    name: Publish
+    needs: [pack, smoke]
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: npm-${{ inputs.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: npm
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          [ -n "$NODE_AUTH_TOKEN" ] || { echo "the secret NPM_TOKEN is not set" >&2; exit 1; }
+          npm whoami
+          publish() {
+            if npm view "$2@$VERSION" version > /dev/null 2>&1; then
+              echo "npm has $2@$VERSION already"
+            else
+              npm publish "$1" --provenance --access public
+            fi
+          }
+          for system in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
+            publish "npm/localix-ai-localixd-$system-$VERSION.tgz" "@localix-ai/localixd-$system"
+          done
+          publish "npm/localixd-$VERSION.tgz" localixd

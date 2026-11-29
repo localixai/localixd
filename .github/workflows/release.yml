@@ -21,7 +21,10 @@
 # goes to the R2 bucket behind https://dl.localix.ai: `localixd/<version>/` first, `install.sh`
 # at the root, `localixd/latest` last, so a half-done upload never moves `latest`. A version is
 # never replaced. After the upload, the same files get a build attestation each and are attached
-# to the GitHub release `v<version>`, whose notes are the version's CHANGELOG.md section.
+# to the GitHub release `v<version>`, whose notes are the version's CHANGELOG.md section. Last,
+# npm.yml packs the same executables as the npm packages `localixd` and
+# `@localix-ai/localixd-<os>-<arch>`, installs them on macOS and Linux, and publishes them after
+# the GitHub release (a dry run packs and installs them only).
 # Everything runs on GitHub's runners.
 name: release
 
@@ -583,3 +586,30 @@ jobs:
           gh release create "v$VERSION" dist/localixd-"$VERSION"-*.gz dist/THIRD_PARTY_NOTICES.txt \
             dist/SHA256SUMS dist/SHA256SUMS.sig dist/install.sh \
             --verify-tag --title "localixd $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # The npm packages `localixd` and `@localix-ai/localixd-<os>-<arch>` (npm.yml), from this run's
+  # release: packed and installed on macOS and Linux on every run that built and installed it,
+  # published only once the GitHub release was made, so a dry run publishes nothing. A run that
+  # should publish and did not reach the GitHub release does not start it.
+  npm:
+    name: npm
+    needs: [check, sign, install, github]
+    if: >-
+      always() &&
+      needs.sign.result == 'success' &&
+      needs.install.result == 'success' &&
+      (needs.github.result == 'success' ||
+       (needs.github.result == 'skipped' &&
+        !(startsWith(github.ref, 'refs/tags/v') &&
+          (github.event_name == 'push' ||
+           (github.event_name == 'workflow_dispatch' && inputs.publish == true)))))
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/npm.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      publish: ${{ needs.github.result == 'success' }}
+      from_run: true
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
