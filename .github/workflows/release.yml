@@ -412,7 +412,7 @@ jobs:
     needs: [check, sign]
     strategy:
       matrix:
-        runner: [macos-15, ubuntu-24.04]
+        runner: [macos-15, [self-hosted, docker]]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -436,7 +436,7 @@ jobs:
           env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" harnesses
       # arm64 Linux runs under QEMU user emulation in a container on this x64 runner.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted'
         with:
           platforms: arm64
           cache-image: false
