@@ -54,6 +54,11 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      # ssh-keygen for the install test (it signs a test release); the lab's runner image lacks
+      # it and allows apt-get through sudo for a workflow's own packages.
+      - name: ssh-keygen on the lab's runners
+        if: runner.environment == 'self-hosted'
+        run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
       # shellcheck of install.sh and scripts/ comes first in the gate, the install test
       # (install.sh against signed releases in a local folder, no network) last.
       - run: scripts/check
