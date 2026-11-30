@@ -1,0 +1,25 @@
+#!/bin/sh
+# The programs a workflow needs that the lab's runner image lacks, from Ubuntu's archive over
+# HTTPS. The runners' plain-HTTP way to archive.ubuntu.com drops and stalls while HTTPS goes
+# through, and apt checks every package against Ubuntu's own keys whatever mirror it comes from.
+# The list of sources is the run's own file, so the runner's apt settings are left as they were.
+# Installs only what is missing; with nothing missing it does nothing.
+#   scripts/lab-packages COMMAND:PACKAGE ...    e.g. ssh-keygen:openssh-client readelf:binutils
+set -eu
+missing=""
+for pair in "$@"; do
+    command -v "${pair%%:*}" >/dev/null 2>&1 || missing="$missing ${pair#*:}"
+done
+[ -n "$missing" ] || exit 0
+# shellcheck disable=SC1091 # the runner's own release file
+. /etc/os-release
+mirror=https://mirrors.edge.kernel.org/ubuntu
+list="${RUNNER_TEMP:-/tmp}/lab-packages.list"
+printf 'deb %s %s main universe\n' \
+    "$mirror" "$VERSION_CODENAME" \
+    "$mirror" "$VERSION_CODENAME-updates" \
+    "$mirror" "$VERSION_CODENAME-security" > "$list"
+set -- -o "Dir::Etc::sourcelist=$list" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+sudo apt-get "$@" update -q
+# shellcheck disable=SC2086 # one word a package
+sudo apt-get "$@" install -y -q --no-install-recommends $missing

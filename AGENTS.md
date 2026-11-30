@@ -134,6 +134,7 @@ every session ended), against `perf-release-profile`'s `abort`.
 | `scripts/notices` | rewrites `THIRD_PARTY_NOTICES.txt` from `Cargo.lock`: a dependency change commits it (P6) |
 | `scripts/npm-pack <version> <dir> [<out>]` | the npm packages of a release: its signature and sums checked, then five tarballs (`npm.yml`) |
 | `scripts/npm-smoke <version> <out>` | those tarballs installed with no registry and run: `npx localixd --version`, `acp --embedded` |
+| `scripts/lab-packages CMD:PKG ...` | in a workflow on the lab's runners: the programs their image lacks, from Ubuntu's archive over HTTPS, only those missing |
 | `scripts/release-notes <version>` | prints the version's `CHANGELOG.md` section: the release's check and its GitHub release notes (C5) |
 | `scripts/fuzz [SECONDS]` | every fuzz target in turn (nightly) |
 

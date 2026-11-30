@@ -130,10 +130,10 @@ jobs:
           node-version: 22
           package-manager-cache: false
       # ssh-keygen for the install test and the signature; the lab's runner image lacks it and
-      # allows apt-get through sudo for a workflow's own packages.
+      # allows apt-get through sudo for a workflow's own packages (scripts/lab-packages).
       - name: ssh-keygen on the lab's runners
         if: runner.environment == 'self-hosted'
-        run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
+        run: scripts/lab-packages ssh-keygen:openssh-client
       - run: scripts/check
 
   darwin:
@@ -319,10 +319,7 @@ jobs:
       # file and readelf read the executables; the lab's runner image may lack them.
       - name: file and readelf on the lab's runners
         if: runner.environment == 'self-hosted'
-        run: |
-          if ! command -v file >/dev/null || ! command -v readelf >/dev/null; then
-            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends file binutils
-          fi
+        run: scripts/lab-packages file:file readelf:binutils
       # Rust's musl targets link static-pie, which `file` calls "static-pie linked", not
       # "statically linked": static is read from the ELF itself, as no program interpreter and no
       # shared library needed, for either kind.
@@ -385,10 +382,10 @@ jobs:
       # removed on exit; a key whose public half is not install.sh's RELEASE_KEY is refused, and
       # the signature made is verified before it is kept.
       # ssh-keygen for the install test and the signature; the lab's runner image lacks it and
-      # allows apt-get through sudo for a workflow's own packages.
+      # allows apt-get through sudo for a workflow's own packages (scripts/lab-packages).
       - name: ssh-keygen on the lab's runners
         if: runner.environment == 'self-hosted'
-        run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
+        run: scripts/lab-packages ssh-keygen:openssh-client
       - name: Write and sign SHA256SUMS
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -610,7 +607,7 @@ jobs:
       # gh for the release; the lab's runner image may lack it.
       - name: gh on the lab's runners
         if: runner.environment == 'self-hosted'
-        run: command -v gh || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends gh; }
+        run: scripts/lab-packages gh:gh
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
