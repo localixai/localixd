@@ -228,13 +228,15 @@ pub fn this_platform() -> Option<Platform> {
     platform_of(os, std::env::consts::ARCH, musl)
 }
 
-/// The machine as detection sees it: PATH as a harness would start with it, and the daemon's
-/// home (its real path too) excluded.
+/// The machine as detection sees it: PATH as a harness would start with it, and the builds
+/// `harness add` put in the daemon's home (their real path too) excluded. The rest of the home is
+/// looked in: the Node.js and the adapters the daemon installs with npm are found there.
 #[must_use]
 pub fn machine(home: &Path, env: &BTreeMap<String, String>) -> DetectMachine {
-    let shown = home.to_string_lossy().into_owned();
+    let builds = home.join("agents");
+    let shown = builds.to_string_lossy().into_owned();
     let mut excluded = vec![shown.clone()];
-    if let Some(real) = view::real(home).map(|real| real.to_string_lossy().into_owned())
+    if let Some(real) = view::real(&builds).map(|real| real.to_string_lossy().into_owned())
         && real != shown
     {
         excluded.push(real);

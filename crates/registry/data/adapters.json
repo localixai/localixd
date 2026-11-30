@@ -1,0 +1,5 @@
+[
+  { "harness": "claude-acp", "command": "claude", "package": "@agentclientprotocol/claude-agent-acp" },
+  { "harness": "codex-acp", "command": "codex", "package": "@agentclientprotocol/codex-acp" },
+  { "harness": "amp-acp", "command": "amp", "package": "amp-acp" }
+]

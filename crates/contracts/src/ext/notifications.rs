@@ -2,7 +2,7 @@
 
 use crate::access::AccessChanged;
 use crate::ext::files::FilesChanged;
-use crate::ext::harnesses::HarnessesChanged;
+use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
 use crate::ext::sessions::{SessionsChanged, SessionsPending};
 use crate::ext::usage::UsageChanged;
@@ -43,6 +43,8 @@ notifications! {
     FilesChangedNote = "_ai.localix/files/changed": FilesChanged;
     /// A harness was installed, upgraded, removed or found missing.
     HarnessesChangedNote = "_ai.localix/harnesses/changed": HarnessesChanged;
+    /// The daemon makes harnesses ready on its own: every step and where it stands.
+    HarnessesPreparingNote = "_ai.localix/harnesses/preparing": HarnessesPreparing;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
     /// A session this client could list was created, updated or deleted.

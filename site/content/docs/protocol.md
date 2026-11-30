@@ -140,7 +140,7 @@ answers either `-32601`.
 contract's protocol number, 4 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`usage/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only. Any client
 may call the `_ai.localix/*` methods and is answered the same way, and the `ai.localix/*` keys
 inside standard messages reach everyone, since ACP lets a peer ignore keys it does not know. The key
@@ -578,6 +578,8 @@ daemon never runs them). Free.
 found) or `unsupported` (it speaks neither ACP v1 nor v2). `source` is `installed` (from the
 registry), `config` (`harnesses.toml`) or `detected` (found on PATH). An `icon` is a standalone
 SVG to draw as an image.
+`preparing`, when the daemon is making harnesses ready, is where that stands, as
+`harnesses/preparing` (below) last told it.
 
 ### `_ai.localix/harnesses/refresh`
 
@@ -884,6 +886,28 @@ changed.
       { "id": "claude-acp", "name": "Claude Code", "state": "ready", "source": "installed" }
     ],
     "changed": ["codex-acp"]
+  }
+}
+```
+
+`_ai.localix/harnesses/preparing`: the daemon is making harnesses ready
+([harnesses](harnesses.md#adapters-installed-on-their-own)), sent whole each time a step moves.
+A step's `kind` is `registry` (the registry's first fetch), `runtime` (a Node.js of the daemon's
+own) or `adapter` (one adapter installed or upgraded, with its `harness`, `name` and `version`);
+its `state` is `waiting`, `running`, `done` or `failed`, with an `error` when it failed. `done` is
+true once every step has ended; `harnesses/changed` follows. Steps of a harness the device may
+not use are left out.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/harnesses/preparing",
+  "params": {
+    "steps": [
+      { "kind": "adapter", "harness": "claude-acp", "name": "Claude Code", "version": "0.13.0", "state": "done" },
+      { "kind": "adapter", "harness": "codex-acp", "name": "Codex", "version": "0.4.0", "state": "running" }
+    ],
+    "done": false
   }
 }
 ```

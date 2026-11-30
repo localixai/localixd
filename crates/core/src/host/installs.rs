@@ -1,6 +1,7 @@
 //! The folders the harnesses are installed in, followed while a client listens: the folder of each
-//! command found by its absolute path (an upgrade or an uninstall writes there), but the daemon's
-//! own. Settled after each step from the pool and the peers, so a check that moved a command, or
+//! command found by its absolute path (an upgrade or an uninstall writes there), and every folder
+//! of the daemon's `PATH` (an agent installed there), but the daemon's own. The first client to
+//! listen checks the machine, for what came while nobody followed. Settled after each step from the pool and the peers, so a check that moved a command, or
 //! the first or last client, changes what is followed then; a change heard there checks the machine
 //! again (`check`), coalesced with a check running. By events alone: no quiet period is waited for,
 //! as a check running takes the rest of a burst into the one after it.
@@ -15,8 +16,12 @@ impl Host {
     /// After each step: the check due started when none runs, and the install folders followed
     /// as the pool and the peers say now.
     pub fn settle(&mut self, world: &mut World) {
-        self.start_due(world);
         let wanted = self.wanted(world);
+        // The first client to listen: what was installed while nobody did is found now.
+        if self.places.is_empty() && !wanted.is_empty() {
+            self.machine_check();
+        }
+        self.start_due(world);
         for place in self.places.difference(&wanted) {
             world.watch(WatchCall::UnfollowInstall {
                 place: place.clone(),
@@ -36,16 +41,15 @@ impl Host {
         if !listening {
             return BTreeSet::new();
         }
-        world
-            .pool()
-            .entries()
-            .iter()
-            .filter_map(|entry| place_of(entry.checked.command.as_deref()?))
+        let installed = (world.pool().entries().iter())
+            .filter_map(|entry| place_of(entry.checked.command.as_deref()?));
+        installed
+            .chain(self.path.iter().cloned())
             .filter(|place| !self.own.as_deref().is_some_and(|own| within(place, own)))
             .collect()
     }
 
-    /// The machine reported a change in an install folder.
+    /// The machine reported a change in an install folder or a `PATH` folder.
     pub(crate) fn installed(&mut self, place: &str) {
         if self.places.contains(place) {
             self.heard();

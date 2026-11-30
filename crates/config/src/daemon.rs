@@ -1,5 +1,6 @@
-//! `daemon.toml` in the daemon's home: where `localixd serve` listens, the link out, and how long a
-//! harness process nothing uses keeps running. One wire
+//! `daemon.toml` in the daemon's home: where `localixd serve` listens, the link out, how long a
+//! harness process nothing uses keeps running, and whether the adapters of the agents on PATH are
+//! installed on their own. One wire
 //! everywhere (ACP over WebSocket); what a client may do is never decided here but by its device in
 //! `access.toml`.
 //!
@@ -14,6 +15,7 @@
 //!
 //! [harnesses]
 //! idle_minutes = 10             # a harness process nothing uses is stopped after this long
+//! adapters = true               # install the ACP adapter of an agent on PATH (the default)
 //! ```
 //!
 //! The link's credential is `link.token` beside this file, never in it. A link names no device.
@@ -211,13 +213,21 @@ pub struct Harnesses {
         skip_serializing_if = "Option::is_none"
     )]
     pub idle_minutes: Option<IdleMinutes>,
+    /// Whether the ACP adapter of an agent found on PATH is installed with npm on its own;
+    /// absent, it is.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub adapters: Option<bool>,
 }
 
 impl Harnesses {
     /// Whether it says nothing: then it is not written.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.idle_minutes.is_none()
+        self.idle_minutes.is_none() && self.adapters.is_none()
     }
 }
 
@@ -261,7 +271,7 @@ impl DaemonSettings {
             tables.push((vec!["link".to_owned()], fields_of(link, &["url"])?));
         }
         if !self.harnesses.is_empty() {
-            let harnesses = fields_of(&self.harnesses, &["idle_minutes"])?;
+            let harnesses = fields_of(&self.harnesses, &["idle_minutes", "adapters"])?;
             tables.push((vec!["harnesses".to_owned()], harnesses));
         }
         Ok(fresh(&tables))

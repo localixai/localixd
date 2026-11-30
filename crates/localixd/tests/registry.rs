@@ -25,3 +25,5 @@ mod refused;
 mod server;
 #[path = "registry/tar.rs"]
 mod tar;
+#[path = "registry/warm.rs"]
+mod warm;

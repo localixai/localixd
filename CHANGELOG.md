@@ -6,6 +6,33 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- The daemon makes the agents ready by itself. Each check of the harnesses installs the ACP
+  adapter of each agent on PATH that has none yet (`claude-acp` for `claude`, `codex-acp` for
+  `codex`, `amp-acp` for `amp`) with `npm install -g` at the registry's version, and upgrades one
+  whose npm package is behind it; into `~/.localixd/npm` when npm's global folder cannot be
+  written. Without npm it downloads the newest long-term-support Node.js, checked against its
+  `SHASUMS256.txt`, into `~/.localixd/node`. `[harnesses] adapters = false` in `daemon.toml`
+  turns this off.
+- `_ai.localix/harnesses/preparing` tells clients each step of that as it moves (the registry's
+  first fetch, Node.js, each adapter: waiting, running, done or failed with why), and
+  `harnesses/list` answers where it stands as `preparing`, so a client can show its progress.
+- An agent installed while a client listens is found without a refresh: the daemon follows the
+  folders of its PATH as it does the install folders, and checks the machine when the first
+  client starts listening.
+
+### Fixed
+
+- A fresh `~/.localixd` found no agent at all, not even one on PATH, until something asked for
+  the registry: a check of the harnesses now fetches the registry when none is kept, and when the
+  kept one is over an hour old, never on a timer.
+- Detection looks in the daemon's folder too, but for the builds `harness add` unpacked
+  (`~/.localixd/agents`).
+- A harness whose command prints no version lost the version its `initialize` said, and was told
+  changed, at every check of the machine; it keeps it while it is started the same way.
+- A check of the harnesses runs a command's version probe again only when its file changed.
+
 ### Changed
 
 - The documentation is on the site, https://localixd.localix.ai/docs, with a menu and search;

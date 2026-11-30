@@ -110,6 +110,8 @@ async fn daemon(mode: Mode, env: &BTreeMap<String, String>) -> Result<(), RunErr
     if env.remove(crate::autostart::DETACHED).is_some() && mode == Mode::Serve {
         crate::login_path::widen(&mut env, log).await;
     }
+    // Last: the Node.js and the adapters the daemon installs itself (`warm`).
+    crate::node::widen(&mut env, &home);
     serve(&home, &env, log, mode == Mode::Serve).await
 }
 
@@ -140,7 +142,8 @@ async fn serve(
     } else {
         stdio_settings(&home, log)
     };
-    let started = boot::boot(&home, env).await?;
+    let mut probes = crate::probes::Probes::default();
+    let started = boot::boot(&home, env, &mut probes).await?;
     let access = AccessFile::read(&home, env)?;
     let store = SqliteStore::open(&home.join("daemon.db")).map_err(BootError::from)?;
     let started = Boot {
@@ -179,8 +182,7 @@ async fn serve(
     };
     adapters.follow_access(follow).await;
     adapters.serve_git(GitShell::new(&home, env));
-    let catalog = crate::catalog::Catalog::new(home.clone(), env.clone(), log);
-    adapters.serve_harnesses(catalog);
+    serve_harnesses(&mut adapters, (&home, env, log), probes, &send).await;
     // What an earlier daemon of this folder left is stopped; this one's groups are kept (S3).
     adapters.keep_groups(crate::groups::Keeper::start(&home, log));
     let listening = if let Some(claimed) = claimed {
@@ -215,6 +217,26 @@ async fn serve(
         link.stop().await;
     }
     Ok(())
+}
+
+/// The harnesses checked with `probes` (what boot printed) from now on, and the core told the
+/// daemon started: its first check makes the harnesses ready (`warm`) off the start's path, so a
+/// first chat waits on nothing and is told as each step moves and when the harnesses change.
+async fn serve_harnesses(
+    adapters: &mut Adapters,
+    (home, env, log): (&Path, &BTreeMap<String, String>, Logger),
+    probes: crate::probes::Probes,
+    mailbox: &Mailbox,
+) {
+    let catalog = crate::catalog::Catalog::new(home.to_owned(), env.clone(), log, probes);
+    adapters.serve_harnesses(catalog);
+    let path = env.get("PATH").map_or_else(Vec::new, |path| {
+        (path.split(':'))
+            .filter(|folder| folder.starts_with('/'))
+            .map(str::to_owned)
+            .collect()
+    });
+    drop(mailbox.send(Mail::Input(Input::Started { path })).await);
 }
 
 /// `daemon.toml` for a daemon on stdio: `acp --embedded` and `acp`'s fallback serve exactly when

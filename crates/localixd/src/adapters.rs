@@ -360,7 +360,9 @@ impl Executor for Adapters {
             | Input::Grants(_)
             | Input::Due
             | Input::Shutdown
-            | Input::Retire => {}
+            | Input::Retire
+            | Input::Started { .. }
+            | Input::Preparing(_) => {}
         }
     }
 }

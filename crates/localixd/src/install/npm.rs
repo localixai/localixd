@@ -22,7 +22,7 @@ const NPM_DEADLINE: Duration = Duration::from_secs(600);
 const NPM_OUTPUT_BYTES: usize = 1024 * 1024;
 /// What npm is given of the daemon's environment: where commands are, the home its cache and
 /// configuration are under, and the proxies; the person's own `npm_config_*` settings too.
-const PASSED: [&str; 8] = [
+pub(crate) const PASSED: [&str; 8] = [
     "PATH",
     "HOME",
     "http_proxy",

@@ -118,12 +118,95 @@ pub struct HarnessDetail {
     pub url: Option<String>,
 }
 
+/// What a step of making the harnesses ready does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PreparingKind {
+    /// The ACP registry fetched: the agents installed here are found from it.
+    Registry,
+    /// A Node.js of the daemon's own installed, for the adapters npm installs.
+    Runtime,
+    /// An adapter of an agent on PATH installed, or upgraded to the registry's version.
+    Adapter,
+}
+
+/// Where a step stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PreparingState {
+    /// It comes after the one running.
+    Waiting,
+    /// It runs now.
+    Running,
+    /// It ended well.
+    Done,
+    /// It failed; `error` says why.
+    Failed,
+}
+
+/// One step of making the harnesses ready.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct PreparingStep {
+    /// What it does.
+    pub kind: PreparingKind,
+    /// The harness an adapter step makes ready.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub harness: Option<HarnessId>,
+    /// What to call it: an adapter's name as the registry gives it.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub name: Option<String>,
+    /// The version it installs: an adapter's, or Node.js's once known.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub version: Option<String>,
+    /// Where it stands.
+    pub state: PreparingState,
+    /// Why it failed, in words.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub error: Option<String>,
+}
+
+/// `_ai.localix/harnesses/preparing`: the daemon makes harnesses ready on its own, every step at
+/// once, whole each time one moves; `done` once none waits or runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct HarnessesPreparing {
+    /// Every step, in order.
+    pub steps: Vec<PreparingStep>,
+    /// Whether every step has ended.
+    pub done: bool,
+}
+
 /// `_ai.localix/harnesses/list`'s result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct HarnessesListResult {
     /// Every harness the daemon knows, as it last checked them.
     pub harnesses: Vec<HarnessDetail>,
+    /// What the daemon is making ready now, or what failed the last time; absent when nothing
+    /// runs and nothing failed.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub preparing: Option<HarnessesPreparing>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -158,6 +241,8 @@ pub struct HarnessesChanged {
 crate::wire::objects!(
     HarnessSummary,
     HarnessDetail,
+    PreparingStep,
+    HarnessesPreparing,
     HarnessesListResult,
     HarnessesRefreshResult,
     HarnessesChanged,

@@ -76,6 +76,7 @@ these ended or from the last such `session/options`. `daemon.toml` sets that tim
 ```toml daemon
 [harnesses]
 idle_minutes = 30   # 1 to 10080 (a week); absent, 10
+adapters = false    # absent, the adapter of an agent on PATH is installed (harnesses.md)
 ```
 
 `serve` refuses a `daemon.toml` it cannot read. `acp --embedded`, and `acp` serving on its own,

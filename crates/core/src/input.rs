@@ -45,6 +45,16 @@ pub enum Input {
     Retire,
     /// The devices' keeper's answer to an [`Effect::Devices`](crate::Effect::Devices).
     Devices(AskId, crate::io::DevicesAnswer),
+    /// The daemon started: the folders of its `PATH`, followed while a client listens (a command
+    /// installed there checks the machine again), and a check of the machine now, which makes the
+    /// harnesses ready (the shell's warm-up) whether or not a client listens.
+    Started {
+        /// The `PATH` folders, absolute, in order.
+        path: Vec<String>,
+    },
+    /// Where the shell's warm-up stands: every step, whole. Kept for `_ai.localix/harnesses/list`
+    /// and told to every client as `_ai.localix/harnesses/preparing`.
+    Preparing(localixd_contracts::ext::harnesses::HarnessesPreparing),
 }
 
 impl Input {

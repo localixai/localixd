@@ -37,6 +37,21 @@ impl Host {
         }
     }
 
+    /// The daemon started: the `PATH` folders kept to follow, and the machine checked by the
+    /// check due, even with no client listening, so the first one finds the harnesses ready.
+    pub(crate) fn started(&mut self, path: Vec<String>) {
+        self.path = path
+            .into_iter()
+            .filter(|folder| folder.starts_with('/'))
+            .collect();
+        self.machine_check();
+    }
+
+    /// The machine alone checked by the check due (one already due takes it).
+    pub(super) fn machine_check(&mut self) {
+        self.next.get_or_insert_with(Check::default);
+    }
+
     /// Starts the check due, when none runs.
     pub(super) fn start_due(&mut self, world: &mut World) {
         if self.checking.is_some() {

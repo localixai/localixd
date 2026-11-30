@@ -173,28 +173,34 @@ fn the_runs_stop_idle_harnesses_crash_them_and_start_them_again() {
 }
 
 #[test]
-fn a_harness_found_by_a_refresh_has_its_sessions_folder_followed_at_once() {
+fn a_harness_installed_while_nobody_listened_is_found_when_a_client_comes() {
     use localixd_contracts::ids::HarnessId;
     use localixd_testkit::Op;
     let mut run = Run::new(1);
+    let found = HarnessId::try_from("found".to_owned()).unwrap();
     run.apply(Op::Open);
+    assert!(!run.world().follows(&found));
+    // The first client to listen checks the machine: what was installed meanwhile is found and
+    // its sessions folder followed, with no refresh and no restart.
     run.apply(Op::Initialize(0));
     run.settle_in_order();
-    let found = HarnessId::try_from("found".to_owned()).unwrap();
-    assert!(!run.world().follows(&found));
+    assert!(run.world().follows(&found), "no refresh needed");
+    // A refresh checks again, and so does a change in an install folder; neither changes more.
     run.apply(Op::Refresh(0));
     run.settle_in_order();
-    assert!(run.world().follows(&found), "no restart needed");
-    // A change in an install folder checks again, and changes nothing more.
     run.apply(Op::Install);
     run.settle_in_order();
+    assert!(run.world().follows(&found));
     let checks = run
         .log()
         .trace
         .iter()
         .filter(|line| line.contains("Harnesses(Ok"))
         .count();
-    assert_eq!(checks, 2, "the refresh's check and the install's");
+    assert_eq!(
+        checks, 3,
+        "the first listener's check, the refresh's and the install's"
+    );
 }
 
 #[test]

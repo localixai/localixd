@@ -313,6 +313,12 @@
         "$ref": "#/$defs/HarnessesChangedNotification"
       }
     },
+    "_ai.localix/harnesses/preparing": {
+      "description": "The daemon makes harnesses ready on its own (the registry fetched, a Node.js of its own, an adapter of an agent on PATH installed or upgraded): every step and where it stands, whole each time one moves, `done` once none waits or runs. Steps naming a harness the device may not use are left out.",
+      "params": {
+        "$ref": "#/$defs/HarnessesPreparingNotification"
+      }
+    },
     "_ai.localix/session/gap": {
       "description": "A watcher did not get every update of a session after its cursor; `reason` says whether the whole history follows (`restart`, `expired`) or it resumes after `cursor` (`behind`).",
       "params": {
@@ -1809,6 +1815,45 @@
       },
       "required": ["id", "name", "state"]
     },
+    "HarnessesPreparingNotification": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["registry", "runtime", "adapter"]
+              },
+              "harness": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["waiting", "running", "done", "failed"]
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "state"]
+          }
+        },
+        "done": {
+          "type": "boolean"
+        }
+      },
+      "required": ["steps", "done"]
+    },
     "HarnessesChangedNotification": {
       "type": "object",
       "properties": {
@@ -1848,6 +1893,9 @@
           "items": {
             "$ref": "#/$defs/HarnessDetail"
           }
+        },
+        "preparing": {
+          "$ref": "#/$defs/HarnessesPreparingNotification"
         },
         "_meta": {
           "type": "object",

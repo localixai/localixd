@@ -1,7 +1,8 @@
-//! The harnesses checked against this machineagain (`_ai.localix/harnesses/refresh`): each entry
+//! The harnesses checked against this machine again (`_ai.localix/harnesses/refresh`): each entry
 //! found takes its new state, one no longer found is `missing` (never forgotten: a client may hold
 //! its id), and one found speaking another ACP version stays so while it is started the same way.
-//! What changed is each harness's state and the version found.
+//! A version its `initialize` said, where its command printed none, is kept while it is started
+//! the same way. What changed is each harness's state and the version found.
 
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::ids::HarnessId;
@@ -64,8 +65,17 @@ impl Pool {
             .collect()
     }
 
-    /// `entry` as checked, still `unsupported` when it was found so and is started the same way.
+    /// `entry` as checked, still `unsupported` when it was found so and is started the same way,
+    /// with the version its `initialize` said when its command printed none.
     fn kept(&mut self, mut entry: HarnessEntry) -> HarnessEntry {
+        let argv = entry.launch.as_ref().map(|launch| &launch.argv);
+        if let Some((started, version)) = self.said.get(&entry.summary.id) {
+            if argv != Some(started) || entry.checked.found.is_some() {
+                self.said.remove(&entry.summary.id);
+            } else {
+                entry.checked.found = Some(version.clone());
+            }
+        }
         let id = &entry.summary.id;
         let Some(argv) = self.unsupported.get(id) else {
             return entry;

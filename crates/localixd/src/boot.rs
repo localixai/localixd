@@ -6,17 +6,17 @@
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use localixd_config::daemon::{DaemonSettings, IdleMinutes};
 use localixd_config::harnesses::UserConfig;
 use localixd_config::json::Installed;
 use localixd_config::merge::{Sources, merge_definitions};
-use localixd_config::probe::{VERSION_TIMEOUT_MS, commands_to_find, version_in, versions_to_ask};
+use localixd_config::probe::{commands_to_find, versions_to_ask};
 use localixd_config::resolve::{HarnessState, Machine, ResolvedHarness, resolve_harnesses};
 use localixd_contracts::ext::harnesses::HarnessSummary;
 use localixd_core::{Boot, HarnessEntry, Launch};
-use localixd_process::{Ended, Exit, Program, Run};
+
+use crate::probes::Probes;
 
 /// Why the daemon could not start.
 #[derive(Debug, thiserror::Error)]
@@ -111,11 +111,15 @@ pub fn harness_idle_ms(settings: &DaemonSettings) -> u64 {
 /// # Errors
 /// [`BootError`] when a configuration file cannot be read or does not parse, or the sources do
 /// not merge.
-pub async fn boot(home: &Path, env: &BTreeMap<String, String>) -> Result<Boot, BootError> {
+pub async fn boot(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    probes: &mut Probes,
+) -> Result<Boot, BootError> {
     let Harnesses {
         resolved,
         default_harness,
-    } = harnesses(home, env).await?;
+    } = harnesses_with(home, env, probes).await?;
     Ok(Boot {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         harnesses: resolved.iter().map(entry).collect(),
@@ -162,6 +166,18 @@ pub async fn harnesses(
     home: &Path,
     env: &BTreeMap<String, String>,
 ) -> Result<Harnesses, BootError> {
+    harnesses_with(home, env, &mut Probes::default()).await
+}
+
+/// [`harnesses`], with the versions `probes` kept from earlier checks.
+///
+/// # Errors
+/// As [`boot`].
+pub async fn harnesses_with(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    probes: &mut Probes,
+) -> Result<Harnesses, BootError> {
     let config_path = home.join("harnesses.toml");
     let config = match optional(&config_path)? {
         Some(text) => UserConfig::parse(&text).map_err(|source| BootError::Config {
@@ -186,7 +202,7 @@ pub async fn harnesses(
         installed: installed.definitions(),
         detected: &detected,
     };
-    let machine = machine(&merge_definitions(sources)?, env).await;
+    let machine = machine(&merge_definitions(sources)?, env, probes).await;
     Ok(Harnesses {
         resolved: resolve_harnesses(sources, &machine)?,
         default_harness: config.default_harness().cloned(),
@@ -194,10 +210,11 @@ pub async fn harnesses(
 }
 
 /// The facts resolving reads: the environment, where each command is, what each version call
-/// printed (each asked once, all at once, each by its own deadline).
+/// printed (`probes`: asked again only once its command's file changed).
 async fn machine(
     definitions: &[localixd_harness::definition::HarnessDefinition],
     env: &BTreeMap<String, String>,
+    probes: &mut Probes,
 ) -> Machine {
     let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
     let path = env.get("PATH").map(String::as_str);
@@ -208,28 +225,8 @@ async fn machine(
             Some((command, at.to_string_lossy().into_owned()))
         })
         .collect();
-    let asks = versions_to_ask(definitions, &found)
-        .into_iter()
-        .map(|(program, args)| async move {
-            let run = Run::new(
-                Program::new(&program)
-                    .args(&args)
-                    .env([("PATH", path_of(env))]),
-            )
-            .deadline(Duration::from_millis(VERSION_TIMEOUT_MS));
-            let printed = localixd_process::run(&run).await.ok()?;
-            let code = match printed.ended {
-                Ended::Exit(Exit::Code(code)) => code,
-                Ended::Exit(Exit::Signal(_)) | Ended::TimedOut => return None,
-            };
-            let version = version_in(&String::from_utf8_lossy(&printed.stdout), code)?;
-            Some(((program, args), version))
-        });
-    let versions = futures::future::join_all(asks)
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
+    let asks = versions_to_ask(definitions, &found).into_iter().collect();
+    let versions = probes.versions(asks, path_of(env)).await;
     Machine {
         env: env.clone(),
         found,

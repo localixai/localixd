@@ -25,6 +25,7 @@ use crate::{ConnId, HarnessConn, World, harnesses};
 
 mod check;
 mod installs;
+mod preparing;
 
 #[cfg(test)]
 mod tests;
@@ -93,6 +94,11 @@ pub struct Host {
     own: Option<String>,
     /// The install folders followed now (`installs`).
     places: std::collections::BTreeSet<String>,
+    /// The daemon's `PATH` folders: followed with the install folders while a client listens.
+    path: std::collections::BTreeSet<String>,
+    /// Where the shell's warm-up stands (`preparing`): while it runs, and after it while a step
+    /// failed.
+    preparing: Option<localixd_contracts::ext::harnesses::HarnessesPreparing>,
 }
 
 impl Host {
@@ -191,8 +197,10 @@ impl Machine for Host {
             }
             Call::HarnessesRefresh(_) => self.refresh(from),
             Call::HarnessesList(_) => {
+                let preparing = self.preparing_for(world, from.conn);
                 let result = HarnessesListResult {
                     harnesses: details(world),
+                    preparing,
                     meta: None,
                 };
                 world.answer_with(from.conn, from.req, &result);

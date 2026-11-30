@@ -18,9 +18,10 @@ use localixd_registry::archive::{
     archive_kind, check_listing,
 };
 use localixd_registry::definition::{BinaryPlan, BuildDigest};
+use localixd_registry::entry::Target;
 use localixd_registry::path::resolve;
 
-mod npm;
+pub(crate) mod npm;
 
 /// How long `tar` or `unzip` may take over one step of an archive.
 const UNPACK_DEADLINE: Duration = Duration::from_secs(300);
@@ -164,22 +165,27 @@ async fn unpack(
 
 /// Puts the downloaded build into `out`: unpacked, or as the command itself for a raw binary.
 async fn place(
-    plan: &BinaryPlan,
+    build: Build<'_>,
     client: &Client,
     work: &Path,
     out: &Path,
     limits: Limits,
     path: &str,
 ) -> Result<PathBuf, InstallError> {
-    let pinned = match &plan.digest {
+    let Build {
+        name,
+        target,
+        digest,
+    } = build;
+    let pinned = match digest {
         BuildDigest::Sha256(digest) => Pinned::from_hex(digest.as_hex()),
         BuildDigest::Sha512(digest) => Pinned::sha512_from_hex(digest.as_hex()),
     }
-    .ok_or_else(|| InstallError::NoChecksum(plan.definition.id.to_string()))?;
-    let kind = archive_kind(&plan.target.archive)?;
+    .ok_or_else(|| InstallError::NoChecksum(name.to_owned()))?;
+    let kind = archive_kind(&target.archive)?;
     let folder = out.to_string_lossy();
     if kind == ArchiveKind::Raw {
-        let command = PathBuf::from(resolve(&folder, &plan.target.cmd));
+        let command = PathBuf::from(resolve(&folder, &target.cmd));
         if let Some(parent) = command.parent() {
             std::fs::create_dir_all(parent).map_err(|source| Unpacked::Io {
                 path: parent.to_owned(),
@@ -187,16 +193,64 @@ async fn place(
             })?;
         }
         client
-            .download(&plan.target.archive, &pinned, limits.download, &command)
+            .download(&target.archive, &pinned, limits.download, &command)
             .await?;
     } else {
         let file = work.join("download");
         client
-            .download(&plan.target.archive, &pinned, limits.download, &file)
+            .download(&target.archive, &pinned, limits.download, &file)
             .await?;
         unpack(kind, &file, out, limits, path).await?;
     }
-    Ok(builds::command_in(out, &plan.target.cmd)?)
+    Ok(builds::command_in(out, &target.cmd)?)
+}
+
+/// A build to download: what it is called in an error, where it is and what it is pinned to.
+#[derive(Debug, Clone, Copy)]
+pub struct Build<'a> {
+    /// What it is, for the person: an agent's id, `node`.
+    pub name: &'a str,
+    /// The archive and the command inside it.
+    pub target: &'a Target,
+    /// What the download must match.
+    pub digest: &'a BuildDigest,
+}
+
+/// Downloads `build`, checks it against its digest, unpacks it into a fresh folder beside `dir`
+/// and moves that into `dir` once its command is found inside it; the command's path there. A
+/// failure leaves nothing behind. `install_binary` for a registry build, and Node.js
+/// (`crate::node`).
+///
+/// # Errors
+/// [`InstallError`] saying which step refused.
+pub async fn install_build(
+    build: Build<'_>,
+    dir: &Path,
+    client: &Client,
+    limits: Limits,
+    env: &BTreeMap<String, String>,
+) -> Result<PathBuf, InstallError> {
+    let parent = dir.parent().unwrap_or_else(|| Path::new("/")).to_owned();
+    let work = builds::fresh_folder(&parent, ".install-")?;
+    let path = env.get("PATH").map_or("/usr/bin:/bin", String::as_str);
+    let out = work.join("out");
+    let placed = match std::fs::create_dir(&out) {
+        Ok(()) => place(build, client, &work, &out, limits, path).await,
+        Err(source) => Err(Unpacked::Io {
+            path: out.clone(),
+            source,
+        }
+        .into()),
+    };
+    // The command's place inside the build, from the folder's real path, as the command is.
+    let real = std::fs::canonicalize(&out).unwrap_or_else(|_gone| out.clone());
+    let moved = placed.and_then(|command| {
+        let inside = command.strip_prefix(&real).unwrap_or(&command).to_owned();
+        builds::put_in_place(&out, dir)?;
+        Ok(dir.join(inside))
+    });
+    builds::remove_all(&work);
+    moved
 }
 
 /// Downloads `plan`'s build, checks it against its SHA-256, unpacks it into a fresh folder and
@@ -217,7 +271,14 @@ pub async fn install_binary(
     let path = env.get("PATH").map_or("/usr/bin:/bin", String::as_str);
     let out = work.join("out");
     let placed = match std::fs::create_dir(&out) {
-        Ok(()) => place(plan, client, &work, &out, limits, path).await,
+        Ok(()) => {
+            let build = Build {
+                name: plan.definition.id.as_str(),
+                target: &plan.target,
+                digest: &plan.digest,
+            };
+            place(build, client, &work, &out, limits, path).await
+        }
         Err(source) => Err(Unpacked::Io {
             path: out.clone(),
             source,

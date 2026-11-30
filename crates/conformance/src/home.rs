@@ -1,6 +1,7 @@
 //! A daemon's own folder for one run (`LOCALIXD_HOME`), made fresh and removed after
-//! (test-fixture-raii), with one harness: the test kit's scripted fake agent (`fake-agent`). The
-//! daemon has no harness of its own, so nothing of the machine's enters a run.
+//! (test-fixture-raii), with one harness: the test kit's scripted fake agent (`fake-agent`), and
+//! the registry kept, fresh and empty, as on a machine set up already: the daemon fetches no
+//! registry and installs no adapter, so nothing of the machine's or the network's enters a run.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -42,6 +43,8 @@ impl Home {
              [[harness]]\nid = \"fake\"\nname = \"Fake\"\nargv = [{fake}]\n"
         );
         std::fs::write(path.join("harnesses.toml"), harnesses).unwrap();
+        let registry = r#"{"url":"https://r.example/registry.json","fetchedAt":"2026-11-28T00:00:00.000Z","entries":[],"icons":{}}"#;
+        std::fs::write(path.join("registry.cache.json"), registry).unwrap();
         let mut work = path.clone().into_os_string();
         work.push("-work");
         let work = PathBuf::from(work);

@@ -193,6 +193,11 @@ pub struct Pool {
     /// the daemon, its client, may ask of it (ACP: no support is inferred, every optional method
     /// is asked only of a harness that advertised it).
     capabilities: BTreeMap<HarnessId, Value>,
+    /// The version each harness's last `initialize` answer of this run said, with the argv it
+    /// was started by, for a harness whose command printed none: a check of the machine keeps
+    /// it while it is started the same way (`refresh`), so the version is not lost, nor told
+    /// changed, each time the machine is checked.
+    said: BTreeMap<HarnessId, (Vec<String>, String)>,
 }
 
 impl Pool {

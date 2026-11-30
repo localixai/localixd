@@ -177,10 +177,14 @@ impl World {
                     .capabilities
                     .insert(harness.clone(), answer["capabilities"].clone());
                 let said = serde_json::from_value::<Implementation>(answer["info"].clone());
+                let learned = self.pool.said.contains_key(&harness);
                 if let (Ok(said), Some(entry)) = (said, self.pool.entry_mut(&harness))
-                    && entry.checked.found.is_none()
+                    && (entry.checked.found.is_none() || learned)
                 {
-                    entry.checked.found = Some(said.version);
+                    let argv = entry.launch.as_ref().map(|launch| launch.argv.clone());
+                    entry.checked.found = Some(said.version.clone());
+                    (self.pool.said)
+                        .insert(harness.clone(), (argv.unwrap_or_default(), said.version));
                 }
                 for frame in queue {
                     self.send_harness(conn, sent(frame));

@@ -54,12 +54,15 @@ npm i -g localixd        # installs the localixd command
 
 What the script checks and where it puts things: [Running localixd](https://localixd.localix.ai/docs/running#install).
 
-**2. Add your agents:**
+**2. Your agents are ready.** When `claude`, `codex` or `amp` is on your PATH, the daemon
+installs its ACP adapter itself and keeps it at the registry's version (`npm install -g`; with a
+Node.js of its own in `~/.localixd/node` when you have none), telling your client each step, and
+an agent that speaks ACP by itself is found where it is, also when you install it while the
+daemon runs. To add another:
 
 ```sh
-localixd harness add claude-acp   # Claude Code
-localixd harness add codex-acp    # Codex
-localixd harness available        # every other agent the ACP registry lists
+localixd harness available        # every agent the ACP registry lists
+localixd harness add claude-acp   # one of them
 ```
 
 Each adapter drives the CLI you already installed and signed in to (`claude`, `codex`).

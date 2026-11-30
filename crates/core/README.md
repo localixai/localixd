@@ -155,8 +155,14 @@ to each follower still allowed `files.read` there.
 (`ReadCall::Harnesses`, `crates/localixd/src/catalog.rs`: the registry fetched, then the sources
 and versions as at boot) and takes what it found (`harnesses/refresh.rs`): a
 harness gone is `missing`, one found speaking neither ACP v1 nor v2 stays `unsupported` while it
-is started the same way. One check runs at a time; the refreshes asked while it runs share the next one. What
-changed is told to every client before the callers are answered.
+is started the same way, and the version its `initialize` said, where its command printed none,
+is kept while it is started the same way. One check runs at a time; the refreshes asked while it runs share the next one. What
+changed is told to every client before the callers are answered. The machine is checked too when
+the first client starts listening, and while one listens, when a folder of the shell's PATH
+(`Input::Started`) or an install folder changes (`host/check.rs`, `host/installs.rs`). The shell's
+check first makes the adapters of the agents on PATH ready (`crates/localixd/src/warm.rs`) and
+reports each step (`Input::Preparing`); the host keeps that report and tells it to every client
+as `_ai.localix/harnesses/preparing`, and within `harnesses/list` (`host/preparing.rs`).
 
 The pool (`src/harnesses.rs`, `harnesses/start.rs`, `end.rs`, `idle.rs`, `states.rs`, `warm.rs`) starts a
 harness on first use and refuses one by its state (missing, unsupported) or for ending

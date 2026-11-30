@@ -15,12 +15,58 @@ see a harness only as an id, a name and an icon
 | Source       | How it gets there                                                                                            | `source` in the list |
 | ------------ | ------------------------------------------------------------------------------------------------------------ | -------------------- |
 | the registry | `localixd harness add <id>`, recorded in `harnesses.installed.json`                                          | `installed`          |
-| this machine | a registry agent already on PATH, found at start from `registry.cache.json`, with no download and no network | `detected`           |
+| this machine | a registry agent already on PATH, found at start from `registry.cache.json`, with no download and no network; an adapter the daemon installed for an agent on PATH (below) is found so | `detected`           |
 | the person   | an entry of `harnesses.toml`                                                                                 | `config`             |
 
 The three are merged by id in that order: an installed harness, then one detected, then the
 person's entry, each later one over the earlier. A harness that is none of these is unknown, and a
 client that asks for it is refused (`-32602`, `no such harness`).
+
+## Adapters installed on their own
+
+Some registry agents are an ACP adapter for an agent the person installs on their own: the
+adapter is a separate download, so having the agent does not make the adapter found. The daemon
+knows which from one list of data (`crates/registry/data/adapters.json`: today `claude-acp` for
+`claude`, `codex-acp` for `codex`, `amp-acp` for `amp`). Each check of the harnesses (below) first:
+
+1. fetches the registry when none is kept (a fresh `~/.localixd`), when a client asked for the
+   refresh, or when the kept one is over an hour old as the check reads it; it is never fetched on
+   a timer;
+2. for each adapter whose agent's command is on PATH, runs
+   `npm install --global <package>@<the registry's version>`, as the adapter's own instructions
+   install it: when it is not a harness yet, and when the npm package its command runs from is of
+   another version than the registry's (an upgrade). Where npm's global folder cannot be written,
+   it installs into `~/.localixd/npm`;
+3. checks the harnesses and tells every client what changed (`_ai.localix/harnesses/changed`).
+
+npm is the person's own; with none on PATH, the daemon downloads the newest long-term-support
+Node.js from `https://nodejs.org/dist` (or `LOCALIXD_NODE_DIST`), checks it against the release's
+`SHASUMS256.txt`, and keeps it in `~/.localixd/node`. `~/.localixd/npm/bin` and
+`~/.localixd/node/bin` end the daemon's PATH, so the person's own Node.js always comes first.
+
+Every step is told to clients as it moves (`_ai.localix/harnesses/preparing`, in the
+[protocol](protocol.md)): the registry's first fetch, the Node.js download, each adapter, each
+`waiting`, `running`, `done` or `failed` with why. A client that connects midway reads it in
+`harnesses/list`. A check with nothing to install says nothing. A failure is also said in the log
+(`adapter.not_installed`, `adapters.no_npm`) and changes nothing else. `daemon.toml` turns the
+installs off:
+
+```toml daemon
+[harnesses]
+adapters = false
+```
+
+## When the harnesses are checked again
+
+There is no timer. The harnesses are checked as the daemon starts, when a client asks
+(`_ai.localix/harnesses/refresh`), when the first client starts listening (what was installed
+while nobody listened is found then), and, while a client listens, when something changes in a
+folder of the daemon's PATH or where a harness was installed (an agent installed with npm, brew or
+a script lands in one), a tenth of a second after the last change. One check runs at a time; a
+change heard during one makes one more. The version each command prints is kept by its file (its
+path, inode, size and modification time), so a check runs only the commands whose file changed.
+An agent installed while a client listens is found by the check its change starts, and its
+adapter, when it needs one, is installed by that same check.
 
 ## Adding one from the registry
 
@@ -34,8 +80,8 @@ localixd harnesses --json             # every harness and whether it can run her
 ```
 
 The registry is read from `https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`,
-or `LOCALIXD_REGISTRY_URL`, and kept as `registry.cache.json`; it is fetched again only when a
-command or a client asks. `harness add` runs nothing it has not checked against a digest:
+or `LOCALIXD_REGISTRY_URL`, and kept as `registry.cache.json`; it is fetched when a check of the
+harnesses finds none kept or one over an hour old, and when a command or a client asks. `harness add` runs nothing it has not checked against a digest:
 
 | The registry gives          | What `harness add` does                                                                                                                                                                                       |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

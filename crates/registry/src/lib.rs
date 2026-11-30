@@ -7,9 +7,14 @@
 //! `localixd-fs` (every read bounded at 2 s). Fetching is `localixd-http`'s, unpacking the
 //! system's `tar` and `unzip` through `localixd-process`, both driven by the shell.
 //!
+//! Which registry agents are an adapter for an agent installed on its own is data
+//! ([`adapters`]), so the shell adds one when that agent is on PATH, with npm, and with a
+//! Node.js of its own ([`node`]) where the person has none.
+//!
 //! Installing, and the I/O of the archive and the cache, are the shell's
 //! (`crates/localixd/src/registry.rs`).
 
+pub mod adapters;
 pub mod archive;
 pub mod cache;
 pub mod definition;
@@ -17,6 +22,7 @@ pub mod detect;
 pub mod entry;
 pub mod look;
 pub mod names;
+pub mod node;
 pub mod npm;
 pub mod parse;
 pub mod path;
