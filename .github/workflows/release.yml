@@ -66,14 +66,15 @@ env:
 jobs:
   check:
     name: Check
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, docker]
     timeout-minutes: 45
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      # The runner's preinstalled SDKs the check never uses take most of its disk; the whole
-      # gate's test binaries need it.
+      # On GitHub's runners the preinstalled SDKs the check never uses take most of the disk the
+      # whole gate's test binaries need; the lab's own runners have none.
       - name: Room on the disk
+        if: runner.environment == 'github-hosted'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h / | tail -1
@@ -122,6 +123,17 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0
+      # Node.js with npm: the registry tests (`harness add` of an npm agent) and wrangler need it;
+      # GitHub's images have it, the lab's own runners do not.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # ssh-keygen for the install test and the signature; the lab's runner image lacks it and
+      # allows apt-get through sudo for a workflow's own packages.
+      - name: ssh-keygen on the lab's runners
+        if: runner.environment == 'self-hosted'
+        run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
       - run: scripts/check
 
   darwin:
@@ -282,7 +294,7 @@ jobs:
   linux:
     name: Build (Linux, static)
     needs: check
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, docker]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -350,7 +362,7 @@ jobs:
   sign:
     name: Sign
     needs: [check, darwin, linux]
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, docker]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -365,6 +377,11 @@ jobs:
       # the names. The key's private half reaches only this step's environment and a scratch file
       # removed on exit; a key whose public half is not install.sh's RELEASE_KEY is refused, and
       # the signature made is verified before it is kept.
+      # ssh-keygen for the install test and the signature; the lab's runner image lacks it and
+      # allows apt-get through sudo for a workflow's own packages.
+      - name: ssh-keygen on the lab's runners
+        if: runner.environment == 'self-hosted'
+        run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
       - name: Write and sign SHA256SUMS
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -473,13 +490,19 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, docker]
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: dist
+      # Node.js with npm: the registry tests (`harness add` of an npm agent) and wrangler need it;
+      # GitHub's images have it, the lab's own runners do not.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
       - name: Upload
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -526,7 +549,7 @@ jobs:
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true)) &&
       !github.event.repository.private
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, docker]
     timeout-minutes: 10
     permissions:
       id-token: write
@@ -559,7 +582,7 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, docker]
     timeout-minutes: 10
     permissions:
       contents: write
@@ -577,6 +600,10 @@ jobs:
         run: scripts/release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
       # The check job made the tag v<version> the run's ref on every path that reaches here, and
       # --verify-tag refuses to create a tag that is not there.
+      # gh for the release; the lab's runner image may lack it.
+      - name: gh on the lab's runners
+        if: runner.environment == 'self-hosted'
+        run: command -v gh || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends gh; }
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

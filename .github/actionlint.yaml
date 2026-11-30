@@ -1,0 +1,4 @@
+# The labels of the lab's own runners, which actionlint cannot know of.
+self-hosted-runner:
+  labels:
+    - docker
