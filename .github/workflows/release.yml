@@ -445,7 +445,9 @@ jobs:
     needs: [check, sign]
     strategy:
       matrix:
-        runner: [macos-15, [self-hosted, docker]]
+        # Each Linux machine tests its own: the lab's runner x64, GitHub's arm64 one arm64, natively;
+        # the lab's runner is a container whose Docker cannot run another architecture.
+        runner: [macos-15, [self-hosted, docker], ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -477,26 +479,25 @@ jobs:
           env -i HOME="$home" PATH=/usr/bin:/bin LOCALIXD_RELEASE_URL="file://$mirror/localixd" sh "$mirror/install.sh"
           [ "$(env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" --version)" = "$VERSION" ]
           env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" harnesses
-      # arm64 Linux runs under QEMU user emulation in a container on this x64 runner.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: runner.os == 'Linux'
-        with:
-          platforms: arm64
-          cache-image: false
       # Alpine: the executable is static and needs nothing of the system. The lab's runner is a
       # container beside the host's Docker, which sees none of its folders, so the mirror goes in
       # through the container's input, not a mount; made readable to everyone there, since the
-      # container's person is not root.
-      - name: install.sh installs it on Alpine (musl), x64 and arm64
+      # container's person is not root. Each runner tests its own architecture.
+      - name: install.sh installs it on Alpine (musl), on the runner's own architecture
         if: runner.os == 'Linux'
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          for pair in linux/amd64:x86_64 linux/arm64:aarch64; do
-            platform="${pair%%:*}"
-            echo "== $platform"
-            tar -C "$MIRROR" -cf - . | docker run -i --rm --platform "$platform" \
-              -e VERSION -e MACHINE="${pair#*:}" alpine:3.22 sh -euc '
+          MACHINE="$(uname -m)"
+          export MACHINE
+          case "$MACHINE" in
+            x86_64) platform=linux/amd64 ;;
+            aarch64) platform=linux/arm64 ;;
+            *) echo "no Alpine test on $MACHINE" >&2; exit 1 ;;
+          esac
+          echo "== $platform"
+          tar -C "$MIRROR" -cf - . | docker run -i --rm --platform "$platform" \
+              -e VERSION -e MACHINE alpine:3.22 sh -euc '
                 mkdir /mirror
                 tar -xf - -C /mirror
                 chmod -R a+rX /mirror
@@ -507,7 +508,6 @@ jobs:
                 [ "$(su person -c "/home/person/.local/bin/localixd --version")" = "$VERSION" ]
                 su person -c "/home/person/.local/bin/localixd harnesses"
               '
-          done
 
   # Reached only by a tag run, or by a dispatch with `publish` true, which the check job lets
   # through only from the tag v<version>. A dispatch with `publish` false (the default) never
