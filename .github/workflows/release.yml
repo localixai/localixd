@@ -437,6 +437,16 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
+      # install.sh checks the release's signature with ssh-keygen, which the lab's runner image
+      # lacks: scripts/lab-packages brings it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: runner.environment == 'self-hosted'
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: ssh-keygen on the lab's runners
+        if: runner.environment == 'self-hosted'
+        run: scripts/lab-packages ssh-keygen:openssh-client
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
