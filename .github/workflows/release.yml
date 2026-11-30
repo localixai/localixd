@@ -64,20 +64,15 @@ env:
   DOWNLOADS: https://dl.localix.ai
 
 jobs:
+  # The version the run releases, read first so the builds start at once; the whole gate runs
+  # beside them (`gate`) and nothing is published until it has passed.
   check:
-    name: Check
+    name: Version
     runs-on: [self-hosted, docker]
-    timeout-minutes: 45
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      # On GitHub's runners the preinstalled SDKs the check never uses take most of the disk the
-      # whole gate's test binaries need; the lab's own runners have none.
-      - name: Room on the disk
-        if: runner.environment == 'github-hosted'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h / | tail -1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -118,6 +113,23 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: scripts/release-notes "$VERSION" > /dev/null
+
+  # The whole gate, run beside the builds: publishing waits for it.
+  gate:
+    name: Check
+    runs-on: [self-hosted, docker]
+    timeout-minutes: 45
+    steps:
+      # On GitHub's runners the preinstalled SDKs the check never uses take most of the disk the
+      # whole gate's test binaries need; the lab's own runners have none.
+      - name: Room on the disk
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Rust toolchain
         run: rustup toolchain install --no-self-update
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
@@ -499,7 +511,7 @@ jobs:
   # job is given the Cloudflare secrets.
   publish:
     name: Publish
-    needs: [check, sign, install]
+    needs: [check, gate, sign, install]
     if: >-
       startsWith(github.ref, 'refs/tags/v') &&
       (github.event_name == 'push' ||
