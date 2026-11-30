@@ -106,6 +106,11 @@ pub struct Boot {
     /// What earlier runs learned of each harness (`Store::facts`): the picker offers a harness's
     /// options before it answers this run.
     pub facts: BTreeMap<HarnessId, HarnessFacts>,
+    /// The real folder each harness that can run here is asked, before any session, what a
+    /// session would offer (`session/options`: its models, modes and commands, learned into its
+    /// facts): the person's home. None, nothing is asked before a session (`daemon.toml`'s
+    /// `[harnesses] learn = false`, and the tests).
+    pub learn_in: Option<String>,
     /// How each harness says its plan's usage in its `_meta` (its definition's `limits`, made
     /// into the core's own [`usage::Limits`] by the composition root); every other harness reads
     /// `not-supported`.

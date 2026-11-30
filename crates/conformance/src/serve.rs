@@ -134,9 +134,8 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
 /// A [`Failure`] naming the file that could not be written.
 pub fn write_link(home: &Home, url: &str, token: &str) -> Result<(), Failure> {
     let toml = format!("[listen]\nsocket = true\n\n[link]\nurl = \"{url}\"\n");
-    let settings = home.path().join("daemon.toml");
-    std::fs::write(&settings, toml)
-        .map_err(|error| Failure(format!("{}: {error}", settings.display())))?;
+    home.settings(&toml)
+        .map_err(|error| Failure(format!("daemon.toml: {error}")))?;
     let file = home.path().join("link.token");
     std::fs::write(&file, format!("{token}\n"))
         .and_then(|()| std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)))

@@ -2,12 +2,18 @@
 //! (test-fixture-raii), with one harness: the test kit's scripted fake agent (`fake-agent`), and
 //! the registry kept, fresh and empty, as on a machine set up already: the daemon fetches no
 //! registry and installs no adapter, so nothing of the machine's or the network's enters a run.
+//! Its `daemon.toml` turns off learning the harnesses before any session (`[harnesses] learn`):
+//! a harness started at the daemon's start, beside a case's own calls, would make a run's
+//! messages depend on which came first.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static MADE: AtomicU64 = AtomicU64::new(0);
+
+/// What every run's `daemon.toml` says besides a case's own tables.
+const SETTLED: &str = "[harnesses]\nlearn = false\n";
 
 /// A fresh daemon folder, a folder outside it for sessions to work in (the daemon refuses a
 /// session in its own folder), and an empty folder first on the daemon's PATH (where a case
@@ -43,6 +49,7 @@ impl Home {
              [[harness]]\nid = \"fake\"\nname = \"Fake\"\nargv = [{fake}]\n"
         );
         std::fs::write(path.join("harnesses.toml"), harnesses).unwrap();
+        std::fs::write(path.join("daemon.toml"), SETTLED).unwrap();
         let registry = r#"{"url":"https://r.example/registry.json","fetchedAt":"2026-11-28T00:00:00.000Z","entries":[],"icons":{}}"#;
         std::fs::write(path.join("registry.cache.json"), registry).unwrap();
         let mut work = path.clone().into_os_string();
@@ -72,6 +79,17 @@ impl Home {
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Writes `daemon.toml` as `tables` and the run's own `[harnesses]`.
+    ///
+    /// # Errors
+    /// The file could not be written.
+    pub fn settings(&self, tables: &str) -> std::io::Result<()> {
+        std::fs::write(
+            self.path.join("daemon.toml"),
+            format!("{tables}\n{SETTLED}"),
+        )
     }
 }
 

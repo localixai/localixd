@@ -106,6 +106,25 @@ pub fn harness_idle_ms(settings: &DaemonSettings) -> u64 {
         .map_or(localixd_core::harnesses::IDLE_MS, IdleMinutes::millis)
 }
 
+/// Where each harness is asked what a session of it would offer before any session
+/// (`Boot::learn_in`): the person's home by its real path, a folder that is always there and
+/// holds no project, so no project's own settings or hooks take part; none when `daemon.toml`
+/// says `[harnesses] learn = false`, or there is no such folder, or it is the daemon's own (S2).
+#[must_use]
+pub fn learn_in(
+    settings: &DaemonSettings,
+    env: &BTreeMap<String, String>,
+    home: &Path,
+) -> Option<String> {
+    if !settings.harnesses.learn.unwrap_or(true) {
+        return None;
+    }
+    let person = std::fs::canonicalize(env.get("HOME")?).ok()?;
+    let own = std::fs::canonicalize(home).ok();
+    (person.is_dir() && own.as_deref() != Some(person.as_path()))
+        .then(|| person.to_string_lossy().into_owned())
+}
+
 /// The core's start: every harness resolved against this machine.
 ///
 /// # Errors
@@ -131,6 +150,7 @@ pub async fn boot(
         // The shell's own reads, filled in by `serve` once the store and `access.toml` are open.
         access: localixd_core::access::Settings::default(),
         facts: BTreeMap::new(),
+        learn_in: None,
         // How each harness says its usage in its `_meta`, from its definition's `limits`.
         limits: resolved
             .iter()

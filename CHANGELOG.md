@@ -10,6 +10,14 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- Every agent's models are in the model select from the first chat. After each check of the
+  harnesses the daemon starts each agent it has not learned at its version, two at a time, and
+  asks it once, in the person's home, what a new session would offer (`session/options`: models,
+  modes, reasoning, switches and slash commands), keeping the answer with that version in
+  `daemon.db`; a process started only for this is stopped as soon as it answers. A session with no
+  turn yet hears its select again (`config_option_update`) as each answer comes. An agent without
+  `session.options` is learned at its first session, as before, and is not started again for this
+  until its version or command changes. `daemon.toml`'s `[harnesses] learn = false` turns it off.
 - The daemon makes the agents ready by itself. Each check of the harnesses installs the ACP
   adapter of each agent on PATH that has none yet (`claude-acp` for `claude`, `codex-acp` for
   `codex`, `amp-acp` for `amp`) with `npm install -g` at the registry's version, and upgrades one

@@ -166,3 +166,14 @@ fn harnesses_are_written_only_when_set_and_kept_by_a_link_edit() {
     assert_eq!(edited.config.harnesses, set.harnesses);
     assert_eq!(parse(&edited.text).link, Some(link()));
 }
+
+#[test]
+fn learning_the_harnesses_is_on_unless_said_off_and_written_back_as_said() {
+    assert_eq!(parse("").harnesses.learn, None);
+    let off = parse("[harnesses]\nlearn = false\n");
+    assert_eq!(off.harnesses.learn, Some(false));
+    let printed = off.print().unwrap();
+    assert!(printed.contains("learn = false"), "{printed}");
+    assert_eq!(parse(&printed), off);
+    assert!(DaemonSettings::parse("[harnesses]\nlearn = \"no\"\n").is_err());
+}

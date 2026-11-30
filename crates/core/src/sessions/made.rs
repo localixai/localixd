@@ -81,11 +81,13 @@ impl Sessions {
             return;
         };
         self.learned.insert(harness.clone(), options.clone());
+        let options_at = self.learned_at(world, harness);
         let Ok(options) = serde_json::from_value(Value::Array(options.clone())) else {
             return;
         };
         let change = HarnessFacts {
             options: Some(options),
+            options_at,
             ..HarnessFacts::default()
         };
         let call = StoreCall::SaveFacts {

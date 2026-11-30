@@ -27,11 +27,8 @@ use tokio::net::UnixStream;
 async fn tcp_run() -> Vec<String> {
     let home = Home::new();
     let port = free_port();
-    std::fs::write(
-        home.path().join("daemon.toml"),
-        format!("[listen]\ntcp = \"127.0.0.1:{port}\"\n"),
-    )
-    .unwrap();
+    home.settings(&format!("[listen]\ntcp = \"127.0.0.1:{port}\"\n"))
+        .unwrap();
     let added = cli(&home, &["devices", "add", "ci", "--token"]).await;
     let token = added.lines().nth(1).unwrap().to_owned();
     let serve = serve(&home).await;

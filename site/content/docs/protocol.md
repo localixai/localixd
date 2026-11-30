@@ -233,6 +233,12 @@ a `sessionId`, it is what opening that session gives: a live session's own, else
 learned in its folder; `-32002` for one the daemon does not know. It needs `sessions.start` for
 that folder and harness.
 
+What the daemon learned of a harness does not wait for a session of it: after each check of the
+harnesses it asks, once per version, each harness that offers `session.options` in the person's
+home ([harnesses.md](harnesses.md#what-each-agent-offers-learned-before-any-session)). So the model
+select lists every agent's models from the first chat, and a session with no turn yet is sent a
+`config_option_update` with its select again as each harness is learned.
+
 For a new session, a harness with no process is started once the answer is sent, so the
 `session/new` that follows finds it running; the answer never waits for that start, and a start
 that fails does not change it. A harness that runs keeps running ten idle minutes from that

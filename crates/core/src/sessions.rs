@@ -22,6 +22,7 @@ mod folder;
 mod held;
 mod initial;
 mod kinds;
+mod learning;
 mod live;
 mod lru;
 mod made;
@@ -93,6 +94,8 @@ pub struct Waiting(Wait);
 pub enum Due {
     /// Text chunks waiting to go as one (`merge.rs`).
     Merge,
+    /// The harness learned before any session took too long (`learning.rs`).
+    Learn,
 }
 
 /// What the sessions tell the other machines.
@@ -153,6 +156,8 @@ pub struct Sessions {
     /// Sessions a connection closed: unknown to it until it resumes them.
     closed: BTreeMap<ConnId, BTreeSet<SessionId>>,
     learned: Learned,
+    /// Each harness's options learned before any session (`learning.rs`).
+    learning: learning::Learning,
     /// Each harness's slash commands as last offered, per folder (`commands.rs`).
     commands: Commands,
     /// `session/new` answers held until the list has the session, so it is told first.
@@ -247,14 +252,19 @@ impl Sessions {
             }
             machine::Event::Pool(harnesses::Event::Ended(harness)) => {
                 self.harness_ended(world, harness);
+                self.learn_gone(world, harness);
             }
             machine::Event::Pool(harnesses::Event::Checked) => {
                 self.follow(world.pool().entries());
+                self.learn_next(world);
             }
-            machine::Event::Pool(_)
-            | machine::Event::Sessions(_)
-            | machine::Event::Access(_)
-            | machine::Event::Peer(_) => {}
+            machine::Event::Pool(harnesses::Event::Ready(harness)) => {
+                self.learn_ready(world, harness);
+            }
+            machine::Event::Pool(
+                harnesses::Event::NotStarted(harness) | harnesses::Event::Unsupported(harness),
+            ) => self.learn_gone(world, harness),
+            machine::Event::Sessions(_) | machine::Event::Access(_) | machine::Event::Peer(_) => {}
         }
     }
 }
@@ -323,6 +333,7 @@ impl Machine for Sessions {
     fn due(&mut self, world: &mut World, due: Due) {
         match due {
             Due::Merge => self.merge_due(world),
+            Due::Learn => self.learn_due(world),
         }
     }
 

@@ -50,6 +50,7 @@ impl Core {
     #[must_use]
     pub fn new(boot: Boot) -> Self {
         let sessions = Sessions::remembering(&boot.facts)
+            .learning_in(boot.learn_in)
             .following(&boot.harnesses)
             .ruled(boot.rules);
         let pool =

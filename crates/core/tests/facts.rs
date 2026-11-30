@@ -129,6 +129,7 @@ fn the_picker_offers_a_harness_by_what_an_earlier_run_learned() {
         wall_ms: 1_764_288_000_000,
         access: localixd_core::access::Settings::default(),
         facts: BTreeMap::from([(id("beta"), remembered())]),
+        learn_in: None,
         limits: BTreeMap::new(),
         rules: BTreeMap::new(),
     });

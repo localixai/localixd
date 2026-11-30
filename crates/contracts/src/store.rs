@@ -78,6 +78,21 @@ pub struct HarnessFacts {
     /// The harness's slash commands, as it last offered them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commands: Option<HarnessCommands>,
+    /// The launch at which the harness was found to offer no `session/options`: it is not
+    /// started again to learn its options before a session until its version or command changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_options: Option<Launched>,
+}
+
+/// A harness as it was launched: its version found, and its command.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Launched {
+    /// The version found of its command, when one was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Its command, as it is run.
+    pub argv: Vec<String>,
 }
 
 /// A harness's slash commands as it last offered them: per folder, since a project adds commands

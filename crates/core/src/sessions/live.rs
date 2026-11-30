@@ -234,6 +234,15 @@ impl Table {
             .any(|live| live.busy() || !live.asks.is_empty())
     }
 
+    /// The sessions with no turn yet, which may still move, in another harness than `harness`.
+    pub(crate) fn switchable_besides(&self, harness: &HarnessId) -> Vec<SessionId> {
+        self.by_id
+            .iter()
+            .filter(|(_, live)| live.switchable && live.harness != *harness)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
     /// The sessions of one harness.
     pub(crate) fn in_harness(&self, harness: &HarnessId) -> Vec<SessionId> {
         self.by_id

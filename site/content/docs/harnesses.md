@@ -282,6 +282,41 @@ foreign object, no event attribute, no `href` or `url()` to anything but a `#fra
 16 KiB. An icon that fails is dropped, never the harness. An added harness takes the registry's
 icon. Clients draw it as an image, in `currentColor`.
 
+## What each agent offers, learned before any session
+
+A client's model menu lists every agent with its models from the start, not only the one a session
+runs in. After each check of the harnesses (above), the daemon takes each harness that can run
+here whose options it has not learned, or learned of another version of it, two at a time: it
+starts its process and, when the harness advertises `session.options` (the ACP adapters of
+Claude Code and Codex do), asks it once what a new session would start with. The answer (its
+models, modes, reasoning levels, switches and slash commands) is kept in `daemon.db` with the
+version it was learned at, so the next run asks nothing until the agent is upgraded. Every
+picker (`session/new`, `session/options`, a session with no turn yet) then lists that agent's
+models, and a session with no turn yet is sent its picker again (`config_option_update`) as each
+answer comes, so a menu already drawn fills in. The agent's own modes and switches are read with
+`session/options` and the agent named in `_meta` `ai.localix/harness`, without a session.
+
+- It is asked in your home folder (its real path): a folder that is always there and holds no
+  project, so no project's settings or hooks take part. `session/options` makes no session and
+  keeps nothing of the question in the agent's history; an agent may still run its own start
+  hooks (Claude Code's `SessionStart`) for it.
+- A harness that does not advertise `session.options` (OpenCode today) is learned at its first
+  session, as before; that is kept in `daemon.db` with its version and command, so it is not
+  started for this again until either changes.
+- One that does not answer within two minutes, fails or does not start is not asked again until
+  its version changes; the log says `harness.learned`, `harness.not_learned` or
+  `harness.learned_at_use`.
+- A process started only to learn is stopped as soon as its learning ends
+  (`harness.learned_stopped`). One a client warmed meanwhile for a new chat
+  (`session/options`), or that a session or another request uses, keeps running under the idle
+  rule (below).
+- `daemon.toml` turns it off; then each agent is learned at its first session:
+
+```toml daemon
+[harnesses]
+learn = false
+```
+
 ## How a harness runs
 
 - The daemon starts a harness when a session needs it, or when a client asks `session/options`

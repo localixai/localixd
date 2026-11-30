@@ -104,6 +104,8 @@ pub(super) enum Wait {
         harness: HarnessId,
         cwd: String,
     },
+    /// The harness's answer to `session/options` asked before any session (`learning.rs`).
+    Learned { harness: HarnessId },
     /// The store's record of a session whose options a client asked (`options_of.rs`).
     OptionsOf { from: Caller, id: SessionId },
     /// The store wrote what the sessions told it; nothing waits.

@@ -138,6 +138,7 @@ impl Rig {
             wall_ms: 1_700_000_000_000,
             access: localixd_core::access::Settings::default(),
             facts: facts.clone(),
+            learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
         };

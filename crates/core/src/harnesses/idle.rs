@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
 
@@ -51,6 +52,17 @@ impl World {
         for conn in held {
             self.forget_idle(conn);
         }
+    }
+
+    /// Whether `harness`'s process has a request in flight besides `except`: a client's or a
+    /// session's use of it.
+    pub(crate) fn asked_besides(&self, harness: &HarnessId, except: Option<AskId>) -> bool {
+        let Some(conn) = self.pool.running.get(harness).map(|running| running.conn) else {
+            return false;
+        };
+        self.asks
+            .iter()
+            .any(|(ask, asked)| asked.to == Dest::Harness(conn) && Some(*ask) != except)
     }
 
     /// Disarms `conn`'s idle stop, if armed.

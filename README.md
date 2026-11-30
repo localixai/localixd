@@ -72,8 +72,10 @@ Each adapter drives the CLI you already installed and signed in to (`claude`, `c
 command `localixd` and the arguments `["acp"]`. The first one starts the daemon (`localixd serve`)
 in the background, and every editor window and script after it shares that one: the same
 sessions, the same agent processes, and a turn that goes on when the window that started it
-closes. An agent's process starts as a client opens a new chat in it and stops after ten minutes
-nobody uses it (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
+closes. Each agent is asked once, before any chat, what it offers (its models, modes and
+commands), so a client's model menu lists every agent's models from the start. An agent's process
+starts as a client opens a new chat in it and stops after ten minutes nobody uses it
+(`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
 update ends it once no turn is running, and the next client starts the new version. To reach the machine from a phone or a browser, link it to a service with
 the code the service shows when you add a machine, and keep `serve` running:
 

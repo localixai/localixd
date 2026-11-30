@@ -56,7 +56,7 @@ async fn owner_run() -> Vec<String> {
     let home = Home::new();
     let port = free_port();
     let toml = format!("[listen]\ntcp = \"127.0.0.1:{port}\"\n");
-    std::fs::write(home.path().join("daemon.toml"), toml).unwrap();
+    home.settings(&toml).unwrap();
     let path = home.path().join("token");
     let mut seen = Vec::new();
 

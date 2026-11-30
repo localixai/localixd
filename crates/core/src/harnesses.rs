@@ -267,6 +267,14 @@ impl Pool {
         self.running.get(harness).map(|running| running.conn)
     }
 
+    /// Whether `harness`'s process answered `initialize` and takes requests now.
+    #[must_use]
+    pub fn ready(&self, harness: &HarnessId) -> bool {
+        self.running
+            .get(harness)
+            .is_some_and(|running| matches!(running.phase, Phase::Ready))
+    }
+
     /// Every process that runs, the one serving its harness and those stopping (tests, the
     /// simulation's invariants: never two serving one harness).
     pub fn processes(&self) -> impl Iterator<Item = (HarnessConn, &HarnessId)> {

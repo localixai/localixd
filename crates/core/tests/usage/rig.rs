@@ -123,6 +123,7 @@ impl Rig {
             wall_ms: WALL_MS,
             access: localixd_core::access::Settings::default(),
             facts: BTreeMap::new(),
+            learn_in: None,
             limits: BTreeMap::from([(id("alpha"), limits())]),
             rules,
         };

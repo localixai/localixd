@@ -82,6 +82,7 @@ impl Daemon {
             wall_ms: WALL_MS,
             access: localixd_core::access::Settings::default(),
             facts: BTreeMap::new(),
+            learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
         };

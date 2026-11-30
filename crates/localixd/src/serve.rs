@@ -150,6 +150,7 @@ async fn serve(
         harness_idle_ms: boot::harness_idle_ms(&settings),
         access: access.settings(&home),
         facts: remembered(&store, &started.harnesses, log),
+        learn_in: boot::learn_in(&settings, env, &home),
         ..started
     };
     // The socket before the link: a second `serve` of this folder stops before it dials one.

@@ -58,6 +58,8 @@ impl Sessions {
             let error = Error::invalid_params().data("no harness can run on this machine");
             return world.answer(from.conn, from.req, Err(error));
         };
+        // A process learning started stays for the chat this client is about to start.
+        self.learn_claimed(&harness);
         if !world.pool().advertised(&harness, &["session", "options"]) {
             let answer = self.offered(world, from.conn, (&harness, &cwd), true);
             world.answer(from.conn, from.req, Ok(answer));

@@ -95,6 +95,7 @@ impl Daemon {
             wall_ms: 1_764_288_000_000,
             access: Settings::default(),
             facts: BTreeMap::new(),
+            learn_in: None,
             limits: BTreeMap::new(),
             rules: BTreeMap::new(),
         });

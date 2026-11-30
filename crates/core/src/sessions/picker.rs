@@ -39,6 +39,7 @@ impl super::Sessions {
         });
         Self {
             learned: learned.collect(),
+            learning: super::learning::Learning::remembering(facts),
             commands: super::commands::Commands::remembering(facts),
             ..Self::default()
         }
