@@ -1,8 +1,8 @@
-{"args":["--version"],"code":0,"stdout":"0.1.1\n","stderr":""}
-{"args":["-v"],"code":0,"stdout":"0.1.1\n","stderr":""}
-{"args":["-vx"],"code":0,"stdout":"0.1.1\n","stderr":""}
-{"args":["serve","-v"],"code":0,"stdout":"0.1.1\n","stderr":""}
-{"args":["devices","list","--version"],"code":0,"stdout":"0.1.1\n","stderr":""}
+{"args":["--version"],"code":0,"stdout":"0.1.2\n","stderr":""}
+{"args":["-v"],"code":0,"stdout":"0.1.2\n","stderr":""}
+{"args":["-vx"],"code":0,"stdout":"0.1.2\n","stderr":""}
+{"args":["serve","-v"],"code":0,"stdout":"0.1.2\n","stderr":""}
+{"args":["devices","list","--version"],"code":0,"stdout":"0.1.2\n","stderr":""}
 {"args":["nope"],"code":2,"stdout":"","stderr":"error: unknown command 'nope'\n"}
 {"args":["sevre"],"code":2,"stdout":"","stderr":"error: unknown command 'sevre'\n(Did you mean serve?)\n"}
 {"args":["harnes"],"code":2,"stdout":"","stderr":"error: unknown command 'harnes'\n(Did you mean harness?)\n"}

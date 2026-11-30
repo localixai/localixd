@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
 ### Added
 
 - The daemon makes the agents ready by itself. Each check of the harnesses installs the ACP
