@@ -2,9 +2,10 @@
 //! own, its option changes folded into the daemon's picker, the turn followed from its
 //! `state_update`s (so a joining client gets the running turn from its start), a replay's history
 //! to the client that asked alone, the person's message keyed (`ai.localix/prompt`) and a
-//! subagent's work marked by the harness's rules (`ai.localix/subagent`, `subagents.rs`). Subagents'
-//! child sessions are not folded in yet: an update of a session the daemon does not serve is
-//! dropped.
+//! subagent's work marked by the harness's rules (`ai.localix/subagent`, `subagents.rs`). A
+//! subagent's own session, once the parent's `subagent_update` names it, goes to the parent's
+//! watchers under its own id, unlearnt from; an update of any other session the daemon does not
+//! serve is dropped.
 
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::wire::Meta;
@@ -44,9 +45,15 @@ impl Sessions {
             return;
         };
         let Some(id) = self.live.of(&harness, &update.session_id) else {
+            if let Some(parent) = self.live.parent_of(&harness, &update.session_id) {
+                self.subagent_update(world, &parent, update);
+            }
             return;
         };
         let kind = Kind::of(&update.update);
+        if let Some(child) = subagent_session(&update.update) {
+            self.live.follow_subagent(&harness, child, &id);
+        }
         let ended = kind == Kind::State && update.update["state"] == "idle";
         if let Some(live) = self.live.get_mut(&id) {
             live.spoke_at = Some(world.now());
@@ -77,6 +84,22 @@ impl Sessions {
             return;
         }
         self.route(world, &id, kind, message, ended);
+    }
+
+    /// An update of a subagent's own session, to the watchers of the session that started it,
+    /// under the subagent's id as the harness gave it (as its `subagent_update` named it). It is
+    /// not learnt from: its turn is not the parent's, and its options are its own, not the
+    /// person's picker, so they do not go on.
+    fn subagent_update(&mut self, world: &mut World, parent: &SessionId, update: Update) {
+        let kind = Kind::of(&update.update);
+        if kind == Kind::Options {
+            return;
+        }
+        let mut message = json!({ "sessionId": update.session_id, "update": update.update });
+        if let Some(meta) = update.meta {
+            message["_meta"] = meta;
+        }
+        self.route(world, parent, kind, message, false);
     }
 
     /// A session's update, learnt from, on its way: to the client a replay is for, or to
@@ -234,4 +257,12 @@ impl Sessions {
         }
         true
     }
+}
+
+/// The subagent session a `subagent_update` names, if this is one.
+fn subagent_session(update: &Value) -> Option<&str> {
+    (update["sessionUpdate"] == "subagent_update")
+        .then(|| update["sessionId"].as_str())
+        .flatten()
+        .filter(|id| !id.is_empty())
 }

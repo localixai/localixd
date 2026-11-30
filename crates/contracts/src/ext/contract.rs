@@ -11,7 +11,7 @@ use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
-    PromptMeta, ProtocolMeta, SubagentMeta, TurnMeta,
+    PromptMeta, ProtocolMeta, StateMeta, SubagentMeta, TerminalsMeta, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta};
 
@@ -55,6 +55,8 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<PlaceMeta>(MetaKey::Place, "PlaceMeta");
     visit.meta::<HistoryMeta>(MetaKey::History, "HistoryMeta");
     visit.meta::<ApprovalsMeta>(MetaKey::Approvals, "ApprovalsMeta");
+    visit.meta::<TerminalsMeta>(MetaKey::Terminals, "TerminalsMeta");
+    visit.meta::<StateMeta>(MetaKey::State, "StateMeta");
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
 }

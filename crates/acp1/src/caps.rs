@@ -5,6 +5,7 @@
 //! mapping"), so the translator holds them instead of passing them on.
 
 use crate::json::marker;
+use localixd_contracts::meta::MetaKey;
 use serde_json::Value;
 
 /// A v1 client's capabilities (`v1.schema.json` `$defs/ClientCapabilities`).
@@ -26,6 +27,12 @@ pub(crate) struct ClientCaps {
     pub(crate) booleans: bool,
     /// `elicitation`: `elicitation/create` and `elicitation/complete`.
     pub(crate) elicitation: bool,
+    /// `_meta["ai.localix/terminals"]`, ours: a command's output as `_ai.localix/session/terminal`
+    /// and a tool call's `terminal` item, which v1's schema has no update kind for (D3).
+    pub(crate) terminals: bool,
+    /// `_meta["ai.localix/state"]`, ours: each `state_update` (the foreground state and the work
+    /// beside it) as `_ai.localix/session/state`, which v1's schema has no update kind for (D3).
+    pub(crate) state: bool,
 }
 
 impl ClientCaps {
@@ -38,6 +45,8 @@ impl ClientCaps {
             compaction: marker(caps, &["session", "compaction"]),
             booleans: marker(caps, &["session", "configOptions", "boolean"]),
             elicitation: marker(caps, &["elicitation"]),
+            terminals: marker(caps, &["_meta", MetaKey::Terminals.as_str()]),
+            state: marker(caps, &["_meta", MetaKey::State.as_str()]),
         }
     }
 }

@@ -2,6 +2,11 @@
 //! edges (an edge that leaves the state as it was is never told: the sessions raise edges only), a
 //! title the harness gave, deleted. Each change stamps the session's moment and tells it; their writes to the harness's
 //! files read nothing while a turn runs and for [`OWN_WRITES_MS`] after it ends.
+//!
+//! A session made enters the list at its first turn, not at its making (a product rule of the
+//! list, D5: the harness keeps nothing of a session never prompted). Until then it is held apart,
+//! changed quietly, and a deletion of it is told to nobody; its first turn lists it and tells
+//! `created` with that moment. One already listed stays listed when it moves to another harness.
 
 use std::time::Duration;
 
@@ -48,6 +53,11 @@ impl Index {
                         since,
                     },
                 );
+                if *state != TurnState::Idle
+                    && let Some(row) = self.unturned.remove(session)
+                {
+                    return self.first_turn(world, row);
+                }
                 self.restamp(world, session, |_| {});
             }
             sessions::Event::Titled { session, title } => {
@@ -64,7 +74,8 @@ impl Index {
         }
     }
 
-    /// A session the sessions made: its row as they say it, the moment told now.
+    /// A session the sessions made: its row as they say it. One listed is told now; one with no
+    /// turn yet is held out of the list until its first.
     fn made(
         &mut self,
         world: &mut World,
@@ -73,7 +84,12 @@ impl Index {
         harness_session: &str,
         cwd: &str,
     ) {
-        let before = self.rows.get(session).cloned();
+        let listed = self.rows.get(session).is_some();
+        let before = self
+            .rows
+            .get(session)
+            .or_else(|| self.unturned.get(session))
+            .cloned();
         // Moved to another harness: a read under way must not bring the one it left back.
         if let Some(before) = &before
             && let Some(left) = &before.harness_session
@@ -97,13 +113,25 @@ impl Index {
             heard: same.and_then(|before| before.heard.clone()),
             added,
         };
+        if !listed {
+            self.unturned.insert(session.clone(), row);
+            return;
+        }
         self.rows.put(row);
-        let op = if before.is_some() {
-            SessionOp::Updated
-        } else {
-            SessionOp::Created
-        };
-        self.tell_row(world, session, op);
+        self.tell_row(world, session, SessionOp::Updated);
+    }
+
+    /// A made session's first turn began: it enters the list now, told `created` with this
+    /// moment. A harness's read that listed it meanwhile holds it already: then it is restamped.
+    fn first_turn(&mut self, world: &mut World, mut row: Row) {
+        let id = row.id.clone();
+        if self.rows.get(&id).is_some() {
+            return self.restamp(world, &id, |_| {});
+        }
+        row.updated_at = stamp(world);
+        row.added = self.changes(world).seq().saturating_add(1);
+        self.rows.put(row);
+        self.tell_row(world, &id, SessionOp::Created);
     }
 
     /// Something a list shows of a session the index holds changed: its moment is now.
@@ -113,10 +141,15 @@ impl Index {
         session: &SessionId,
         change: impl FnOnce(&mut Row),
     ) {
+        let now = stamp(world);
+        if let Some(row) = self.unturned.get_mut(session) {
+            change(row);
+            row.updated_at = now;
+            return;
+        }
         if self.rows.get(session).is_none() {
             return;
         }
-        let now = stamp(world);
         self.rows.update(session, |row| {
             change(row);
             row.updated_at = now;
@@ -124,7 +157,8 @@ impl Index {
         self.tell_row(world, session, SessionOp::Updated);
     }
 
-    /// The session is gone; a read under way must not bring it back.
+    /// The session is gone; a read under way must not bring it back. One never listed (made, no
+    /// turn) is told to nobody: no client heard of it.
     fn deleted(
         &mut self,
         world: &mut World,
@@ -133,12 +167,16 @@ impl Index {
         harness_session: &str,
         cwd: &str,
     ) {
+        let unheard = self.unturned.remove(session).is_some() && self.rows.get(session).is_none();
         self.live.remove(session);
         self.own.remove(session);
         self.turns.remove(session);
         self.outside.remove(session);
         self.tombstone(harness, harness_session);
         self.rows.remove(session);
+        if unheard {
+            return;
+        }
         let at = Where {
             folder: cwd.to_owned(),
             harness: harness.clone(),

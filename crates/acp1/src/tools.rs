@@ -3,6 +3,7 @@
 //! upsert, `tool_call_update`, where `null` clears. Fields keep their names; v2's status and kind
 //! enums are open and add `paused` and `cancelled`, and v2 adds `capabilities`.
 
+use crate::caps::ClientCaps;
 use crate::content;
 use crate::json::{self, Object};
 use crate::step::{Loss, Reason};
@@ -53,7 +54,7 @@ pub(crate) fn tool_call_up(call: Value, lost: &mut Vec<Loss>) -> Object {
 pub(crate) fn tool_call_down(
     call: Value,
     first: bool,
-    subagents: bool,
+    caps: ClientCaps,
     lost: &mut Vec<Loss>,
 ) -> Object {
     let mut map = json::object(call);
@@ -88,7 +89,7 @@ pub(crate) fn tool_call_down(
     if let Some(Value::Array(items)) = map.remove("content") {
         let items: Vec<Value> = items
             .into_iter()
-            .filter_map(|item| content::tool_content_down(item, subagents, lost))
+            .filter_map(|item| content::tool_content_down(item, caps, lost))
             .collect();
         map.insert("content".into(), items.into());
     }

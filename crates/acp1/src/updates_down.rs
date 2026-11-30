@@ -173,7 +173,7 @@ fn tool_down(
         .to_owned();
     let first = session.tools.get(&id).is_none();
     let finished = tools::finished(&update);
-    let mut map = tools::tool_call_down(update, first, caps.subagents, lost);
+    let mut map = tools::tool_call_down(update, first, caps, lost);
     let kind = if first {
         "tool_call"
     } else {
@@ -205,7 +205,7 @@ fn tool_chunk_down(
         .unwrap_or_default()
         .to_owned();
     let item = update.get("content").cloned().unwrap_or_default();
-    let Some(item) = content::tool_content_down(item, caps.subagents, lost) else {
+    let Some(item) = content::tool_content_down(item, caps, lost) else {
         return Vec::new();
     };
     let first = session.tools.get(&id).is_none();

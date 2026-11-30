@@ -162,26 +162,41 @@ fn before_a_turn_a_model_of_another_harness_moves_the_session_there_under_its_id
         (record.harness.as_str(), record.harness_session.as_str()),
         ("beta", "b-1")
     );
-    let changed = got.iter().find_map(|got| {
-        if let Got::Note("_ai.localix/sessions/changed", changed) = got {
-            return Some(changed.clone());
-        }
-        None
-    });
-    let changed = changed.expect("the list hears of the move");
-    assert_eq!(changed["sessionId"], "s-1");
+    let changed = |got: &[Got]| {
+        got.iter()
+            .filter_map(|got| {
+                if let Got::Note("_ai.localix/sessions/changed", changed) = got {
+                    return Some(changed.clone());
+                }
+                None
+            })
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        changed["session"]["_meta"]["ai.localix/harness"]["id"],
-        "beta"
+        changed(&got),
+        Vec::<Value>::new(),
+        "not listed before a turn"
     );
-    // Its first turn: in beta's session, and from now on the picker offers beta alone.
+    // Its first turn: in beta's session, listed there, and from now on the picker offers beta
+    // alone.
     prompt(&mut rig, me);
     let put = rig.take("session/prompt");
     assert_eq!(
         (rig.spawned[&put.conn].as_str(), &put.params["sessionId"]),
         ("beta", &json!("b-1"))
     );
-    let told = told_options(&rig.drain(me));
+    let got = rig.drain(me);
+    let changed = changed(&got);
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    assert_eq!(
+        (&changed[0]["op"], &changed[0]["sessionId"]),
+        (&json!("created"), &json!("s-1"))
+    );
+    assert_eq!(
+        changed[0]["session"]["_meta"]["ai.localix/harness"]["id"],
+        "beta"
+    );
+    let told = told_options(&got);
     assert_eq!(groups(told.last().unwrap()), ["beta"]);
     let req = pick(&mut rig, me, "alpha/fast");
     assert_eq!(Rig::answer_to(&rig.drain(me), req), Err(-32602));

@@ -2,7 +2,7 @@
 //! order whatever the page size, a session that moves to the top between pages is neither repeated
 //! nor skipped, a cursor decodes to a place or is refused as invalid params; and `Listed` follows
 //! every `Created`, in the same input, whoever may hear it (the sessions answer `session/new` on
-//! it).
+//! it). A made session entering the list at its first turn is `first_turn.rs`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,6 +12,8 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::time::Now;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
+
+mod first_turn;
 
 use super::listing::{Key, decode, encode, page_of};
 use super::rows::{Row, Rows};

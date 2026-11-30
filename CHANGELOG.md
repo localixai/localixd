@@ -6,6 +6,42 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- A subagent's own work reaches the clients. When an agent starts a subagent in a session of its
+  own (`subagent_update`), the daemon follows that session and passes its updates (its tool
+  calls, its text, its messages) to everyone watching the session that started it, under the
+  subagent's session id, so a client can show each step as it happens. The subagent's turn never
+  ends the parent's, and its model and options stay out of the parent's picker. At most 1024
+  subagents are followed at once. A client watching that session can stop a subagent's work
+  with `session/cancel` on the subagent's session id, when the subagent offers `cancel`; the
+  session that started it goes on.
+- A v1 client can show a command's output. One that puts `"ai.localix/terminals": {}` in its
+  `clientCapabilities._meta` keeps a tool call's `terminal` item and gets each `terminal_update`
+  and `terminal_output_chunk` unchanged as the notification `_ai.localix/session/terminal`
+  (`sessionId`, `update`, the update's `_meta`). v1 has no update kind for them, so a client
+  without the marker gets neither, as before.
+- A v1 client can show what still runs in a session after its turn. One that puts
+  `"ai.localix/state": {}` in its `clientCapabilities._meta` gets each `state_update` of the
+  session, and of a subagent's own session when it took `subagents`, as the notification
+  `_ai.localix/session/state` (`sessionId`, `state`, `stopReason`, `background` with its items
+  as the agent sent them: a background command, a watcher or workflow, a subagent; the update's
+  `_meta`). Its prompt is answered at `idle` as before, and a client without the marker hears
+  nothing more than before.
+
+### Changed
+
+- A new session enters the session list at its first turn, not when it is made. Until then it is
+  not in `session/list`, not told in `_ai.localix/sessions/changed` and not given by
+  `_ai.localix/sessions/since`; the client that made it uses it as before. When its first turn
+  begins, every client that may list it hears `created`. A session made and left with no prompt
+  (a chat tab opened and closed) no longer fills the list with empty, untitled chats, and one
+  deleted before any turn is never told.
+
+### Fixed
+
+- Text of two sessions sent within the same moment is no longer merged into one update.
+
 ## [0.1.2] - 2026-11-30
 
 ### Added

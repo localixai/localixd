@@ -57,6 +57,11 @@ fn a_rename_is_kept_listed_and_told_to_every_watcher_over_the_harnesss_title() {
     let mut rig = Rig::new();
     let (one, two) = (rig.client(), rig.client());
     let id = rig.new_session(one, "h-1");
+    // Its first turn lists it (a session made enters the list at its first turn).
+    rig.update(
+        "h-1",
+        &json!({ "sessionUpdate": "state_update", "state": "running" }),
+    );
     rig.request(
         two,
         "session/resume",

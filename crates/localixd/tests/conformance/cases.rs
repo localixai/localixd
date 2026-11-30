@@ -87,13 +87,20 @@ pub(crate) fn shape(case: &str) -> (&'static [&'static str], &'static [&'static 
         // The list's cursors (a random epoch per daemon) are ids: equal ones stay equal; the
         // sessions' moments are noise.
         "session_list_partial_then_pending" => (&[], LIST_CURSORS),
+        // ... and the moments of each session's turn, which lists it.
         "session_list_from_memory" | "session_list_cwd_filter" | "sessions_since_reconnect" => (
             &[
                 "/params/session/updatedAt",
+                "/params/session/_meta/ai.localix~1turn/since",
+                "/params/_meta/ai.localix~1at",
                 "/result/sessions/0/updatedAt",
                 "/result/sessions/1/updatedAt",
                 "/result/sessions/2/updatedAt",
+                "/result/sessions/0/_meta/ai.localix~1turn/since",
+                "/result/sessions/1/_meta/ai.localix~1turn/since",
+                "/result/sessions/2/_meta/ai.localix~1turn/since",
                 "/result/changes/0/session/updatedAt",
+                "/result/changes/0/session/_meta/ai.localix~1turn/since",
             ],
             LIST_IDS,
         ),
@@ -120,9 +127,12 @@ const LIST_CURSORS: &[&str] = &[
     "/result/_meta/ai.localix~1list/cursor",
 ];
 
-/// The cursors, and where a session's id and folder are.
+/// The cursors, where a session's id and folder are, and a turn's random ids (its stream's
+/// cursors, its prompt's idempotency key).
 const LIST_IDS: &[&str] = &[
     "/params/cursor",
+    "/params/_meta/ai.localix~1cursor",
+    "/params/update/_meta/ai.localix~1prompt/idempotencyKey",
     "/result/cursor",
     "/result/changes/0/cursor",
     "/result/_meta/ai.localix~1list/cursor",
@@ -134,8 +144,8 @@ const LIST_IDS: &[&str] = &[
 
 /// `session/new` in the one harness: it reaches the fake agent and its answer comes back under the
 /// daemon's own session id, with `ai.localix/harness` naming the harness (site/content/docs/protocol.md
-/// "Starting one"); the list hears of the session (`_ai.localix/sessions/changed`) before the
-/// answer.
+/// "Starting one"); the list does not hear of it (`_ai.localix/sessions/changed`) before its
+/// first turn.
 pub(crate) fn session_new_through_harness(daemon: &mut Daemon) -> Outcome {
     daemon.request(
         "initialize",
@@ -191,12 +201,14 @@ pub(crate) fn session_list_partial_then_pending(daemon: &mut Daemon) -> Outcome 
     })
 }
 
-/// A session made is listed from memory, the same however often the list is asked once the
-/// harness was read, with the daemon's id, its harness and its turn.
+/// A session made and given a turn (a session made enters the list at its first turn) is listed
+/// from memory, the same however often the list is asked once the harness was read, with the
+/// daemon's id, its harness and its turn.
 pub(crate) fn session_list_from_memory(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;
     let cwd = work(daemon);
     let made = daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
+    crate::reopen::turn(daemon, &made["result"]["sessionId"], "hi")?;
     daemon.request("session/list", &json!({}))?;
     daemon.notified("_ai.localix/sessions/pending")?;
     let listed = daemon.request("session/list", &json!({}))?;
@@ -214,7 +226,7 @@ pub(crate) fn session_list_from_memory(daemon: &mut Daemon) -> Outcome {
 }
 
 /// `cwd` keeps the sessions in a folder and in the folders inside it, never a sibling that
-/// shares its name's start (D87).
+/// shares its name's start (D87). Each session is given a turn, so it is listed.
 pub(crate) fn session_list_cwd_filter(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;
     let work = work(daemon);
@@ -225,7 +237,8 @@ pub(crate) fn session_list_cwd_filter(daemon: &mut Daemon) -> Outcome {
     );
     for folder in [&project, &inside, &sibling] {
         std::fs::create_dir_all(folder).map_err(|error| Failure(error.to_string()))?;
-        daemon.request("session/new", &json!({ "cwd": folder, "mcpServers": [] }))?;
+        let made = daemon.request("session/new", &json!({ "cwd": folder, "mcpServers": [] }))?;
+        crate::reopen::turn(daemon, &made["result"]["sessionId"], "hi")?;
     }
     daemon.request("session/list", &json!({}))?;
     daemon.notified("_ai.localix/sessions/pending")?;
@@ -246,19 +259,24 @@ pub(crate) fn session_list_cwd_filter(daemon: &mut Daemon) -> Outcome {
 
 /// A client that comes back asks `_ai.localix/sessions/since` with the cursor it held: the last
 /// change of each session after it, and the list's cursor now; a cursor of another run is
-/// `reset`.
+/// `reset`. A session made is given by none until its first turn.
 pub(crate) fn sessions_since_reconnect(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;
     let first = daemon.request("session/list", &json!({}))?;
     let kept = first["result"]["_meta"]["ai.localix/list"]["cursor"].clone();
     daemon.notified("_ai.localix/sessions/pending")?;
     let cwd = work(daemon);
-    daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
+    let made = daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
+    let since = daemon.request("_ai.localix/sessions/since", &json!({ "cursor": kept }))?;
+    ensure(since["result"]["changes"] == json!([]), || {
+        format!("since, before a turn: {since}")
+    })?;
+    crate::reopen::turn(daemon, &made["result"]["sessionId"], "hi")?;
     let since = daemon.request("_ai.localix/sessions/since", &json!({ "cursor": kept }))?;
     let result = &since["result"];
     ensure(
         result["changes"].as_array().map(Vec::len) == Some(1)
-            && result["changes"][0]["op"] == "created"
+            && result["changes"][0]["sessionId"] == made["result"]["sessionId"]
             && result["changes"][0]["cursor"] == result["cursor"],
         || format!("since: {since}"),
     )?;

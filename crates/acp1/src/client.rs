@@ -23,6 +23,8 @@ pub(crate) const MAX_PENDING: usize = 4096;
 /// Sessions one connection keeps state for: more than a client has open at once; past it the
 /// oldest session's tool calls and options are forgotten.
 pub(crate) const MAX_SESSIONS: usize = 256;
+/// Subagent sessions a connection remembers (S6): the oldest named is forgotten past it.
+pub(crate) const MAX_SUBAGENTS: usize = 1024;
 
 /// What a request of the client was, to say the core's answer to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +62,9 @@ pub struct ClientV1 {
     /// The core's questions put to the client.
     pub(crate) questions: Bounded<AskId, Question>,
     pub(crate) sessions: Bounded<String, ClientSession>,
+    /// The sessions `subagent_update` named a subagent's own: what they say goes to a client
+    /// that took `subagents`, and to no other.
+    pub(crate) subagents: Bounded<String, ()>,
 }
 
 impl Default for ClientV1 {
@@ -79,6 +84,7 @@ impl ClientV1 {
             inserted: Bounded::new(MAX_PENDING),
             questions: Bounded::new(MAX_PENDING),
             sessions: Bounded::new(MAX_SESSIONS),
+            subagents: Bounded::new(MAX_SUBAGENTS),
         }
     }
 

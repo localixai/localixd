@@ -325,6 +325,18 @@
         "$ref": "#/$defs/SessionGapNotification"
       }
     },
+    "_ai.localix/session/state": {
+      "description": "What runs in a session for a v1 client, whose schema has no state_update: an ACP v2 state_update of the session, or of a subagent's own session passed to the client, its state, stopReason and background as the harness sent them, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/state; a v2 client has them in session/update.",
+      "params": {
+        "$ref": "#/$defs/SessionStateNotification"
+      }
+    },
+    "_ai.localix/session/terminal": {
+      "description": "A command's output for a v1 client, whose schema has no update kind for it: the ACP v2 terminal_update or terminal_output_chunk of a session, unchanged, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/terminals; a v2 client has them in session/update.",
+      "params": {
+        "$ref": "#/$defs/SessionTerminalNotification"
+      }
+    },
     "_ai.localix/sessions/changed": {
       "description": "A session this client could list was created, updated (its turn started, waits on the person or ended, its title changed) or deleted, here or by the harness outside the daemon.",
       "params": {
@@ -444,6 +456,22 @@
         "on": "a value of a config option of category mode under which the agent acts without asking",
         "schema": {
           "$ref": "#/$defs/ApprovalsMeta"
+        }
+      }
+    ],
+    "ai.localix/terminals": [
+      {
+        "on": "clientCapabilities._meta of a v1 client's initialize params: it takes a command's output as _ai.localix/session/terminal and keeps a tool call's terminal content",
+        "schema": {
+          "$ref": "#/$defs/TerminalsMeta"
+        }
+      }
+    ],
+    "ai.localix/state": [
+      {
+        "on": "clientCapabilities._meta of a v1 client's initialize params: it takes each ACP v2 state_update as _ai.localix/session/state",
+        "schema": {
+          "$ref": "#/$defs/StateMeta"
         }
       }
     ]
@@ -2299,6 +2327,61 @@
         }
       }
     },
+    "SessionStateNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "stopReason": {
+          "type": "string"
+        },
+        "background": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "state"]
+    },
+    "SessionTerminalNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "update": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "update"]
+    },
     "SessionsChangedNotification": {
       "type": "object",
       "properties": {
@@ -2433,6 +2516,13 @@
       },
       "required": ["changes", "cursor"]
     },
+    "StateMeta": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
     "SubagentMeta": {
       "type": "object",
       "properties": {
@@ -2456,6 +2546,13 @@
           "const": true
         }
       }
+    },
+    "TerminalsMeta": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
     },
     "TurnMeta": {
       "type": "object",

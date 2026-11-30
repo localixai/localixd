@@ -127,6 +127,19 @@ extension under `clientCapabilities._meta`:
 }
 ```
 
+A v1 client that shows a command's output adds `"ai.localix/terminals": {}` to the same `_meta`.
+v1 has no update kind for a display terminal, so without it a tool call's `terminal` item and
+its `terminal_update` and `terminal_output_chunk` are left out; with it, the item stays and each
+of those updates comes as `_ai.localix/session/terminal` ([Notifications of the
+extension](#notifications-of-the-extension), [versions.md](versions.md)). A v2 client has them as ACP's own updates and needs no marker.
+
+A v1 client that shows what still runs in a session after its turn (a command left in the
+background, a watcher, a subagent) adds `"ai.localix/state": {}` there too. v1 has no
+`state_update`, so without it the client hears only its prompt answered; with it, each
+`state_update` of the session, and of a subagent's own session the client is passed
+(`subagents`), also comes as `_ai.localix/session/state`. The prompt is answered at `idle` either
+way.
+
 The daemon offers no file system and no terminal to an agent, whatever the client says it has.
 It offers every harness forms and links (`elicitation.form`, `elicitation.url`), and puts them
 only to clients whose own `capabilities.elicitation` names that mode ([Forms and
@@ -141,7 +154,9 @@ contract's protocol number, 4 today. The daemon puts it in every `initialize` an
 (`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
 `harnesses/preparing`, `usage/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
-devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only. Any client
+devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
+`_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
+`ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
 may call the `_ai.localix/*` methods and is answered the same way, and the `ai.localix/*` keys
 inside standard messages reach everyone, since ACP lets a peer ignore keys it does not know. The key
 and its shape are in `crates/contracts/src/meta.rs` and `ai.localix.schema.json`.
@@ -202,17 +217,24 @@ A session lives in one harness, the agent that runs it. The daemon gives each se
 
 `session/new` takes the folder (an absolute path to a folder that exists) and the MCP servers to
 give the agent. The session starts in the default harness (`default` in `harnesses.toml`), or in
-the one `_meta` `ai.localix/harness` names. A client advertising the extension hears the new
-session in the list first:
+the one `_meta` `ai.localix/harness` names:
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/home/ana/shop","mcpServers":[],"_meta":{"ai.localix/harness":{"id":"claude-acp"}}}}
-{"jsonrpc":"2.0","method":"_ai.localix/sessions/changed","params":{"op":"created","sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","session":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","updatedAt":"2026-11-29T12:00:00.000Z","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle"}}},"cursor":"Lm2pQ7xR4vNa:12"}}
 {"jsonrpc":"2.0","id":1,"result":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configOptions":[{"type":"select","configId":"model","category":"model","name":"Model","currentValue":"claude-acp/fast","options":[{"groupId":"claude-acp","name":"Claude Code","options":[{"name":"Fast","value":"claude-acp/fast"},{"name":"Smart","value":"claude-acp/smart","description":"Slower, better"}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}},{"groupId":"codex-acp","name":"Codex","options":[{"name":"Default","value":"codex-acp/default"}],"_meta":{"ai.localix/harness":{"id":"codex-acp","name":"Codex"}}}]},{"type":"select","configId":"mode","category":"mode","name":"Mode","currentValue":"ask","options":[{"name":"Ask","value":"ask"},{"name":"Code","value":"code"}]}],"_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}}}
 ```
 
 The answer's `_meta` says which harness the session runs in. The model values here are an
 agent's own model ids under its harness id; a client treats them as opaque.
+
+A session made enters the list at its first turn, not at `session/new`: an agent keeps nothing of
+a session never prompted, so one made and left (a chat tab opened and closed) would fill a
+person's history with empty chats. Until its first turn begins the session is not in
+`session/list`, not told in `_ai.localix/sessions/changed` and not given by
+`_ai.localix/sessions/since`; the client that made it uses it as any other (load, prompt, options).
+When the turn begins, every client that may list it hears `created`, with that moment. A session
+made and deleted or closed with no turn is never told; a daemon started again lists only what the
+agents list.
 
 `configOptions` in `session/new` (ACP's initial values, offered as `session.options`) are set in
 list order once the harness has made the session, before the answer, whose options are the values
@@ -376,7 +398,8 @@ neither method, `-32601`. Each needs `sessions.cancel`.
 ### The list
 
 `session/list` is answered from the daemon's memory, newest first, for every harness the device
-may list; `cwd` filters by folder prefix. Each entry's `_meta` names its harness and its turn's
+may list; `cwd` filters by folder prefix. A session made here is in it from its first turn
+(see "Starting one"). Each entry's `_meta` names its harness and its turn's
 state. The answer's `_meta` `ai.localix/list` carries the list's cursor and, the first time a
 client lists, the harnesses still being read in the background:
 
@@ -842,7 +865,8 @@ last device of the `owner` profile. Needs `devices.manage`.
 The daemon sends these to clients that advertised the extension, each only to devices that may
 read what it says.
 
-`_ai.localix/sessions/changed`: a session this client could list was created, updated (its turn
+`_ai.localix/sessions/changed`: a session this client could list was created (one made here: at
+its first turn), updated (its turn
 started, waits on the person or ended, its title changed) or deleted, here or by the harness
 outside the daemon. `session` is the entry as `session/list` would give it now, absent for
 `deleted`; `cursor` is the list's place after the change.
@@ -969,6 +993,60 @@ it resumes after `cursor`.
 }
 ```
 
+`_ai.localix/session/state`: what runs in a session, for a v1 client that put
+`ai.localix/state` in its `clientCapabilities._meta`, and only for it. It is v2's `state_update`
+of that session, a snapshot each time: `state` (`running`, `idle`, `requires_action`, `unknown`
+or another the harness names), `stopReason` when the harness gave one, and `background`, every
+piece of work running beside the turn, its items exactly as the harness sent them: a command
+(`terminal`, `terminalId`), a tool call's watcher, workflow or wakeup (`tool_call`, `toolCallId`),
+a subagent with anything running (`subagent`, `sessionId`), or a `_` kind of the harness's own.
+No `background` means the harness does not report it, not that nothing runs; `[]` means nothing
+runs. `_meta` is the `session/update`'s own, its cursor among it. A subagent's own session's
+snapshot comes under the subagent's `sessionId`, to a client that took `subagents`. It comes in
+order with the session's other updates; a client that opens a session while a turn runs gets
+that turn's snapshots from its start, as a v2 client gets its `state_update`s, and nothing kept
+from turns before.
+
+```json acp-v1
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/session/state",
+  "params": {
+    "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03",
+    "state": "idle",
+    "stopReason": "end_turn",
+    "background": [
+      { "type": "terminal", "terminalId": "toolu_01B6" },
+      { "type": "tool_call", "toolCallId": "toolu_01C2" },
+      { "type": "subagent", "sessionId": "9a4e7c21-55d0-4b8e-a1f3-2c6d8e0b7f14" }
+    ],
+    "_meta": { "ai.localix/cursor": "Kq3vX9mT2bLw:130", "ai.localix/at": 1764460800000 }
+  }
+}
+```
+
+`_ai.localix/session/terminal`: a command's output, for a v1 client that put
+`ai.localix/terminals` in its `clientCapabilities._meta`, and only for it. `update` is the v2
+`terminal_update` or `terminal_output_chunk` exactly as the harness sent it (`command`, `output`
+and `data` in base64, `exitStatus`); `_meta` is the `session/update`'s own, its cursor among it.
+It comes in order with the session's other updates.
+
+```json acp-v1
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/session/terminal",
+  "params": {
+    "sessionId": "6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03",
+    "update": {
+      "sessionUpdate": "terminal_update",
+      "terminalId": "toolu_01B6",
+      "output": { "data": "aGVsbG8K" }
+    },
+    "_meta": { "ai.localix/cursor": "Kq3vX9mT2bLw:121", "ai.localix/at": 1764460800000 }
+  }
+}
+```
+
 `_ai.localix/access/changed`: this connection's device was granted something else
 (`access.toml` changed, read again by the daemon's watch of it): the whole new grant, as
 `initialize` gave it. What the client asks next is gated by it.
@@ -1089,6 +1167,17 @@ keeps all of it. `older` is absent when nothing older is kept:
 ```json localix ai.localix/history
 { "older": "Kq3vX9mT2bLw.1.40", "complete": true }
 ```
+
+A subagent a harness runs in a session of its own is said by ACP's `subagent_update` in the
+session that started it, which names the subagent's `sessionId`. The daemon follows that session
+from then on: each `session/update` the harness sends in it goes to the watchers of the session
+that started it, as it came, under the subagent's own `sessionId` (the one the `subagent_update`
+named), in order with the parent's. Nothing in it is learnt as the parent's: its `state_update`
+does not end the parent's turn, and its `config_option_update` is not passed on. A client
+watching the parent stops a subagent's work with `session/cancel` on the subagent's `sessionId`
+(when its `capabilities` offer `cancel`); the daemon passes it to the harness and the parent
+goes on. From anyone else it is ignored. A v1 client gets
+these under its `subagents` capability, as `subagent_update` itself ([versions.md](versions.md)).
 
 `ai.localix/subagent`, in an update's own `_meta`, marks an update a subagent made (`parent`, the
 id of the tool call that launched it), the update that launches one (`launch`, with the

@@ -73,7 +73,9 @@ command `localixd` and the arguments `["acp"]`. The first one starts the daemon 
 in the background, and every editor window and script after it shares that one: the same
 sessions, the same agent processes, and a turn that goes on when the window that started it
 closes. Each agent is asked once, before any chat, what it offers (its models, modes and
-commands), so a client's model menu lists every agent's models from the start. An agent's process
+commands), so a client's model menu lists every agent's models from the start. A chat enters the
+session list at its first message: one opened and left empty shows up in nobody's history. An
+agent's process
 starts as a client opens a new chat in it and stops after ten minutes nobody uses it
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
 update ends it once no turn is running, and the next client starts the new version. To reach the machine from a phone or a browser, link it to a service with
@@ -108,7 +110,10 @@ tmux new -d -s localixd localixd serve
 | your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](https://localixd.localix.ai/docs/quickstart), [Protocol](https://localixd.localix.ai/docs/protocol), [Link](https://localixd.localix.ai/docs/link) |
 
 Clients and agents may each speak ACP v2 or v1, on a connection of their own; the daemon
-translates between them ([ACP versions](https://localixd.localix.ai/docs/versions)). Besides sessions, a client can read
+translates between them ([ACP versions](https://localixd.localix.ai/docs/versions)); a v1 client that
+advertises `ai.localix/terminals` also gets a command's output, and one that advertises
+`ai.localix/state` what still runs in a session after its turn (commands, watchers, subagents),
+which v1 has no update for. Besides sessions, a client can read
 the machine's files and git and each agent's plan usage through the daemon's own methods.
 
 ## Documentation

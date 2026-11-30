@@ -8,5 +8,7 @@ mod methods_harness;
 mod prompt;
 mod props;
 mod rig;
+mod state;
+mod terminals;
 mod updates_down;
 mod updates_up;

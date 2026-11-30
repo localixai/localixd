@@ -1,7 +1,8 @@
 //! The session list: `session/list` answered from the daemon's memory, kept true by events, never
 //! by asking on a clock. Each harness's whole list is read once, the first time a client lists,
 //! without holding the answer (the harness is `pending` meanwhile, its sessions then told as
-//! `created`); from then on the daemon's own sessions are applied as they change, and what a
+//! `created`); from then on the daemon's own sessions are applied as they change (one it made
+//! enters the list at its first turn, `own.rs`), and what a
 //! harness does outside the daemon is heard from the folder it keeps its sessions in
 //! ([`WatchEvent`]): only the sessions those files name are read again, one read at a time. Every
 //! change is numbered and told to each client that may list it (`_ai.localix/sessions/changed`); a
@@ -125,8 +126,9 @@ pub enum Due {
 /// What the list tells the other machines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
-    /// A session the sessions made is in the list, its `created` told to every client that may
-    /// list it: raised for every `sessions::Event::Created`, in the same input, whoever hears.
+    /// A session the sessions made is held by the index: raised for every
+    /// `sessions::Event::Created`, in the same input, whoever hears (the sessions answer
+    /// `session/new` on it). The session enters the list, its `created` told, at its first turn.
     Listed(SessionId),
     /// A session's new title is in the list, its `updated` told to every client that may list
     /// it: raised for every `sessions::Event::Titled`, in the same input, whoever hears.
@@ -154,6 +156,10 @@ pub struct Index {
     followed: BTreeSet<HarnessId>,
     /// The sessions the daemon made or opened: a whole read never drops one.
     live: BTreeSet<SessionId>,
+    /// Sessions the daemon made that have had no turn yet, kept out of the list: neither listed,
+    /// told nor given by `since` until their first turn begins (`own.rs`). A harness keeps
+    /// nothing of a session never prompted, so one made and left must not fill a person's list.
+    unturned: BTreeMap<SessionId, rows::Row>,
     /// Sessions whose files are the daemon's own to write now: while a turn runs (`None`), or
     /// until a moment after it ended.
     own: BTreeMap<SessionId, Option<Now>>,

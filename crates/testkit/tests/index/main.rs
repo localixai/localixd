@@ -36,6 +36,7 @@ mod fault;
 mod heard;
 mod model;
 mod outside;
+mod store;
 
 use driver::{ALPHA, BETA, Daemon, harness};
 use heard::meta_of;
@@ -208,13 +209,17 @@ fn a_client_that_comes_back_gets_only_what_it_missed_or_is_told_to_read_again() 
         json!({ "cwd": "/work", "mcpServers": [] }),
     );
     let back = daemon.client(owner());
-    let since = daemon
-        .request(
-            back,
-            "_ai.localix/sessions/since",
-            json!({ "cursor": kept }),
-        )
-        .unwrap();
+    let since = |daemon: &mut Daemon| {
+        let cursor = json!({ "cursor": kept });
+        daemon
+            .request(back, "_ai.localix/sessions/since", cursor)
+            .unwrap()
+    };
+    // A session made is in the list from its first turn: nothing to give before.
+    assert_eq!(since(&mut daemon)["changes"], json!([]));
+    let id = made.as_ref().map(|made| made["sessionId"].clone()).unwrap();
+    prompt(&mut daemon, other, &id);
+    let since = since(&mut daemon);
     let last = daemon.changes(other).last().cloned().unwrap();
     assert_eq!(since["changes"], json!([last]));
     assert_eq!(since["cursor"], last["cursor"]);
@@ -233,8 +238,14 @@ fn a_client_that_comes_back_gets_only_what_it_missed_or_is_told_to_read_again() 
     assert_eq!(elsewhere["reset"], true);
 }
 
+/// A prompt in `session` by `conn`; the fake ends its turn at once.
+fn prompt(daemon: &mut Daemon, conn: localixd_core::ConnId, session: &Value) {
+    let prompt = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": "hi" }] });
+    assert!(daemon.request(conn, "session/prompt", prompt).is_ok());
+}
+
 #[test]
-fn a_session_made_reaches_every_client_that_may_list_it_and_no_other() {
+fn a_session_made_reaches_every_client_that_may_list_it_and_no_other_at_its_first_turn() {
     let mut daemon = Daemon::new();
     let owner_conn = daemon.client(owner());
     let other = daemon.client(owner());
@@ -248,16 +259,27 @@ fn a_session_made_reaches_every_client_that_may_list_it_and_no_other() {
         json!({ "cwd": "/work", "mcpServers": [] }),
     );
     assert!(made.is_ok(), "{made:?}");
+    for conn in [owner_conn, other, limited] {
+        assert_eq!(
+            daemon.changes(conn),
+            Vec::<Value>::new(),
+            "told before a turn"
+        );
+    }
+    prompt(&mut daemon, owner_conn, &made.unwrap()["sessionId"]);
     for conn in [owner_conn, other] {
         let changes = daemon.changes(conn);
-        assert_eq!(changes.len(), 1, "{changes:?}");
-        assert_eq!(changes[0]["op"], "created");
+        let ops: Vec<&Value> = changes.iter().map(|change| &change["op"]).collect();
+        assert_eq!(ops, [&json!("created"), &json!("updated")], "{changes:?}");
+        let meta = &changes[0]["session"]["_meta"];
         assert_eq!(
-            changes[0]["session"]["_meta"],
-            json!({
-                "ai.localix/harness": { "id": "alpha", "name": "Alpha" },
-                "ai.localix/turn": { "state": "idle" },
-            })
+            meta["ai.localix/harness"],
+            json!({ "id": "alpha", "name": "Alpha" })
+        );
+        assert_eq!(meta["ai.localix/turn"]["state"], "running");
+        assert_eq!(
+            changes[1]["session"]["_meta"]["ai.localix/turn"]["state"],
+            "idle"
         );
     }
     assert_eq!(daemon.changes(limited), Vec::<Value>::new());

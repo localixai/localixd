@@ -4,7 +4,7 @@ use crate::access::AccessChanged;
 use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
-use crate::ext::sessions::{SessionsChanged, SessionsPending};
+use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
 use crate::ext::usage::UsageChanged;
 use crate::stream::SessionGap;
 
@@ -47,6 +47,10 @@ notifications! {
     HarnessesPreparingNote = "_ai.localix/harnesses/preparing": HarnessesPreparing;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
+    /// What runs in a session, for a v1 client that advertised `ai.localix/state`.
+    SessionStateNote = "_ai.localix/session/state": SessionState;
+    /// A command's output, for a v1 client that advertised `ai.localix/terminals`.
+    SessionTerminalNote = "_ai.localix/session/terminal": SessionTerminal;
     /// A session this client could list was created, updated or deleted.
     SessionsChangedNote = "_ai.localix/sessions/changed": SessionsChanged;
     /// A harness's sessions were read for the first time.

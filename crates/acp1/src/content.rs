@@ -3,6 +3,7 @@
 //! open, v1's closed (`v1.schema.json` `$defs/ContentBlock`, a `oneOf` of five), so a v2 block of
 //! another type cannot be said to a v1 party.
 
+use crate::caps::ClientCaps;
 use crate::json::{self, Object};
 use crate::step::{Loss, Reason};
 use serde_json::{Value, json};
@@ -124,10 +125,11 @@ pub(crate) fn tool_content_up(item: Value, lost: &mut Vec<Loss>) -> Option<Value
 /// A v2 tool call content item for v1, or `None` when v1 cannot say it. A diff becomes a text
 /// block: its `patch.text` when it has one, else its changes listed, as the migration guide asks
 /// a v1 client to render it ("Diff content"). A display terminal is v2's own ("Agent-owned
-/// terminal display"); a `session` item needs v1's `subagents` capability.
+/// terminal display"): only a client that takes `ai.localix/terminals` keeps it, with its output
+/// in `_ai.localix/session/terminal`; a `session` item needs v1's `subagents` capability.
 pub(crate) fn tool_content_down(
     item: Value,
-    subagents: bool,
+    caps: ClientCaps,
     lost: &mut Vec<Loss>,
 ) -> Option<Value> {
     match json::text(&item, "type") {
@@ -146,11 +148,12 @@ pub(crate) fn tool_content_down(
                 .map_or_else(|| changes_listed(&item), str::to_owned);
             Some(json!({ "type": "content", "content": { "type": "text", "text": text } }))
         }
+        Some("terminal") if caps.terminals => Some(item),
         Some("terminal") => {
             lost.push(Loss::new("terminal", Reason::Terminal));
             None
         }
-        Some("session") if subagents => Some(item),
+        Some("session") if caps.subagents => Some(item),
         Some("session") => {
             lost.push(Loss::new("session", Reason::NoCapability));
             None

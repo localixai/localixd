@@ -70,8 +70,9 @@ pub(crate) fn session_reopen_without_replay(daemon: &mut Daemon) -> Outcome {
     })
 }
 
-/// Prompts `text` and waits for its turn to end (`state_update` `idle`).
-fn turn(daemon: &mut Daemon, id: &Value, text: &str) -> Outcome {
+/// Prompts `text` and waits for its turn to end (`state_update` `idle`). Shared by the cases
+/// whose session must be listed: a session made enters the list at its first turn.
+pub(crate) fn turn(daemon: &mut Daemon, id: &Value, text: &str) -> Outcome {
     let before = sent_updates(daemon).len();
     let prompt = json!({ "sessionId": id, "prompt": [{ "type": "text", "text": text }] });
     let answer = daemon.request("session/prompt", &prompt)?;

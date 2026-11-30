@@ -67,6 +67,8 @@ impl Index {
             added: self.changes(world).seq().saturating_add(1),
         };
         self.rows.put(row);
+        // A made session the harness lists is kept by it: listed now, not at its first turn.
+        self.unturned.remove(&id);
         self.told(
             world,
             &id,

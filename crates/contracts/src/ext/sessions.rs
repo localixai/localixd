@@ -138,6 +138,51 @@ pub struct SessionsChanged {
     pub cursor: Option<Cursor>,
 }
 
+/// `_ai.localix/session/terminal`: a command's output for a v1 client, whose schema has no
+/// update kind for it. Sent only to a client that advertised `ai.localix/terminals` (D3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+#[serde(rename_all = "camelCase")]
+pub struct SessionTerminal {
+    /// The session.
+    pub session_id: SessionId,
+    /// An ACP v2 `terminal_update` or `terminal_output_chunk`, as the harness sent it.
+    pub update: Meta,
+    /// The `session/update`'s own: its `ai.localix/cursor` and `ai.localix/at`.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// `_ai.localix/session/state`: what runs in a session, for a v1 client, whose schema has no
+/// `state_update`: an ACP v2 `state_update` of the session (or of a subagent's own session passed
+/// to the client), its fields as the harness sent them. Sent only to a client that advertised
+/// `ai.localix/state` (D3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+#[serde(rename_all = "camelCase")]
+pub struct SessionState {
+    /// The session.
+    pub session_id: SessionId,
+    /// v2's foreground state, open as v2 has it: `running`, `idle`, `requires_action`,
+    /// `unknown`, or another, passed on as said; the daemon reads none of it here.
+    pub state: String,
+    /// The reason the foreground work ended, on an `idle`, as said.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stop_reason: Option<String>,
+    /// The work running beside the foreground, as a whole snapshot: v2's `BackgroundWork` items
+    /// unchanged (`terminal`, `tool_call`, `subagent`, a `_` kind). Absent when the harness does
+    /// not report it, which is not that nothing runs; `[]` is that nothing runs.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<Vec<Meta>>,
+    /// The `session/update`'s own: its `ai.localix/cursor` and `ai.localix/at`.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
 /// `_ai.localix/sessions/pending`: one harness's first read ended, whole or failed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -215,6 +260,8 @@ crate::wire::objects!(
     SessionHistoryResult,
     SessionEntry,
     SessionsChanged,
+    SessionState,
+    SessionTerminal,
     SessionsPending,
     SessionsReadFailure,
     SessionsSinceParams,

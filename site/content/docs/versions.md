@@ -59,17 +59,17 @@ each version's own place, `capabilities._meta` in v2 and `clientCapabilities._me
 | `tool_call`, `tool_call_update`                 | `tool_call_update`                                              | the first for an id is v1's `tool_call` (titled with the id when it has no title); `null`s dropped toward v2                            | `null` clears; `paused` reads `pending`, `cancelled` `failed`; unknown kinds read `other`; `capabilities` |
 |                                                 | `tool_call_content_chunk`                                       | a `tool_call_update` with the content so far (256 items at most)                                                                        |                                                                                                           |
 | diff content                                    | diff content                                                    | v1 → v2: one change, `add` or `modify`, no patch. v2 → v1: a text block with the patch, else the changes listed                         | Old and new text toward v2; a structured diff toward v1                                                   |
-| terminal content                                | terminal content                                                | dropped both ways: v1's is the client's to run, v2's the agent's to show                                                                | `terminal_update`, `terminal_output_chunk`                                                                |
+| terminal content                                | terminal content                                                | v1 → v2: dropped, v1's is the client's to run. v2 → v1: kept, and its updates sent as `_ai.localix/session/terminal`, with `ai.localix/terminals` | Without `ai.localix/terminals`: the item, `terminal_update`, `terminal_output_chunk`                      |
 | `plan`                                          | `plan_update` (`items`)                                         | one plan id per session                                                                                                                 |                                                                                                           |
 | `plan_update`, `plan_removed`                   | same                                                            | to a client without `plan`: the legacy `plan`, emptied on removal                                                                       | Markdown plans without `plan`; entries with a priority or status v1 lacks                                 |
 | `current_mode_update`                           | `config_option_update`                                          | of the `mode` option; v1 also gets `current_mode_update` when its value changed                                                         |                                                                                                           |
 | `config_option_update`                          | same                                                            | `id`/`group` ↔ `configId`/`groupId`                                                                                                     | Boolean options without `session.configOptions.boolean`; option types v1 lacks                            |
 | `available_commands_update`                     | same                                                            | `type: "command"` and input `type: "text"` added or removed                                                                             | Commands and inputs of other types                                                                        |
-| `subagent_update`, `session_message*`           | same                                                            | pass                                                                                                                                    | Without `subagents`                                                                                       |
+| `subagent_update`, `session_message*`           | same                                                            | pass                                                                                                                                    | Without `subagents`; nor anything of a subagent's own session                                            |
 | `notice`                                        | same                                                            | passes                                                                                                                                  | Without `session.notices`                                                                                 |
 | `compaction_update`, `compaction_summary_chunk` | same                                                            | pass                                                                                                                                    | Without `session.compaction`; an update without `status`                                                  |
 | `session_info_update`, `usage_update`           | same                                                            | pass                                                                                                                                    |                                                                                                           |
-|                                                 | `state_update`                                                  | read for the prompt lifecycle                                                                                                           | Not said                                                                                                  |
+|                                                 | `state_update`                                                  | read for the prompt lifecycle; with `ai.localix/state`, also sent as `_ai.localix/session/state`                                        | Without `ai.localix/state`: not said                                                                      |
 |                                                 | `replay_complete`, `cursor_update`, `prompt_suggestions_update` |                                                                                                                                         | Not said                                                                                                  |
 
 ## Capabilities
@@ -79,6 +79,8 @@ each version's own place, `capabilities._meta` in v2 and `clientCapabilities._me
 | `clientCapabilities.auth.terminal`                                  | `capabilities.auth.terminal`           | `true` ↔ `{}`                                                   |
 | `clientCapabilities.elicitation`                                    | `capabilities.elicitation`             | kept                                                            |
 | `fs`, `terminal`, `plan`, `subagents`, `session.*` of a client      | none                                   | kept by the translator; they decide what the client is sent     |
+| `clientCapabilities._meta["ai.localix/terminals"]`                  | none                                   | ours: kept by the translator, display terminals for a v1 client |
+| `clientCapabilities._meta["ai.localix/state"]`                      | none                                   | ours: kept by the translator, state snapshots for a v1 client   |
 | `promptCapabilities.*`, `mcpCapabilities.http`                      | `session.prompt.*`, `session.mcp.http` | booleans ↔ markers; MCP stdio is implicit in v1, explicit in v2 |
 | `loadSession`, `sessionCapabilities.list`/`resume`/`close`          | the v2 baseline                        | a v1 harness's markers decide what it is asked                  |
 | `sessionCapabilities.delete`/`additionalDirectories`/`systemPrompt` | `session.*`                            | kept                                                            |
@@ -95,11 +97,13 @@ ended and nobody reported a failure.
 
 ## What a v1 party loses
 
-- State, replay and cursor updates, and the `usage` of an `idle`.
+- State updates, for a client without `ai.localix/state`; replay and cursor updates, and the
+  `usage` of an `idle`.
 - The `replay_complete` marker; a v1 client knows a load ended by its answer.
 - Idempotent prompts: a v1 harness is never sent the key.
 - Diff patches toward v2, and structured diffs toward v1.
-- Display terminals, and a v1 harness's client-run terminals.
+- Display terminals, for a client without `ai.localix/terminals`, and a v1 harness's
+  client-run terminals.
 - Boolean options for a client without `session.configOptions.boolean`.
 - Whole-message replacements and clears, which v1 chunks can only append to.
 - `tool_call/cancel`, `terminal/cancel` and the `paused` status.

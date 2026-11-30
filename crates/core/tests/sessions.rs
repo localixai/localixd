@@ -49,7 +49,8 @@ fn resume(
 }
 
 #[test]
-fn a_new_session_answers_under_the_daemons_id_after_the_list_hears_of_it_with_the_picker_first() {
+fn a_new_session_answers_under_the_daemons_id_with_the_picker_first_and_is_listed_at_its_first_turn()
+ {
     let mut rig = Rig::new();
     let me = rig.client();
     let req = rig.request(
@@ -66,11 +67,18 @@ fn a_new_session_answers_under_the_daemons_id_after_the_list_hears_of_it_with_th
         json!({ "sessionId": "h-1", "configOptions": [model, &mode] }),
     );
     let got = rig.drain(me);
-    let changed = got
-        .iter()
-        .position(|got| matches!(got, Got::Note("_ai.localix/sessions/changed", _)));
-    let answered = got.iter().position(|got| matches!(got, Got::Answer(..)));
-    assert!(changed.unwrap() < answered.unwrap(), "{got:?}");
+    let changed = |got: &[Got]| {
+        got.iter()
+            .filter_map(|got| {
+                if let Got::Note("_ai.localix/sessions/changed", note) = got {
+                    return Some(note["op"].clone());
+                }
+                None
+            })
+            .collect::<Vec<_>>()
+    };
+    // Made, the session is not listed: a harness keeps nothing of one never prompted.
+    assert_eq!(changed(&got), Vec::<Value>::new(), "{got:?}");
     let answer = Rig::answer_to(&got, req).unwrap();
     assert_eq!(answer["sessionId"], "s-1");
     assert_eq!(
@@ -85,6 +93,9 @@ fn a_new_session_answers_under_the_daemons_id_after_the_list_hears_of_it_with_th
     );
     assert_eq!(answer["configOptions"][1], mode);
     assert_eq!(rig.core.sessions().announcing(), 0);
+    // Its first turn lists it, told `created` once.
+    rig.update("h-1", &state("running"));
+    assert_eq!(changed(&rig.drain(me)), vec![json!("created")]);
 }
 
 #[test]

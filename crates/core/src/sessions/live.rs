@@ -175,11 +175,17 @@ impl Live {
     }
 }
 
-/// The live sessions by our id and by the harness session each stands for.
+/// The most subagent sessions followed at once, over every session (S6): a parent's subagent
+/// named past it is not followed, and its own updates are dropped as any unknown session's.
+pub(crate) const MOST_SUBAGENTS: usize = 1024;
+
+/// The live sessions by our id and by the harness session each stands for, and the subagents'
+/// own sessions by the session that started each (its parent's `subagent_update` names it).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Table {
     by_id: BTreeMap<SessionId, Live>,
     by_harness: BTreeMap<(HarnessId, String), SessionId>,
+    subagents: BTreeMap<(HarnessId, String), SessionId>,
 }
 
 impl Table {
@@ -214,7 +220,41 @@ impl Table {
         let live = self.by_id.remove(id)?;
         self.by_harness
             .remove(&(live.harness.clone(), live.harness_session.clone()));
+        self.subagents.retain(|_, parent| parent != id);
         Some(live)
+    }
+
+    /// Follows the harness's session `child`, a subagent `parent` started; none past
+    /// [`MOST_SUBAGENTS`], and never one of the harness's own sessions.
+    pub(crate) fn follow_subagent(&mut self, harness: &HarnessId, child: &str, parent: &SessionId) {
+        let key = (harness.clone(), child.to_owned());
+        if self.by_harness.contains_key(&key)
+            || (self.subagents.len() >= MOST_SUBAGENTS && !self.subagents.contains_key(&key))
+        {
+            return;
+        }
+        self.subagents.insert(key, parent.clone());
+    }
+
+    /// The session that started the harness's session `child`, when that is a subagent's.
+    pub(crate) fn parent_of(&self, harness: &HarnessId, child: &str) -> Option<SessionId> {
+        self.subagents
+            .get(&(harness.clone(), child.to_owned()))
+            .cloned()
+    }
+
+    /// The harness running subagent `child`, when `conn` watches the session that started it:
+    /// who may stop that subagent's work (S1, by the parent's grant).
+    pub(crate) fn subagent_watched_by(&self, child: &str, conn: ConnId) -> Option<HarnessId> {
+        self.subagents
+            .iter()
+            .find_map(|((harness, theirs), parent)| {
+                let watched = self
+                    .by_id
+                    .get(parent)
+                    .is_some_and(|live| live.peers.contains(&conn));
+                (theirs == child && watched).then(|| harness.clone())
+            })
     }
 
     /// Whether a session of the harness keeps its process running: one watched, turning, with work

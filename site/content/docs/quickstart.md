@@ -50,9 +50,9 @@ stdio, line by line:
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"hello","version":"1"},"capabilities":{"_meta":{"ai.localix/protocol":4}}}}
 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":4},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":4,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"}]}}}}
 {"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/home/ana/shop","mcpServers":[]}}
-{"jsonrpc":"2.0","method":"_ai.localix/sessions/changed","params":{"op":"created","sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","session":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"idle"}}},"cursor":"Lm2pQ7xR4vNa:1"}}
 {"jsonrpc":"2.0","id":2,"result":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"}}}}
 {"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","prompt":[{"type":"text","text":"say hi"}]}}
+{"jsonrpc":"2.0","method":"_ai.localix/sessions/changed","params":{"op":"created","sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","session":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","cwd":"/home/ana/shop","_meta":{"ai.localix/harness":{"id":"claude-acp","name":"Claude Code"},"ai.localix/turn":{"state":"running","since":"2026-11-29T12:00:00.000Z"}}},"cursor":"Lm2pQ7xR4vNa:1"}}
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"user_message","messageId":"lxd1-u1","content":[{"type":"text","text":"say hi"}],"_meta":{"ai.localix/place":{"turn":"1"},"ai.localix/prompt":{"idempotencyKey":"a3f0c1d2-5b6e-4f7a-8c9d-0e1f2a3b4c5d"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:1","ai.localix/at":1795953600000}}}
 {"jsonrpc":"2.0","id":3,"result":{"messageId":"lxd1-u1"}}
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","update":{"sessionUpdate":"state_update","state":"running","_meta":{"ai.localix/place":{"turn":"1"}}},"_meta":{"ai.localix/cursor":"Kq3vX9mT2bLw:2","ai.localix/at":1795953600010}}}
@@ -61,7 +61,8 @@ stdio, line by line:
 ```
 
 The `session/new` answer above is cut to its id and harness; a real one also carries the model
-select and the agent's other options. To start in another agent, put
+select and the agent's other options. The session enters the list (`_ai.localix/sessions/changed`,
+`created`) when its first turn begins, not when it is made. To start in another agent, put
 `"_meta": {"ai.localix/harness": {"id": "codex-acp"}}` in `session/new`. A client that is not a
 child process opens a WebSocket on `~/.localixd/daemon.sock` at `/acp` instead, one text frame per
 message. Next: [protocol.md](protocol.md), from "Sessions" on.

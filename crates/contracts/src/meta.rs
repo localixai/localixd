@@ -69,11 +69,15 @@ pub enum MetaKey {
     Place,
     /// [`ListMeta`] on a `session/list` result.
     List,
+    /// [`TerminalsMeta`] under a v1 client's `clientCapabilities._meta`.
+    Terminals,
+    /// [`StateMeta`] under a v1 client's `clientCapabilities._meta`.
+    State,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -86,6 +90,8 @@ impl MetaKey {
         Self::History,
         Self::Place,
         Self::List,
+        Self::Terminals,
+        Self::State,
     ];
 
     /// The key as `_meta` holds it.
@@ -104,6 +110,8 @@ impl MetaKey {
             Self::History => "ai.localix/history",
             Self::Place => "ai.localix/place",
             Self::List => "ai.localix/list",
+            Self::Terminals => "ai.localix/terminals",
+            Self::State => "ai.localix/state",
         }
     }
 }
@@ -311,6 +319,15 @@ pub struct SubagentMeta {
 pub type AtMeta = Count;
 /// `ai.localix/approvals` on a mode value: `false` when the agent acts without asking under it.
 pub type ApprovalsMeta = False;
+/// `ai.localix/terminals` under a v1 client's `clientCapabilities._meta` (`{}`): it takes a
+/// command's output as `_ai.localix/session/terminal` and keeps a tool call's `terminal` item,
+/// which v1 cannot say otherwise (D3). A v2 client has them as ACP's own updates.
+pub type TerminalsMeta = Meta;
+/// `ai.localix/state` under a v1 client's `clientCapabilities._meta` (`{}`): it takes each ACP v2
+/// `state_update` (what runs in the foreground and in the background) as
+/// `_ai.localix/session/state`, which v1 cannot say otherwise (D3). A v2 client has them as ACP's
+/// own updates.
+pub type StateMeta = Meta;
 
 crate::wire::objects!(
     DaemonMeta,

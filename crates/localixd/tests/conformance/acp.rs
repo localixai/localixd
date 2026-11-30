@@ -125,9 +125,11 @@ pub(crate) fn elicitation_link_completed(daemon: &mut Daemon) -> Outcome {
     idle(daemon)
 }
 
-/// A rename: kept, the list told, answered, then the session's watcher told.
+/// A rename of a session listed (given a turn): kept, the list told, answered, then the
+/// session's watcher told.
 pub(crate) fn session_renamed_told(daemon: &mut Daemon) -> Outcome {
     let id = session(daemon)?;
+    crate::reopen::turn(daemon, &id, "hi")?;
     let renamed = daemon.request(
         "_ai.localix/session/rename",
         &json!({ "sessionId": id, "title": "Fix the checkout page" }),

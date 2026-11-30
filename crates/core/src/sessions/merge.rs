@@ -15,6 +15,8 @@ pub(crate) const MERGE_MS: u64 = 12;
 /// What a chunk merges by: its kind and its message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Key {
+    /// The session the chunk is of: a subagent's goes on the parent's stream under its own.
+    session: Option<String>,
     kind: Kind,
     message: Option<String>,
 }
@@ -56,6 +58,10 @@ fn key_of(note: &Value) -> Option<Key> {
     let text = content.get("type").and_then(Value::as_str) == Some("text")
         && content.get("text").is_some_and(Value::is_string);
     (plain && text).then(|| Key {
+        session: note
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         kind,
         message: update
             .get("messageId")

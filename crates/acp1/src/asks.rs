@@ -3,6 +3,7 @@
 //! migration, "Permission requests"); option kinds are closed in v1, open in v2. An elicitation
 //! keeps its shape but v2 drops `pattern` on string properties ("Elicitation").
 
+use crate::caps::ClientCaps;
 use crate::ids::{Ids, Made};
 use crate::json::{self, Object};
 use crate::step::{Loss, Reason};
@@ -21,7 +22,7 @@ const PERMISSION_TITLE: &str = "Permission requested";
 /// with the request's `title` (and a `command` subject's command) as its title.
 pub(crate) fn permission_down(
     params: &Value,
-    subagents: bool,
+    caps: ClientCaps,
     ids: &mut Ids,
     lost: &mut Vec<Loss>,
 ) -> Option<Value> {
@@ -34,7 +35,7 @@ pub(crate) fn permission_down(
     let call = match json::text(&subject, "type") {
         Some("tool_call") => {
             let call = subject.get("toolCall").cloned().unwrap_or_default();
-            Value::Object(tools::tool_call_down(call, false, subagents, lost))
+            Value::Object(tools::tool_call_down(call, false, caps, lost))
         }
         Some("command") => {
             let id = json::text(&subject, "toolCallId")

@@ -8,18 +8,17 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
-use localixd_contracts::frame::{Inbound, ReqId, ToClient, ToHarness};
+use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::SessionRecord;
 use localixd_contracts::time::Now;
 use localixd_core::{
     Boot, ClientEvent, ConnId, Core, Effect, Ended, FolderRead, HarnessConn, HarnessEntry,
-    HarnessEvent, Input, Launch, Level, ReadAnswer, ReadCall, StoreAnswer, StoreCall, WatchCall,
-    WatchEvent,
+    HarnessEvent, Input, Launch, Level, ReadAnswer, ReadCall, WatchCall, WatchEvent,
 };
 use localixd_testkit::{FakeSessions, WALL_MS};
 
 use crate::fault::Fault;
+use crate::store::Records;
 use serde_json::{Value, json};
 
 pub(crate) const ALPHA: &str = "alpha";
@@ -65,7 +64,7 @@ pub(crate) struct Daemon {
     waiting: Vec<Input>,
     queue: VecDeque<Input>,
     conns: BTreeMap<HarnessConn, HarnessId>,
-    store: BTreeMap<(HarnessId, String), SessionRecord>,
+    store: Records,
     pub(crate) sent: Vec<(ConnId, ToClient)>,
     next_conn: u64,
     next_req: u64,
@@ -149,7 +148,7 @@ impl Daemon {
             }
             Effect::Harness(conn, frame) => self.harness_frame(conn, frame),
             Effect::Store(ask, call) => {
-                let answer = self.store_call(call);
+                let answer = crate::store::answer(&mut self.store, call);
                 self.queue.push_back(Input::Store(ask, answer));
             }
             Effect::Watch(WatchCall::Follow { harness, root }) => {
@@ -198,61 +197,53 @@ impl Daemon {
                 *self.lists_asked.entry(id.clone()).or_default() += 1;
                 (ask, self.agents[&id].page(&params))
             }
+            // A prompt is taken and its turn ends at once (`idle`), after the answer.
+            ToHarness::Request {
+                ask,
+                method: "session/prompt",
+                params,
+            } => {
+                let session = params["sessionId"].as_str().unwrap_or("").to_owned();
+                self.agents.get_mut(&id).unwrap().prompted(&session);
+                self.answer(
+                    conn,
+                    &id,
+                    ask,
+                    json!({ "messageId": format!("m-{session}") }),
+                );
+                let idle = json!({ "sessionId": session, "update": { "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn" } });
+                let method = "session/update".to_owned();
+                let note = Inbound::Notification {
+                    method,
+                    params: idle,
+                };
+                return self.hand(&id, Input::from_harness(conn, note));
+            }
             ToHarness::Request { ask, params, .. } => {
                 let cwd = params["cwd"].as_str().unwrap_or("/work").to_owned();
-                let made = self.agents.get_mut(&id).unwrap().new_session(&cwd);
+                let made = self.agents.get_mut(&id).unwrap().new_unprompted(&cwd);
                 (ask, json!({ "sessionId": made, "configOptions": [] }))
             }
             ToHarness::Notify { .. } | ToHarness::Answer { .. } => return,
         };
-        let input = Input::from_harness(
-            conn,
-            Inbound::Answer {
-                ask,
-                result: Ok(result),
-            },
-        );
-        if self.held.contains(&id) {
+        self.answer(conn, &id, ask, result);
+    }
+
+    /// The harness answers `ask` with `result`.
+    fn answer(&mut self, conn: HarnessConn, id: &HarnessId, ask: AskId, result: Value) {
+        let answer = Inbound::Answer {
+            ask,
+            result: Ok(result),
+        };
+        self.hand(id, Input::from_harness(conn, answer));
+    }
+
+    /// What the harness sends reaches the core now, or once released while it is held.
+    fn hand(&mut self, id: &HarnessId, input: Input) {
+        if self.held.contains(id) {
             self.waiting.push(input);
         } else {
             self.queue.push_back(input);
-        }
-    }
-
-    fn store_call(&mut self, call: StoreCall) -> StoreAnswer {
-        let mut record = |harness: HarnessId, harness_session: String, cwd: String| {
-            let made = self.store.len() + 1;
-            self.store
-                .entry((harness.clone(), harness_session.clone()))
-                .or_insert_with(|| SessionRecord {
-                    id: SessionId::new(format!("s-{made}")),
-                    harness,
-                    harness_session,
-                    cwd,
-                    title: None,
-                    kept: true,
-                })
-                .clone()
-        };
-        match call {
-            StoreCall::IdFor {
-                harness,
-                harness_session,
-                cwd,
-            } => StoreAnswer::Id(record(harness, harness_session, cwd).id),
-            StoreCall::Records(keys) => StoreAnswer::Records(
-                keys.into_iter()
-                    .map(|key| record(key.harness, key.harness_session, key.cwd))
-                    .collect(),
-            ),
-            StoreCall::Get(_) => StoreAnswer::Record(None),
-            StoreCall::Find { .. } => StoreAnswer::Found(None),
-            StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
-            StoreCall::Rebind { .. }
-            | StoreCall::Remove(_)
-            | StoreCall::Rename { .. }
-            | StoreCall::Keep(_)
-            | StoreCall::SaveFacts { .. } => StoreAnswer::Done,
         }
     }
 

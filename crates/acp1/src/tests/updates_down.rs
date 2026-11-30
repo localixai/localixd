@@ -188,3 +188,40 @@ fn what_v1_lacks_or_was_not_advertised_is_not_said() {
         "v1 needs the status"
     );
 }
+
+/// A v2 update of session `session` said to a v1 client, as the v1 updates it becomes.
+fn said_of(client: &mut crate::ClientV1, session: &str, change: Value) -> Vec<Value> {
+    let step = client.to_client(ToClient::Notify {
+        method: "session/update",
+        params: update(session, change),
+    });
+    rig::checked_to_client(&step, None);
+    rig::updates_to_client(&step.on)
+}
+
+#[test]
+fn a_subagent_s_own_session_reaches_only_a_client_that_takes_subagents() {
+    let started = json!({ "sessionUpdate": "subagent_update", "sessionId": "sub",
+        "title": "Say hi", "state": { "state": "running", "background": [] } });
+    let step = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t1", "title": "sleep 10",
+        "status": "completed" });
+    // Without the capability the client never heard of the subagent: nothing of its session.
+    let mut plain = rig::client(json!({}));
+    assert_eq!(
+        said_of(&mut plain, "s1", started.clone()),
+        Vec::<Value>::new()
+    );
+    assert_eq!(
+        said_of(&mut plain, "sub", step.clone()),
+        Vec::<Value>::new()
+    );
+    assert_eq!(
+        said_of(&mut plain, "s1", step.clone()).len(),
+        1,
+        "the client's own goes on"
+    );
+    // With it, the subagent's session goes on under its own id.
+    let mut taking = rig::client(json!({ "subagents": {} }));
+    assert_eq!(said_of(&mut taking, "s1", started).len(), 1);
+    assert_eq!(said_of(&mut taking, "sub", step).len(), 1);
+}

@@ -1,7 +1,9 @@
 //! The fake harness's own sessions, as a real harness keeps them in its files: made by the
 //! daemon's `session/new`, or outside it (the harness's own command line) by [`FakeSessions::outside`],
 //! listed newest first two to a page as the Bun test kit's fake agent lists them, so a read of
-//! the whole list takes several pages.
+//! the whole list takes several pages. One the daemon's `session/new` made is kept, and listed,
+//! from its first prompt only ([`FakeSessions::new_unprompted`]), as a real harness keeps nothing
+//! of a session never prompted.
 
 use localixd_contracts::time::Timestamp;
 use serde_json::{Value, json};
@@ -29,6 +31,8 @@ pub struct FakeSession {
 #[derive(Debug, Default, Clone)]
 pub struct FakeSessions {
     sessions: Vec<FakeSession>,
+    /// Made by `session/new` and never prompted: kept nowhere, listed by no `session/list`.
+    unprompted: Vec<FakeSession>,
     made: u64,
     outside: u64,
     tick: u64,
@@ -61,6 +65,26 @@ impl FakeSessions {
             updated_at,
         });
         id
+    }
+
+    /// `session/new` through the daemon: as [`FakeSessions::new_session`], but kept (and listed)
+    /// only from its first prompt ([`FakeSessions::prompted`]).
+    pub fn new_unprompted(&mut self, cwd: &str) -> String {
+        let id = self.new_session(cwd);
+        if let Some(made) = self.sessions.pop() {
+            self.unprompted.push(made);
+        }
+        id
+    }
+
+    /// A prompt in the session: one never prompted is kept from now on, at a later moment.
+    pub fn prompted(&mut self, id: &str) {
+        let Some(at) = self.unprompted.iter().position(|session| session.id == id) else {
+            return;
+        };
+        let mut session = self.unprompted.remove(at);
+        session.updated_at = self.stamp();
+        self.sessions.push(session);
     }
 
     /// The session continued outside: a new title and a later moment.

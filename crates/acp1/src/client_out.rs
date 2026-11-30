@@ -6,6 +6,7 @@ use crate::client::{Asked, ClientV1, Question};
 use crate::config;
 use crate::init;
 use crate::json::{self, Object, V1_STOP_REASONS};
+use crate::ours;
 use crate::session;
 use crate::step::{Loss, Reason, Step};
 use crate::updates_down;
@@ -134,6 +135,29 @@ impl ClientV1 {
             }
         }
         let caps = self.caps;
+        if json::text(&update, "sessionUpdate") == Some("subagent_update")
+            && let Some(child) = json::text(&update, "sessionId")
+        {
+            self.subagents.insert(child.to_owned(), ());
+        }
+        if !caps.subagents && self.subagents.get(&id).is_some() {
+            // A subagent's own session is said only to a client that took `subagents`.
+            lost.push(Loss::new("subagents", Reason::NoCapability));
+            return Step {
+                on,
+                back: Vec::new(),
+                lost,
+            };
+        }
+        if let Some(note) = ours::said(caps, params, &update) {
+            // v1 has no update kind for it: ours says it to a client that took its marker (D3).
+            on.push(note);
+            return Step {
+                on,
+                back: Vec::new(),
+                lost,
+            };
+        }
         let session = self.session(&id, &mut lost);
         for said in updates_down::update_down(session, caps, update, &mut lost) {
             let mut map = json::object(params.clone());
@@ -160,8 +184,7 @@ impl ClientV1 {
         let mut lost = Vec::new();
         let params = match method {
             "session/request_permission" => {
-                let said =
-                    asks::permission_down(&params, self.caps.subagents, &mut self.ids, &mut lost);
+                let said = asks::permission_down(&params, self.caps, &mut self.ids, &mut lost);
                 let Some(said) = said else {
                     let back = Inbound::Answer {
                         ask,

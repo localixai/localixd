@@ -57,6 +57,8 @@ mod events_tests;
 mod props;
 #[cfg(test)]
 mod stream_tests;
+#[cfg(test)]
+mod subagent_props;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -306,9 +308,19 @@ impl Machine for Sessions {
         }
     }
 
-    fn note(&mut self, world: &mut World, _conn: ConnId, note: Note) {
+    fn note(&mut self, world: &mut World, conn: ConnId, note: Note) {
         match note {
-            Note::Cancel(cancel) => self.cancel(world, &ours(&cancel.session_id)),
+            Note::Cancel(cancel) => {
+                let id = ours(&cancel.session_id);
+                let child = cancel.session_id.0.as_ref();
+                if self.live.get(&id).is_some() {
+                    self.cancel(world, &id);
+                } else if let Some(harness) = self.live.subagent_watched_by(child, conn) {
+                    // A subagent's own session: its work stops, the session that started it goes on.
+                    let params = serde_json::json!({ "sessionId": child });
+                    world.notify_harness(&harness, "session/cancel", params);
+                }
+            }
         }
     }
 

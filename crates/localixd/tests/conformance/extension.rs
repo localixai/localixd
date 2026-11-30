@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 /// A client that does not advertise the extension (a plain ACP client): it is answered as any
 /// other, its calls of `_ai.localix/*` methods are answered too, and it is sent no notification
-/// of ours; `session/new`, which tells an advertising client `_ai.localix/sessions/changed` before
-/// its answer, reaches it with nothing before the answer.
+/// of ours; a session's first turn, which tells an advertising client
+/// `_ai.localix/sessions/changed`, tells it nothing of ours.
 pub(crate) fn extension_plain_client_hears_plain_acp(daemon: &mut Daemon) -> Outcome {
     let ours = steps(daemon, &json!({}))?;
     ensure(ours.is_empty(), || {
@@ -33,7 +33,8 @@ pub(crate) fn extension_advertised_client_hears_ours(daemon: &mut Daemon) -> Out
 }
 
 /// `initialize` with `capabilities`, the daemon's advertisement checked, a method of ours
-/// called, a session made; the methods of the notifications of ours the client was sent.
+/// called, a session made and given a turn (the list hears of it then); the methods of the
+/// notifications of ours the client was sent.
 fn steps(
     daemon: &mut Daemon,
     capabilities: &Value,
@@ -54,6 +55,7 @@ fn steps(
     ensure(made["result"]["sessionId"].is_string(), || {
         format!("no session: {made}")
     })?;
+    crate::reopen::turn(daemon, &made["result"]["sessionId"], "hi")?;
     let ours = daemon
         .trace()
         .messages()
@@ -67,17 +69,24 @@ fn steps(
     Ok(ours)
 }
 
-/// What of the cases' traces is noise or an id: the session's moment and the list's cursor, its
-/// id and folder.
+/// What of the cases' traces is noise or an id: the session's and its turn's moments and the
+/// list's cursor, its id and folder, its stream's cursors and its prompt's idempotency key.
 pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
     match case {
         "extension_plain_client_hears_plain_acp" | "extension_advertised_client_hears_ours" => {
             Some((
-                &["/params/session/updatedAt", "/params/cursor"],
+                &[
+                    "/params/session/updatedAt",
+                    "/params/session/_meta/ai.localix~1turn/since",
+                    "/params/_meta/ai.localix~1at",
+                    "/params/cursor",
+                ],
                 &[
                     "/params/cwd",
                     "/params/sessionId",
                     "/params/session/cwd",
+                    "/params/_meta/ai.localix~1cursor",
+                    "/params/update/_meta/ai.localix~1prompt/idempotencyKey",
                     "/result/sessionId",
                 ],
             ))

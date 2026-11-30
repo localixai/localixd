@@ -1,6 +1,6 @@
 //! The list against its model (V1; Bun `daemon-session-list.test.ts`, "a list patched from
-//! events"): after any sequence of sessions made by the daemon, sessions made, continued and
-//! deleted outside, a slow harness and a moving clock, once every read has landed and the folder
+//! events"): after any sequence of sessions made by the daemon (listed from their first prompt,
+//! as the harness keeps them from then), sessions made, continued and deleted outside, a slow harness and a moving clock, once every read has landed and the folder
 //! is quiet, a fresh `session/list` equals what the harnesses' own sessions are, and so does the
 //! list a client patched from `_ai.localix/sessions/changed` alone.
 
@@ -22,6 +22,8 @@ const SEED: u64 = 20_261_128;
 enum Step {
     /// A client makes a session.
     New,
+    /// It prompts one it made (by its place among those): listed from its first turn.
+    Prompt(usize),
     /// The harness's own command line makes one.
     OutsideMade,
     /// It continues one it made (by its place among those).
@@ -40,6 +42,7 @@ enum Step {
 fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         3 => Just(Step::New),
+        2 => (0..8_usize).prop_map(Step::Prompt),
         3 => Just(Step::OutsideMade),
         3 => (0..8_usize).prop_map(Step::OutsideContinued),
         2 => (0..8_usize).prop_map(Step::OutsideDeleted),
@@ -122,11 +125,19 @@ proptest! {
         let reader = daemon.client(DeviceGrant::owner());
         daemon.list(reader, json!({}));
         let mut outside: Vec<String> = Vec::new();
+        let mut made: Vec<Value> = Vec::new();
         for (at, step) in steps.into_iter().enumerate() {
             match step {
                 Step::New => {
                     let params = json!({ "cwd": "/work", "mcpServers": [] });
-                    let _answered = daemon.request(actor, "session/new", params);
+                    if let Ok(answered) = daemon.request(actor, "session/new", params) {
+                        made.push(answered["sessionId"].clone());
+                    }
+                }
+                Step::Prompt(pick) if !made.is_empty() => {
+                    let id = made[pick % made.len()].clone();
+                    let prompt = json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "hi" }] });
+                    let _answered = daemon.request(actor, "session/prompt", prompt);
                 }
                 Step::OutsideMade => {
                     let made = daemon.agent(ALPHA).new_session("/work/outside");
@@ -143,7 +154,7 @@ proptest! {
                     daemon.agent(ALPHA).deleted(&id);
                     daemon.say(&[format!("{id}.jsonl")]);
                 }
-                Step::OutsideContinued(_) | Step::OutsideDeleted(_) => {}
+                Step::Prompt(_) | Step::OutsideContinued(_) | Step::OutsideDeleted(_) => {}
                 Step::List => {
                     daemon.list(actor, json!({}));
                 }
