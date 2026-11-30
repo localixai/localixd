@@ -316,6 +316,13 @@ jobs:
           for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
             cargo zigbuild --release --locked -p localixd --target "$target"
           done
+      # file and readelf read the executables; the lab's runner image may lack them.
+      - name: file and readelf on the lab's runners
+        if: runner.environment == 'self-hosted'
+        run: |
+          if ! command -v file >/dev/null || ! command -v readelf >/dev/null; then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends file binutils
+          fi
       # Rust's musl targets link static-pie, which `file` calls "static-pie linked", not
       # "statically linked": static is read from the ELF itself, as no program interpreter and no
       # shared library needed, for either kind.
