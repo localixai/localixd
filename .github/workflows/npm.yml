@@ -52,12 +52,16 @@ env:
 jobs:
   pack:
     name: Pack
-    runs-on: [self-hosted, Linux, X64]
+    # The lab's Docker runners, where scripts/lab-packages may install: npm-pack checks the
+    # release's signature with ssh-keygen, which their image lacks.
+    runs-on: [self-hosted, docker]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: ssh-keygen on the lab's runners
+        run: scripts/lab-packages ssh-keygen:openssh-client
       - name: The version and the ref may publish
         env:
           VERSION: ${{ inputs.version }}
