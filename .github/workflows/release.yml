@@ -1,18 +1,20 @@
 # A release of localixd (docs/development.md, "Release"), from the tag `v<version>`, which must be
 # Cargo.toml's `[workspace.package]` version. It is started by scripts/release-darwin on a Mac,
-# never by the tag alone: with `publish` false it is a dry run (every build, the signing and the
-# install test run, the release stays in this run's artifacts, nothing goes to the bucket). The
-# whole gate runs beside the builds.
+# never by the tag alone: with `publish` false nothing goes to the bucket or npm (every build, the
+# signing and the install test run, the release stays in this run's artifacts). The gate is not
+# run again: the release's commit must have passed ci.yml, which runs the whole `scripts/check`
+# on it (the `check` job asks), so a release proves nothing twice and waits for nothing twice.
 #
 # macOS: built, signed with the Developer ID (hardened runtime, a secure timestamp) and notarized
-# on a Mac by scripts/release-darwin, which runs the gate there and installs them with install.sh
-# before it puts the two executables on the draft release v<version> and starts this workflow.
-# The `darwin` job takes them from the draft. A bare executable cannot hold a stapled ticket;
-# Gatekeeper finds it online.
+# on a Mac by scripts/release-darwin, which starts this workflow first, so Linux builds while the
+# Mac does, then runs macOS's own checks, builds, notarizes and installs with install.sh, and puts
+# the two executables on the draft release v<version>. The `darwin` job waits for them there. A
+# bare executable cannot hold a stapled ticket; Gatekeeper finds it online.
 #
-# Linux: both executables on one x64 runner, static against musl, cross-compiled with
+# Linux: each executable on its own x64 runner at once, static against musl, cross-compiled with
 # cargo-zigbuild (zig as the C compiler for SQLite and ring): one file runs on any glibc or musl
-# Linux, with no libc version to match, and one job is fewer minutes than two native ones.
+# Linux, with no libc version to match. The dependencies are cached per target between releases
+# (the fat LTO of the final link is not, and is most of a build).
 #
 # Then one `SHA256SUMS` over every file, signed with the release key (`ssh-keygen -Y sign`,
 # namespace `localixd-release`, the key install.sh holds). install.sh installs the release from a
@@ -62,12 +64,15 @@ env:
   DOWNLOADS: https://dl.localix.ai
 
 jobs:
-  # The version the run releases, read first so the builds start at once; the whole gate runs
-  # beside them (`gate`) and nothing is published until it has passed.
+  # The version the run releases, and that its commit passed ci.yml (the whole gate), read first
+  # so the builds start at once.
   check:
     name: Version
     runs-on: [self-hosted, docker]
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -108,55 +113,35 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: scripts/release-notes "$VERSION" > /dev/null
-
-  # The whole gate, run beside the builds: publishing waits for it.
-  gate:
-    name: Check
-    runs-on: [self-hosted, docker]
-    timeout-minutes: 45
-    steps:
-      # On GitHub's runners the preinstalled SDKs the check never uses take most of the disk the
-      # whole gate's test binaries need; the lab's own runners have none.
-      - name: Room on the disk
-        if: runner.environment == 'github-hosted'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h / | tail -1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Rust toolchain
-        run: rustup toolchain install --no-self-update
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0
-      # Node.js with npm: the registry tests (`harness add` of an npm agent) and wrangler need it;
-      # GitHub's images have it, the lab's own runners do not.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          package-manager-cache: false
-      # ssh-keygen for the install test and the signature; the lab's runner image lacks it and
-      # allows apt-get through sudo for a workflow's own packages (scripts/lab-packages).
-      - name: ssh-keygen on the lab's runners
+      # gh for the runs; the lab's runner image may lack it.
+      - name: gh on the lab's runners
         if: runner.environment == 'self-hosted'
-        run: scripts/lab-packages ssh-keygen:openssh-client
-      # bun for the SDK's check (`sdk`: sdk/, AGENTS.md "Checks"), at sdk/package.json's
-      # packageManager version; the lab's runners have none.
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.5
-      - run: scripts/check
+        run: scripts/lab-packages gh:gh
+      # The gate (scripts/check, all of it) is ci.yml's on every push to main; the same commit is
+      # not checked twice. A commit without a passed ci.yml run is not released.
+      - name: The commit passed ci.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          passed="$(gh run list --workflow ci.yml --commit "$SHA" --status success --limit 1 \
+            --json databaseId --jq 'length')"
+          [ "$passed" = 1 ] ||
+            { echo "ci.yml has not passed on $SHA: push it to main and let CI pass first" >&2; exit 1; }
 
   # The macOS executables, built, signed and notarized on a Mac by scripts/release-darwin and
   # put on the draft release v<version>: taken from there and checked to be the 64-bit Mach-O
-  # executable of the architecture each names. A draft is visible only to a token that may write
-  # the repository's releases, so this job may; it runs nothing from the draft.
+  # executable of the architecture each names. The Mac starts this workflow before it builds, so
+  # the job waits for the two files on the draft (another machine's work, which no event reaches
+  # a workflow for; scripts/release-darwin cancels the run when its half fails). A draft is visible
+  # only to a token that may write the repository's releases, so this job may; it runs nothing
+  # from the draft.
   darwin:
     name: macOS executables (from the draft release)
     needs: check
     runs-on: [self-hosted, docker]
-    timeout-minutes: 10
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -175,8 +160,20 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -eu
-          [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = true ] ||
-            { echo "v$VERSION is not a draft release: scripts/release-darwin makes it" >&2; exit 1; }
+          # Both files on the draft v<version> (an unpublished release only).
+          ready() {
+            names="$(gh release view "v$VERSION" --json isDraft,assets \
+              --jq 'select(.isDraft) | .assets[].name' 2> /dev/null)" || return 1
+            for name in "localixd-$VERSION-darwin-arm64.gz" "localixd-$VERSION-darwin-x64.gz"; do
+              printf '%s\n' "$names" | grep -qxF "$name" || return 1
+            done
+          }
+          deadline=$(( $(date +%s) + 40 * 60 ))
+          until ready; do
+            [ "$(date +%s)" -lt "$deadline" ] ||
+              { echo "the draft v$VERSION has no macOS executables after 40 minutes" >&2; exit 1; }
+            sleep 15
+          done
           mkdir -p dist
           gh release download "v$VERSION" --dir dist --pattern "localixd-$VERSION-darwin-*.gz"
           # MH_MAGIC_64 and the CPU type, little-endian: arm64 0x0100000c, x86_64 0x01000007.
@@ -196,8 +193,13 @@ jobs:
           retention-days: 7
 
   linux:
-    name: Build (Linux, static)
+    name: Build (Linux ${{ matrix.arch }}, static)
     needs: check
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, target: x86_64-unknown-linux-musl, machine: X86-64 }
+          - { arch: arm64, target: aarch64-unknown-linux-musl, machine: AArch64 }
     runs-on: [self-hosted, docker]
     timeout-minutes: 45
     steps:
@@ -207,7 +209,11 @@ jobs:
       - name: Rust toolchain
         run: |
           rustup toolchain install --no-self-update
-          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+          rustup target add "${{ matrix.target }}"
+      # The dependencies' builds, kept per target between releases.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-${{ matrix.target }}
       # The zig version cargo-zigbuild's own CI builds with.
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -216,10 +222,7 @@ jobs:
         with:
           tool: cargo-zigbuild@0.24.1
       - name: Build
-        run: |
-          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
-            cargo zigbuild --release --locked -p localixd --target "$target"
-          done
+        run: cargo zigbuild --release --locked -p localixd --target "${{ matrix.target }}"
       # file and readelf read the executables; the lab's runner image may lack them.
       - name: file and readelf on the lab's runners
         if: runner.environment == 'self-hosted'
@@ -227,23 +230,23 @@ jobs:
       # Rust's musl targets link static-pie, which `file` calls "static-pie linked", not
       # "statically linked": static is read from the ELF itself, as no program interpreter and no
       # shared library needed, for either kind.
-      - name: Both are static for their machine, and the x64 one runs
+      - name: It is static for its machine, and the x64 one runs
         env:
           VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          MACHINE: ${{ matrix.machine }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          for pair in x86_64-unknown-linux-musl:X86-64 aarch64-unknown-linux-musl:AArch64; do
-            target="${pair%%:*}" machine="${pair#*:}"
-            bin="target/$target/release/localixd"
-            file "$bin"
-            readelf -hW "$bin" | grep -qE "Machine:[[:space:]]+.*$machine" ||
-              { echo "the $target executable is not for $machine" >&2; exit 1; }
-            if readelf -lW "$bin" | grep -q 'Requesting program interpreter' ||
-              readelf -dW "$bin" | grep -q '(NEEDED)'; then
-              echo "the $target executable is not static" >&2
-              exit 1
-            fi
-          done
-          bin=target/x86_64-unknown-linux-musl/release/localixd
+          bin="target/$TARGET/release/localixd"
+          file "$bin"
+          readelf -hW "$bin" | grep -qE "Machine:[[:space:]]+.*$MACHINE" ||
+            { echo "the $TARGET executable is not for $MACHINE" >&2; exit 1; }
+          if readelf -lW "$bin" | grep -q 'Requesting program interpreter' ||
+            readelf -dW "$bin" | grep -q '(NEEDED)'; then
+            echo "the $TARGET executable is not static" >&2
+            exit 1
+          fi
+          [ "$ARCH" = x64 ] || exit 0
           home="$(mktemp -d)"
           [ "$(LOCALIXD_HOME="$home" "$bin" --version)" = "$VERSION" ] ||
             { echo "the executable does not say $VERSION" >&2; exit 1; }
@@ -252,17 +255,16 @@ jobs:
       - name: Pack
         env:
           VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p dist
-          gzip -9 -n -c target/x86_64-unknown-linux-musl/release/localixd \
-            > "dist/localixd-$VERSION-linux-x64.gz"
-          gzip -9 -n -c target/aarch64-unknown-linux-musl/release/localixd \
-            > "dist/localixd-$VERSION-linux-arm64.gz"
-          cp THIRD_PARTY_NOTICES.txt dist/THIRD_PARTY_NOTICES.txt
+          gzip -9 -n -c "target/$TARGET/release/localixd" > "dist/localixd-$VERSION-linux-$ARCH.gz"
+          [ "$ARCH" != x64 ] || cp THIRD_PARTY_NOTICES.txt dist/THIRD_PARTY_NOTICES.txt
           ls -la dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: localixd-linux
+          name: localixd-linux-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           retention-days: 7
@@ -407,7 +409,7 @@ jobs:
   # the Cloudflare secrets.
   publish:
     name: Publish
-    needs: [check, gate, sign, install]
+    needs: [check, sign, install]
     if: >-
       startsWith(github.ref, 'refs/tags/v') && inputs.publish == true
     runs-on: [self-hosted, docker]
@@ -538,25 +540,26 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" --draft=false --latest
 
   # The npm packages `localixd` and `@localix-ai/localixd-<os>-<arch>` (npm.yml), from this run's
-  # release: packed and installed on macOS and Linux on every run that built and installed it,
-  # published only once the GitHub release was made, so a dry run publishes nothing. A run that
-  # should publish and did not reach the GitHub release does not start it.
+  # release: packed and installed on every run that built and installed it, published once the
+  # bucket holds the version (npm-pack reads it from there), beside the attestation and the GitHub
+  # release, so a dry run publishes nothing. A run that should publish and did not reach the
+  # bucket does not start it.
   npm:
     name: npm
-    needs: [check, sign, install, github]
+    needs: [check, sign, install, publish]
     if: >-
       always() &&
       needs.sign.result == 'success' &&
       needs.install.result == 'success' &&
-      (needs.github.result == 'success' ||
-       (needs.github.result == 'skipped' && inputs.publish != true))
+      (needs.publish.result == 'success' ||
+       (needs.publish.result == 'skipped' && inputs.publish != true))
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/npm.yml
     with:
       version: ${{ needs.check.outputs.version }}
-      publish: ${{ needs.github.result == 'success' }}
+      publish: ${{ needs.publish.result == 'success' }}
       from_run: true
     secrets:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
