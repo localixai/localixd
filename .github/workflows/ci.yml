@@ -31,7 +31,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || matrix.os }}
+    # macOS goes to the lab's own Mac while the organisation's variable MACOS_RUNNER names it
+    # (JSON, e.g. ["self-hosted","macOS","ARM64"]); without it, and for a fork, to GitHub's.
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || (matrix.os == 'macos-latest' && !github.event.pull_request.head.repo.fork && vars.MACOS_RUNNER) && fromJSON(vars.MACOS_RUNNER) || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
