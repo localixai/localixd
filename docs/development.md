@@ -123,32 +123,18 @@ test kit's fake agent and finds nothing.
 
 ## Release
 
-A release is made from the tag `v<version>`, which must be `Cargo.toml`'s `[workspace.package]`
-version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
-(`scripts/release-notes <version>` prints it). It has two halves: macOS on a Mac, the rest in CI.
-Push the tag, then on an Apple silicon Mac with the lab's secrets beside the checkout:
-
-```sh
-scripts/release-darwin <version>             # --dry-run: the workflow with publish false
-```
-
-From a fresh worktree of the tag it runs the whole gate on macOS, builds both macOS executables,
-signs and notarizes them, installs them with `install.sh` from a `file://` mirror signed with the
-release key, and only then puts them on the draft GitHub release `v<version>` and starts
-`.github/workflows/release.yml` from the tag. The workflow takes them from the draft, builds Linux,
-runs the gate on Linux, signs and installs, then publishes in four places; the script waits for it
-and installs the published release on the Mac from dl.localix.ai and from npm. The tag alone
-starts nothing.
+`.github/workflows/release.yml` runs on a tag `v<version>`, which must be `Cargo.toml`'s
+`[workspace.package]` version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
+(`scripts/release-notes <version>` prints it). It runs the gate, builds, signs and installs, then
+publishes in four places:
 
 - https://dl.localix.ai (the R2 bucket `localixd-releases`): `localixd/<version>/` first, then
   `install.sh` at the root and `localixd/latest`. This is where `install.sh` reads from. A version
   already released is never replaced.
-- A build attestation for every file the workflow made (`actions/attest-build-provenance`): a
-  signed statement, kept by GitHub, of the workflow run and the commit that built it. The macOS
-  executables have none: a Mac built them, and their Developer ID signature and notarization say
-  who; `SHA256SUMS`, which the workflow signs, covers them.
-- The GitHub release `v<version>`, the draft published, with the version's `CHANGELOG.md` section
-  as its notes and the files of the table below and `install.sh` attached.
+- A build attestation for every file of the release (`actions/attest-build-provenance`): a signed
+  statement, kept by GitHub, of the workflow run and the commit that built it.
+- The GitHub release `v<version>`, with the version's `CHANGELOG.md` section as its notes and the
+  files of the table below and `install.sh` attached.
 
 - npm, after the GitHub release (`.github/workflows/npm.yml`): the platform packages
   `@localix-ai/localixd-<os>-<arch>`, each holding one executable as it was signed, then
@@ -160,17 +146,22 @@ starts nothing.
 GitHub attests in a private repository only on Enterprise Cloud, so while the repository is
 private the attestation is skipped and the release goes out signed but not attested.
 
-With `publish` false (`--dry-run`) the workflow publishes nothing: the gate, every build, the
-signing and the install test run, the release is left in the run's `release` artifact for seven
-days, and the draft stays a draft. The upload, the attestation and the GitHub release are three
-jobs (`publish`, `attest`, `github`) that run only with `publish` true from the tag `v<version>`,
-each after the one before has passed. They are the only jobs given the Cloudflare secrets, the
-right to attest and the right to publish the release; `darwin`, which reads the draft, may write
-releases too, since GitHub shows a draft to no token that may not. The `npm` job runs on a dry run
-too, but only packs the npm packages and installs them on Linux (`scripts/npm-pack`,
-`scripts/npm-smoke`; the tarballs stay in the run's `npm` artifact). Its publishing job is the
-only one that sees `NPM_TOKEN`. Every job runs on Linux, so a release never waits for a macOS
-runner.
+Run by hand with `publish` false (the default), the same workflow is a dry run that publishes
+nothing: the gate, every build, the signing, the notarization and the install test run, and the
+release is left in the run's `release` artifact for seven days. The upload, the attestation and
+the GitHub release are three jobs (`publish`, `attest`, `github`) that run only on a tag, or on a
+dispatch with `publish` true from the tag, each after the one before has passed. They are the only
+jobs given the Cloudflare secrets, the right to attest and the right to write releases. The `npm`
+job runs on a dry run too, but only packs the npm packages and installs them on macOS and Linux
+(`scripts/npm-pack`, `scripts/npm-smoke`; the tarballs stay in the run's `npm` artifact). Its
+publishing job is the only one that sees `NPM_TOKEN`.
+
+```sh
+gh workflow run release.yml --ref main -f publish=false -f version=0.1.0
+```
+
+`version` must be `Cargo.toml`'s. A dispatch with `publish` true uploads only from the tag of that
+version (`--ref v<version>`); from anywhere else the check refuses it.
 
 A version already at dl.localix.ai reaches npm without a new release: `npm.yml` run by hand
 downloads it, checks its signature and sums, packs, installs and, with `publish` true from main or
@@ -188,18 +179,18 @@ scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
 | `SHA256SUMS`, `SHA256SUMS.sig`      | every file's SHA-256, signed with the release key                                       |
 
 The macOS executables are built on Apple silicon (x64 cross-compiled), signed with the Developer
-ID with the hardened runtime, and notarized, by `scripts/release-darwin`; a bare executable holds
-no stapled ticket, so Gatekeeper checks the notarization online. The Linux ones are linked
-statically against musl, cross-compiled with cargo-zigbuild, so one file runs on any Linux. Each
-build runs the executable its machine can before any secret is used. `SHA256SUMS` is signed with
+ID with the hardened runtime, and notarized; a bare executable holds no stapled ticket, so
+Gatekeeper checks the notarization online. The Linux ones are linked statically against musl,
+cross-compiled with cargo-zigbuild, so one file runs on any Linux. Each build job runs the
+executable its runner can before any secret is on the machine. `SHA256SUMS` is signed with
 `ssh-keygen -Y sign` (namespace `localixd-release`) only by the key whose public half is
-`install.sh`'s `RELEASE_KEY`, and verified before it is kept. `install.sh` installs the release
-from a local mirror on the Mac (`scripts/release-darwin`), on Linux x64 and arm64, and on Alpine
-x64 and arm64.
+`install.sh`'s `RELEASE_KEY`, and verified before it is kept. `install.sh` then installs the
+release from a local mirror on macOS, Linux x64, and Alpine x64 and arm64 (arm64 under QEMU on
+an x64 runner).
 
 A downloaded release is checked the way `install.sh` checks it: the signature of `SHA256SUMS`
-against the release key, then each file against `SHA256SUMS`. A Linux file's build attestation is
-checked with the GitHub CLI.
+against the release key, then each file against `SHA256SUMS`. Its build attestation is checked
+with the GitHub CLI.
 
 ```sh
 key="$(sed -n 's/^RELEASE_KEY="\(.*\)"$/\1/p' install.sh)"

@@ -144,17 +144,13 @@ every session ended), against `perf-release-profile`'s `abort`.
 | `scripts/npm-pack <version> <dir> [<out>]` | the npm packages of a release: its signature and sums checked, then five tarballs (`npm.yml`) |
 | `scripts/npm-smoke <version> <out>` | those tarballs installed with no registry and run: `npx localixd --version`, `acp --embedded` |
 | `scripts/lab-packages CMD:PKG ...` | in a workflow on the lab's runners: the programs their image lacks, from Ubuntu's archive over HTTPS, only those missing |
-| `scripts/release-darwin <version> [--dry-run]` | a release, on an Apple silicon Mac: the gate, the macOS executables built, signed, notarized and installed, the draft release, then `release.yml` from the tag; heavy |
 | `scripts/release-notes <version>` | prints the version's `CHANGELOG.md` section: the release's check and its GitHub release notes (C5) |
 | `scripts/fuzz [SECONDS]` | every fuzz target in turn (nightly) |
 
 The toolchain is `rust-toolchain.toml`'s. CI (`.github/workflows/ci.yml`) runs `scripts/check` on
-Linux only, with cargo-deny 0.22.2, cargo-about 0.9.3 and shellcheck 0.11.0; macOS's gate runs on
-a Mac, whole in `scripts/release-darwin` before every release. A release is made from a tag
-`v<version>` matching `Cargo.toml`'s version by `scripts/release-darwin <version>` on an Apple
-silicon Mac: macOS built, signed, notarized and installed there, put on the draft release, then
-`.github/workflows/release.yml` started from the tag for the rest (`docs/development.md`,
-"Release"); the tag alone starts nothing. `install.sh`'s `RELEASE_KEY` is the public half of the
+Linux and macOS with cargo-deny 0.22.2, cargo-about 0.9.3 and shellcheck 0.11.0. A release is a
+tag `v<version>` matching `Cargo.toml`'s version (`.github/workflows/release.yml`,
+`docs/development.md`, "Release"); `install.sh`'s `RELEASE_KEY` is the public half of the
 `LOCALIXD_RELEASE_KEY` secret, and the release refuses to sign with any other.
 
 CI and the release's gate install bun pinned by commit (C7), so `scripts/check` runs `sdk` there

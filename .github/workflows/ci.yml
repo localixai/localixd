@@ -1,7 +1,7 @@
-# localixd's gate (AGENTS.md "Checks") on Linux: inotify, /proc and the orphans test. macOS's half
-# (FSEvents, `ps`) runs on a Mac: the pre-push hook's fast checks, and the whole gate in
-# scripts/release-darwin before every release. CI calls the one entry point, `scripts/check`, and
-# nothing of its own (LS-GATE-4); actions are pinned by commit and the token reads only (LS-SEC-6).
+# localixd's gate (AGENTS.md "Checks") on Linux and macOS, where each runs what the other cannot:
+# inotify, /proc and the orphans test on Linux; FSEvents and `ps` on macOS. CI calls the one entry
+# point, `scripts/check`, and nothing of its own (LS-GATE-4); actions are pinned by commit and the
+# token reads only (LS-SEC-6).
 name: ci
 
 on:
@@ -26,9 +26,12 @@ env:
 
 jobs:
   check:
-    name: check (linux)
-    # A pull request from a fork runs on GitHub's runner, never on the lab's.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || fromJSON('["self-hosted", "docker"]') }}
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
