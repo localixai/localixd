@@ -51,13 +51,25 @@ pub(crate) fn recorded(case: &str, seen: &[String]) {
     }
 }
 
-/// A free port on this machine, for `daemon.toml`.
+/// A free port on this machine, for `daemon.toml`. The daemon binds it only later, so a port the
+/// system hands out (`:0`) and lets go may be handed to the next test running beside this one
+/// meanwhile. Ports are given in turn instead, each once per test process, from a span below
+/// the systems' own ephemeral ranges (32768 up on Linux, 49152 up on macOS), that process's
+/// span starting from its pid; one found taken is skipped.
 pub(crate) fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    use std::sync::atomic::{AtomicU16, Ordering};
+    const FIRST: u32 = 20_000;
+    const SPAN: u32 = 12_000;
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let start = std::process::id().wrapping_mul(97) % SPAN;
+    for _ in 0..SPAN {
+        let turn = u32::from(NEXT.fetch_add(1, Ordering::Relaxed));
+        let port = u16::try_from(FIRST + (start + turn) % SPAN).unwrap();
+        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return port;
+        }
+    }
+    panic!("no free port in {FIRST}..{}", FIRST + SPAN);
 }
 
 /// `serve` on `home`, once its socket answers.
