@@ -47,6 +47,12 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- The macOS executables are built, signed and notarized on a Mac (`scripts/release-darwin`), which
+  runs the whole gate and installs them with `install.sh` there before the release workflow
+  builds Linux and publishes; CI runs on Linux only. A macOS executable has no GitHub build
+  attestation: its Developer ID signature and notarization say who built it, and the signed
+  `SHA256SUMS` covers it.
+
 - `ai.localix.schema.json` has the form of ACP's own schema, so a generator reads both files the
   same way. `x-methods` lists each method under the side that handles it (`agent`: what a client
   calls; `client`: what the daemon sends), each method's shapes name it back (`x-side`,

@@ -3,7 +3,8 @@
 # dependencies, each holding the release's own signed executable; and the client SDK
 # `@localix-ai/localixd-sdk` (sdk/), built from the ref at the same version. scripts/npm-pack checks the
 # release's signature against install.sh's key and every file against SHA256SUMS, then packs;
-# scripts/npm-smoke installs the tarballs with no registry and runs them on macOS and Linux.
+# scripts/npm-smoke installs the tarballs with no registry and runs them on Linux; on macOS,
+# scripts/release-darwin runs the published package after the release.
 #
 # Called by release.yml after the GitHub release, on the files of its own run (`from_run`). Run
 # by hand, it reads a released version from https://dl.localix.ai, so a version released before
@@ -112,12 +113,9 @@ jobs:
           retention-days: 7
 
   smoke:
-    name: Install from npm tarballs on ${{ matrix.runner }}
+    name: Install from npm tarballs on Linux
     needs: pack
-    strategy:
-      matrix:
-        runner: [macos-15, ubuntu-24.04]
-    runs-on: ${{ (matrix.runner == 'ubuntu-24.04') && fromJSON('["self-hosted", "Linux", "X64"]') || matrix.runner }}
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

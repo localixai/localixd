@@ -1,0 +1,236 @@
+#!/bin/sh
+# The macOS half of a release (docs/development.md, "Release"), run on an Apple silicon Mac by
+# the person releasing; CI builds Linux only.
+#
+#   scripts/release-darwin <version> [--dry-run]
+#
+# From a fresh checkout of the tag v<version> (a git worktree, so this checkout's own state does
+# not count): the whole gate on macOS, both executables (x64 cross-compiles with Apple's own
+# toolchain), each signed with the Developer ID (hardened runtime, a secure timestamp) and
+# notarized with notarytool; then install.sh installs them from a file:// mirror signed with the
+# release key, with nothing on PATH but the system's. Only then do the two
+# `localixd-<version>-darwin-<arch>.gz` go to the draft GitHub release v<version>, and the release
+# workflow is started from the tag: it builds Linux, signs SHA256SUMS over every file, publishes,
+# and turns the draft into the release. Last, the published release is installed on this Mac from
+# https://dl.localix.ai and from npm. With --dry-run the workflow runs with `publish` false: the
+# draft stays a draft and nothing is uploaded or published.
+#
+# The secrets are read from $LOCALIXD_SECRETS (default: the lab workspace's
+# .secrets/github-actions next to this repository): `github-secrets.env` (APPLE_CERTIFICATE,
+# APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID, APPLE_API_KEY,
+# APPLE_API_ISSUER, APPLE_API_KEY_P8_B64) and `localixd-release.key`. None is printed; each reaches
+# only a scratch file of mode 600 removed on exit, and the certificate a keychain of its own,
+# removed on exit too. Needs git, gh, cargo, rustup, xcrun, jq, ssh-keygen, bun and Node.js.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+namespace=localixd-release
+secrets=${LOCALIXD_SECRETS:-$root/../.secrets/github-actions}
+repo=localixai/localixd
+
+fail() {
+  echo "release-darwin: $*" >&2
+  exit 1
+}
+say() { printf '\n== %s\n' "$*"; }
+
+[ $# -ge 1 ] && [ $# -le 2 ] || fail "usage: scripts/release-darwin <version> [--dry-run]"
+version=$1
+publish=true
+case "${2-}" in
+  '') ;;
+  --dry-run) publish=false ;;
+  *) fail "usage: scripts/release-darwin <version> [--dry-run]" ;;
+esac
+case "$version" in
+  '' | *[!0-9.]* | .* | *. | *..*) fail "$version is not a version" ;;
+esac
+tag="v$version"
+[ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || fail "runs on an Apple silicon Mac"
+env_file="$secrets/github-secrets.env"
+[ -s "$env_file" ] || fail "no $env_file"
+[ -s "$secrets/localixd-release.key" ] || fail "no $secrets/localixd-release.key"
+
+# One KEY=value line of github-secrets.env, unquoted; never printed.
+secret() {
+  value=$(grep -m1 "^$1=" "$env_file" | cut -d= -f2-) || true
+  value=${value#\"}; value=${value%\"}; value=${value#\'}; value=${value%\'}
+  [ -n "$value" ] || fail "$1 is missing in github-secrets.env"
+  printf '%s' "$value"
+}
+for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_TEAM_ID \
+  APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_P8_B64; do
+  secret "$name" > /dev/null
+done
+
+scratch=$(mktemp -d)
+chmod 700 "$scratch"
+work="$scratch/src"
+keychain="$scratch/signing.keychain-db"
+cleanup() {
+  if [ -f "$scratch/keychains-before" ]; then
+    # Keychain paths hold no spaces: splitting the list into arguments is meant.
+    # shellcheck disable=SC2046
+    security list-keychains -d user -s $(cat "$scratch/keychains-before") || true
+  fi
+  [ ! -f "$keychain" ] || security delete-keychain "$keychain" || true
+  git -C "$root" worktree remove --force "$work" 2> /dev/null || true
+  rm -rf "$scratch"
+}
+trap cleanup EXIT INT TERM
+
+say "the tag $tag"
+git -C "$root" fetch -q origin "refs/tags/$tag:refs/tags/$tag" || fail "origin has no tag $tag"
+git -C "$root" worktree add -q --detach "$work" "$tag"
+built=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' "$work/Cargo.toml")
+[ "$built" = "$version" ] || fail "$tag's Cargo.toml says ${built:-nothing}, not $version"
+"$work/scripts/release-notes" "$version" > /dev/null
+if draft=$(gh release view "$tag" -R "$repo" --json isDraft --jq .isDraft 2> /dev/null); then
+  [ "$draft" = true ] || fail "the release $tag is published already: a version is never replaced"
+fi
+
+# Release builds keep their dependencies between releases; the gate's own builds are the dev and
+# test profiles, apart from them.
+CARGO_TARGET_DIR="$root/target/release-darwin"
+MACOSX_DEPLOYMENT_TARGET=11.0
+export CARGO_TARGET_DIR MACOSX_DEPLOYMENT_TARGET
+
+say "the gate on macOS (scripts/check)"
+(cd "$work" && scripts/check)
+
+say "build"
+rustup target add aarch64-apple-darwin x86_64-apple-darwin > /dev/null
+for target in aarch64-apple-darwin x86_64-apple-darwin; do
+  (cd "$work" && cargo build --release --locked -p localixd --target "$target")
+done
+arm="$CARGO_TARGET_DIR/aarch64-apple-darwin/release/localixd"
+x64="$CARGO_TARGET_DIR/x86_64-apple-darwin/release/localixd"
+lipo -archs "$arm" | grep -qx arm64 || fail "$arm is not arm64"
+lipo -archs "$x64" | grep -qx x86_64 || fail "$x64 is not x86_64"
+home="$scratch/home-build"
+mkdir "$home"
+[ "$(LOCALIXD_HOME="$home" "$arm" --version)" = "$version" ] || fail "the executable does not say $version"
+LOCALIXD_HOME="$home" "$arm" harnesses > /dev/null
+
+say "sign"
+umask 077
+security list-keychains -d user | tr -d '"' | sed 's/^[[:space:]]*//' > "$scratch/keychains-before"
+password=$(openssl rand -hex 24)
+secret APPLE_CERTIFICATE | base64 --decode > "$scratch/signing.p12"
+security create-keychain -p "$password" "$keychain"
+security set-keychain-settings -lut 3600 "$keychain"
+security unlock-keychain -p "$password" "$keychain"
+# -x: the private key can sign but never be exported again.
+certificate_password=$(secret APPLE_CERTIFICATE_PASSWORD)
+security import "$scratch/signing.p12" -k "$keychain" -x -P "$certificate_password" \
+  -T /usr/bin/codesign > /dev/null
+certificate_password=
+rm -f "$scratch/signing.p12"
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+identity=$(secret APPLE_SIGNING_IDENTITY)
+security find-identity -v -p codesigning "$keychain" | grep -qF -- "$identity" ||
+  fail "the certificate holds no identity APPLE_SIGNING_IDENTITY names"
+# shellcheck disable=SC2046
+security list-keychains -d user -s "$keychain" $(cat "$scratch/keychains-before")
+team=$(secret APPLE_TEAM_ID)
+for bin in "$arm" "$x64"; do
+  codesign --force --options runtime --timestamp --identifier ai.localix.localixd \
+    --keychain "$keychain" --sign "$identity" "$bin"
+  codesign --verify --strict "$bin"
+  signed=$(codesign -dv "$bin" 2>&1)
+  printf '%s\n' "$signed" | grep -qx "TeamIdentifier=$team" || fail "$bin is not signed by the team"
+  printf '%s\n' "$signed" | grep -q 'flags=.*runtime' || fail "$bin has no hardened runtime"
+done
+
+say "notarize"
+# notarytool's exit status is not the verdict: the JSON's `status` is, and on anything but
+# Accepted the submission's log says why.
+secret APPLE_API_KEY_P8_B64 | base64 --decode > "$scratch/api.p8"
+mkdir "$scratch/notarize"
+cp "$arm" "$scratch/notarize/localixd-darwin-arm64"
+cp "$x64" "$scratch/notarize/localixd-darwin-x64"
+ditto -c -k "$scratch/notarize" "$scratch/notarize.zip"
+key_id=$(secret APPLE_API_KEY)
+issuer=$(secret APPLE_API_ISSUER)
+xcrun notarytool submit "$scratch/notarize.zip" --key "$scratch/api.p8" --key-id "$key_id" \
+  --issuer "$issuer" --wait --timeout 30m --output-format json > "$scratch/notary.json" ||
+  echo "notarytool submit exited $?" >&2
+id=$(jq -r '.id // empty' "$scratch/notary.json" 2> /dev/null || true)
+status=$(jq -r '.status // empty' "$scratch/notary.json" 2> /dev/null || true)
+[ -n "$id" ] || fail "notarytool took no submission"
+echo "submission $id: ${status:-no status}"
+if [ "$status" != Accepted ]; then
+  xcrun notarytool log "$id" --key "$scratch/api.p8" --key-id "$key_id" --issuer "$issuer" || true
+  fail "notarization ended ${status:-with no status}"
+fi
+
+say "pack"
+dist="$scratch/dist"
+mkdir "$dist"
+gzip -9 -n -c "$arm" > "$dist/localixd-$version-darwin-arm64.gz"
+gzip -9 -n -c "$x64" > "$dist/localixd-$version-darwin-x64.gz"
+ls -la "$dist"
+
+# What CI does for the whole release, for these two files: SHA256SUMS signed with the release key
+# (refused unless its public half is install.sh's), then install.sh from a file:// mirror.
+say "install.sh installs them from a file:// mirror"
+mirror="$scratch/mirror"
+mkdir -p "$mirror/localixd/$version"
+cp "$dist"/*.gz "$work/THIRD_PARTY_NOTICES.txt" "$mirror/localixd/$version/"
+(cd "$mirror/localixd/$version" && find . -type f | sed 's|^\./||' | LC_ALL=C sort |
+  while read -r name; do
+    printf '%s  %s\n' "$(shasum -a 256 "$name" | cut -d' ' -f1)" "$name"
+  done > "$scratch/SHA256SUMS" && mv "$scratch/SHA256SUMS" SHA256SUMS)
+cp "$secrets/localixd-release.key" "$scratch/release.key"
+[ -z "$(tail -c 1 "$scratch/release.key")" ] || echo >> "$scratch/release.key"
+public=$(ssh-keygen -y -f "$scratch/release.key" | cut -d' ' -f1-2)
+grep -qxF "RELEASE_KEY=\"$public\"" "$work/install.sh" || fail "install.sh does not hold the key's public half"
+(cd "$mirror/localixd/$version" && ssh-keygen -q -Y sign -f "$scratch/release.key" -n "$namespace" SHA256SUMS)
+rm -f "$scratch/release.key"
+printf '%s\n' "$version" > "$mirror/localixd/latest"
+cp "$work/install.sh" "$mirror/install.sh"
+home="$scratch/home-install"
+mkdir "$home"
+env -i HOME="$home" PATH=/usr/bin:/bin LOCALIXD_RELEASE_URL="file://$mirror/localixd" sh "$mirror/install.sh"
+[ "$(env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" --version)" = "$version" ] ||
+  fail "the installed executable does not say $version"
+env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" harnesses > /dev/null
+
+say "the draft release $tag"
+if gh release view "$tag" -R "$repo" > /dev/null 2>&1; then
+  gh release upload "$tag" -R "$repo" --clobber "$dist"/*.gz
+else
+  gh release create "$tag" -R "$repo" --draft --verify-tag --title "localixd $version" \
+    --notes "Draft: the release workflow publishes it." "$dist"/*.gz
+fi
+
+say "the release workflow (publish $publish)"
+since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+gh workflow run release.yml -R "$repo" --ref "$tag" -f version="$version" -f publish="$publish"
+run=''
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  sleep 5
+  run=$(gh run list -R "$repo" --workflow release.yml --event workflow_dispatch --limit 5 \
+    --json databaseId,headBranch,createdAt \
+    --jq "[.[] | select(.headBranch == \"$tag\" and .createdAt >= \"$since\")][0].databaseId // empty")
+  [ -z "$run" ] || break
+done
+[ -n "$run" ] || fail "the release workflow did not start"
+echo "https://github.com/$repo/actions/runs/$run"
+gh run watch "$run" -R "$repo" --exit-status > /dev/null || fail "the release workflow failed: run $run"
+[ "$publish" = true ] || { echo "dry run: passed; the draft $tag stays a draft"; exit 0; }
+
+say "the published release on this Mac"
+home="$scratch/home-published"
+mkdir "$home"
+curl -fsSL https://dl.localix.ai/install.sh | env -i HOME="$home" PATH=/usr/bin:/bin sh
+[ "$(env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" --version)" = "$version" ] ||
+  fail "dl.localix.ai's install.sh does not install $version"
+seen=''
+for _ in $(seq 1 30); do
+  seen=$(cd "$scratch" && npx -y "localixd@$version" --version 2> /dev/null) || seen=''
+  [ "$seen" != "$version" ] || break
+  sleep 10
+done
+[ "$seen" = "$version" ] || fail "npm's localixd@$version does not run on this Mac"
+echo "localixd $version: released, installed from dl.localix.ai and npm on this Mac"
