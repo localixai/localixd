@@ -144,21 +144,40 @@ impl Peer {
     }
 }
 
+/// The most bytes of lines written in one go; past it the rest waits for the next write.
+const MOST_BATCHED: usize = 1 << 20;
+
 /// Writes every message the peer sends, one line each, until the outbox closes or a write fails;
-/// then the connection is closed.
+/// then the connection is closed. The lines already waiting go out in one write, flushed once the
+/// outbox is empty: a flush per line costs a hop to tokio's blocking pool each, and a replay of a
+/// long history made the bench measure this agent instead of the daemon. Order is kept, and the
+/// last line waiting is never held back.
 pub(super) async fn write_all(
     peer: Rc<Peer>,
     mut outbox: mpsc::Receiver<Value>,
     mut out: impl AsyncWrite + Unpin,
 ) {
+    let mut batch = String::new();
     while let Some(message) = outbox.recv().await {
-        let mut line = message.to_string();
-        line.push('\n');
-        if out.write_all(line.as_bytes()).await.is_err() || out.flush().await.is_err() {
+        batch.clear();
+        push_line(&mut batch, &message);
+        while batch.len() < MOST_BATCHED {
+            let Ok(more) = outbox.try_recv() else {
+                break;
+            };
+            push_line(&mut batch, &more);
+        }
+        if out.write_all(batch.as_bytes()).await.is_err() || out.flush().await.is_err() {
             break;
         }
     }
     peer.close();
+}
+
+/// Adds `message` to `batch` as one line.
+fn push_line(batch: &mut String, message: &Value) {
+    batch.push_str(&message.to_string());
+    batch.push('\n');
 }
 
 /// Where a connection stands on `initialize` (v2: nothing else is served before it).

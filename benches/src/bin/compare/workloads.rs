@@ -109,7 +109,14 @@ fn at_rest(
         cpu,
         millis(after.cpu_ms.saturating_sub(before.cpu_ms)),
     );
-    put(runs, said, millis(u64::try_from(heard).unwrap_or(u64::MAX)));
+    if !heard.is_empty() {
+        crate::say(&format!("{said}: heard {heard:?}"));
+    }
+    put(
+        runs,
+        said,
+        millis(u64::try_from(heard.len()).unwrap_or(u64::MAX)),
+    );
     Ok(())
 }
 

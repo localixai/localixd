@@ -6,12 +6,16 @@ use crate::daemon::Daemon;
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// `initialize` in ACP v2, the only version either daemon speaks.
+/// `initialize` in ACP v2, advertising the extension as the daemon's clients do: without it the
+/// daemon sends a plain ACP client no `_ai.localix/*` notification, and the list's
+/// `_ai.localix/sessions/pending` is one the workloads wait for.
 pub(crate) fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
     let params = json!({
         "protocolVersion": 2,
         "info": { "name": "localixd-compare", "version": "0" },
-        "capabilities": {},
+        "capabilities": {
+            "_meta": { localixd_contracts::meta::PROTOCOL: localixd_contracts::meta::LOCALIX_PROTOCOL },
+        },
     });
     daemon.request("initialize", &params).map(drop)
 }
@@ -21,9 +25,11 @@ pub(crate) fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
 pub(crate) fn listed(daemon: &mut Daemon) -> Result<(), Failure> {
     let first = daemon.request("session/list", &json!({}))?;
     if pending(&first["_meta"]["ai.localix/list"]) {
-        daemon.wait(|message| {
-            message["method"] == "_ai.localix/sessions/pending" && !pending(&message["params"])
-        })?;
+        daemon
+            .wait(|message| {
+                message["method"] == "_ai.localix/sessions/pending" && !pending(&message["params"])
+            })
+            .map_err(|f| f.during("_ai.localix/sessions/pending, nothing pending"))?;
     }
     Ok(())
 }
@@ -101,7 +107,9 @@ fn answered_and(
 ) -> Result<(), Failure> {
     let (mut answered, mut done) = (false, false);
     while !(answered && done) {
-        let message = daemon.wait(|message| message["id"] == id || ended(message))?;
+        let message = daemon
+            .wait(|message| message["id"] == id || ended(message))
+            .map_err(|f| f.during(method))?;
         if message["id"] == id {
             if message.get("result").is_none() {
                 return Err(Failure::new(format!("{method} failed: {message}")));

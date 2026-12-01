@@ -9,6 +9,10 @@ publish.workspace = true
 
 [dependencies]
 criterion.workspace = true
+# `compare` advertises the extension at the number the daemon speaks, as every client of ours
+# does (`_ai.localix/*` reaches only a client that advertises it), read from here so it never
+# drifts from the daemon's.
+localixd-contracts = { path = "../crates/contracts" }
 # `compare` (V8): the daemon's messages and the results file, and its one error type.
 serde_json.workspace = true
 thiserror.workspace = true

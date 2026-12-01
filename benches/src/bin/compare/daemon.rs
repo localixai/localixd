@@ -123,7 +123,9 @@ impl Daemon {
 
     /// Waits for the answer to request `id`; an error answer fails the run.
     pub(crate) fn answer(&mut self, id: u64, method: &str) -> Result<Value, Failure> {
-        let answer = self.wait(|message| message.get("id") == Some(&json!(id)))?;
+        let answer = self
+            .wait(|message| message.get("id") == Some(&json!(id)))
+            .map_err(|f| f.during(method))?;
         match answer.get("result") {
             Some(result) => Ok(result.clone()),
             None => Err(Failure::new(format!("{method} failed: {answer}"))),
@@ -145,18 +147,18 @@ impl Daemon {
         }
     }
 
-    /// Lets `span` pass with nothing asked of the daemon, and gives how many messages it sent
-    /// meanwhile (an idle daemon sends none).
-    pub(crate) fn quiet(&mut self, span: Duration) -> Result<usize, Failure> {
+    /// Lets `span` pass with nothing asked of the daemon, and gives the messages it sent
+    /// meanwhile, each by its method (an idle daemon sends none).
+    pub(crate) fn quiet(&mut self, span: Duration) -> Result<Vec<String>, Failure> {
         let until = Instant::now() + span;
-        let mut heard = 0;
+        let mut heard = Vec::new();
         loop {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Ok(heard);
             }
             match self.lines.recv_timeout(left) {
-                Ok(_) => heard += 1,
+                Ok(message) => heard.push(message["method"].as_str().unwrap_or("?").to_owned()),
                 Err(RecvTimeoutError::Timeout) => return Ok(heard),
                 Err(RecvTimeoutError::Disconnected) => return Err(self.ended("stdout closed")),
             }

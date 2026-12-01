@@ -42,6 +42,11 @@ impl Failure {
     pub(crate) fn io(what: &str, error: &std::io::Error) -> Self {
         Self(format!("{what}: {error}"))
     }
+
+    /// The same failure, named by what was being done when it came: a workload, a request.
+    pub(crate) fn during(self, what: &str) -> Self {
+        Self(format!("{what}: {}", self.0))
+    }
 }
 
 /// What the workloads are made of.
@@ -121,10 +126,10 @@ fn run() -> Result<bool, Failure> {
     let mut runs: Runs = BTreeMap::new();
     for run in 0..args.plan.runs {
         say(&format!("run {} of {}", run + 1, args.plan.runs));
-        workloads::start(&subject, &args.plan, &mut runs)?;
-        workloads::prompt(&subject, &args.plan, &mut runs)?;
-        workloads::list(&subject, &args.plan, &mut runs)?;
-        workloads::held(&subject, &args.plan, &mut runs)?;
+        workloads::start(&subject, &args.plan, &mut runs).map_err(|f| f.during("start"))?;
+        workloads::prompt(&subject, &args.plan, &mut runs).map_err(|f| f.during("prompt"))?;
+        workloads::list(&subject, &args.plan, &mut runs).map_err(|f| f.during("list"))?;
+        workloads::held(&subject, &args.plan, &mut runs).map_err(|f| f.during("held"))?;
     }
     sizes(&subject, &mut runs);
     let figures: report::Figures = runs
