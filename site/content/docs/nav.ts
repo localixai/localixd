@@ -23,8 +23,8 @@ const docs: DocsConfig = {
     },
     {
       title: 'Protocol',
-      blurb: 'What a client says to localixd, and what crosses the encrypted link.',
-      pages: ['protocol', 'versions', 'link'],
+      blurb: 'What a client says to localixd, the TypeScript SDK that says it, and what crosses the encrypted link.',
+      pages: ['protocol', 'sdk', 'versions', 'link'],
     },
   ],
   unlisted: {},

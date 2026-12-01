@@ -108,6 +108,7 @@ tmux new -d -s localixd localixd serve
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](https://localixd.localix.ai/docs/running#running-it)                                                 |
 | a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](https://localixd.localix.ai/docs/link#commands), [Devices](https://localixd.localix.ai/docs/devices)                             |
 | your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](https://localixd.localix.ai/docs/quickstart), [Protocol](https://localixd.localix.ai/docs/protocol), [Link](https://localixd.localix.ai/docs/link) |
+| a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](https://localixd.localix.ai/docs/sdk), [sdk/README.md](sdk/README.md) |
 
 Clients and agents may each speak ACP v2 or v1, on a connection of their own; the daemon
 translates between them ([ACP versions](https://localixd.localix.ai/docs/versions)); a v1 client that
@@ -115,6 +116,31 @@ advertises `ai.localix/terminals` also gets a command's output, and one that adv
 `ai.localix/state` what still runs in a session after its turn (commands, watchers, subagents),
 which v1 has no update for. Besides sessions, a client can read
 the machine's files and git and each agent's plan usage through the daemon's own methods.
+
+### A client in TypeScript
+
+`@localix-ai/localixd-sdk` (in [`sdk/`](sdk/README.md)) is the daemon's client for TypeScript,
+for an editor extension, a web app behind a relay or a script. Its types, method tables and
+decoders are generated from the same two schemas the daemon is held to, ACP v2's and
+`ai.localix.schema.json`, so a client keeps no copy of the contract. Every message that arrives
+is checked against them before your code sees it:
+
+```ts
+import { connect } from '@localix-ai/localixd-sdk'
+import { stdioTransport } from '@localix-ai/localixd-sdk/node'
+
+const conn = await connect({
+  transport: stdioTransport(), // starts `localixd acp`
+  client: { name: 'my-client', version: '1.0.0' },
+  handlers: { 'session/request_permission': askThePerson },
+})
+const { sessions } = await conn.acp.request('session/list')
+const machine = await conn.localix?.request('_ai.localix/machine/info')
+```
+
+`conn.localix` is `null` when the other side is an ACP agent without the extension. The SDK's
+version is the daemon's: `npm install @localix-ai/localixd-sdk` takes the one for the daemon you
+run.
 
 ## Documentation
 
@@ -124,7 +150,8 @@ the machine's files and git and each agent's plan usage through the daemon's own
 | [Running localixd](https://localixd.localix.ai/docs/running)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
 | [Harnesses](https://localixd.localix.ai/docs/harnesses)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](https://localixd.localix.ai/docs/devices) | which device a connection is, `access.toml`, pairing and revoking devices                          |
-| [Client protocol](https://localixd.localix.ai/docs/protocol)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key                  |
+| [Client protocol](https://localixd.localix.ai/docs/protocol)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
+| [TypeScript SDK](https://localixd.localix.ai/docs/sdk)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
 | [ACP versions](https://localixd.localix.ai/docs/versions)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
 | [Link protocol](https://localixd.localix.ai/docs/link)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
 | [Development](docs/development.md)    | the crates and their layers, the checks, conformance, the live check, a release                    |

@@ -3,10 +3,10 @@
 #
 #   scripts/check            everything: shellcheck, fmt, clippy, tests (the conformance suite
 #                            too), every bench once (its fixture, not its budget), deny, notices,
-#                            install
+#                            install, the SDK (sdk/, with bun on PATH)
 #   scripts/check --fast     shellcheck, fmt, clippy and the layer rules: no daemon is started
 #   scripts/check --only a,b the named checks alone (shell, fmt, clippy, layers, test, benches,
-#                            deny, notices, install)
+#                            deny, notices, install, sdk)
 #
 # It runs the checks in a fixed order and stops at the first failure with its output.
 # Exit 0: all passed; 1: one failed; 2: a usage error.
@@ -15,7 +15,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-all="shell fmt clippy layers test benches deny notices install"
+all="shell fmt clippy layers test benches deny notices install sdk"
 # The cargo-deny CI installs (.github/workflows/ci.yml).
 deny_version=0.22.2
 fast="shell fmt clippy layers"
@@ -73,6 +73,13 @@ for check in $checks; do
     notices) run notices scripts/notices --check ;;
     # install.sh against signed releases in a local folder, no network (scripts/install-test).
     install) run install scripts/install-test ;;
+    # The client SDK (D3): its format and lint, its generated files against the two schemas, its
+    # types, and its tests (the conformance traces read through its decoders). bun is PATH's.
+    sdk)
+      command -v bun >/dev/null 2>&1 || { echo "check: sdk needs bun on PATH" >&2; exit 1; }
+      [ -d sdk/node_modules ] || run sdk-deps sh -c 'cd sdk && bun install --frozen-lockfile'
+      run sdk sh -c 'cd sdk && bun run check'
+      ;;
     *) echo "check: no check named $check ($all)" >&2; exit 2 ;;
   esac
 done

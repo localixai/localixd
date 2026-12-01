@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "env": { "builtin": true },
+  // What flowapi prints is held by flowapi's own tests and by `bun run check:generated`.
+  "ignorePatterns": ["**/node_modules/**", "src/generated/**", "dist/**"],
+  "rules": {
+    // C2, C4 (LS-REPO-1, LS-REPO-2): small files, small functions.
+    "max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "max-lines-per-function": [
+      "error",
+      { "max": 80, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-depth": ["error", 4],
+    "max-params": ["error", 4],
+    "complexity": ["error", 15],
+    // P4 (LS-ERR-1, LS-ERR-3, LS-TS-2).
+    "eqeqeq": "error",
+    "no-console": "error",
+    "no-empty": "error",
+    "no-var": "error",
+    // ACP names its extension field `_meta`; nothing else of ours starts with an underscore.
+    "no-underscore-dangle": ["error", { "allow": ["_meta"] }],
+    "prefer-const": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    // The peer's typed tables are reached through one assertion each, in the place that builds
+    // them (`src/api.ts`, `src/meta.ts`): the type is the table's own proof (LS-TYPE-3).
+    "typescript/no-unsafe-type-assertion": "off",
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "unicorn/filename-case": ["error", { "cases": { "kebabCase": true } }]
+  },
+  "overrides": [
+    {
+      // The generation script reports on the console; the library never does.
+      "files": ["scripts/**"],
+      "rules": { "no-console": "off" }
+    }
+  ]
+}

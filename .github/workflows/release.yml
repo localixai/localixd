@@ -146,6 +146,11 @@ jobs:
       - name: ssh-keygen on the lab's runners
         if: runner.environment == 'self-hosted'
         run: scripts/lab-packages ssh-keygen:openssh-client
+      # bun for the SDK's check (`sdk`: sdk/, AGENTS.md "Checks"), at sdk/package.json's
+      # packageManager version; the lab's runners have none.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
       - run: scripts/check
 
   darwin:

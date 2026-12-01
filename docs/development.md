@@ -22,7 +22,7 @@ crates/
   acp          2  the ACP SDK's seam: a client's connection served, a harness's driven, raw
   transport    2  the Unix socket, the loopback port, stdio and the link out, as lines
   store        2  SQLite
-  fs           2  bounded reads, private atomic writes, FSEvents and inotify watches
+  fs           2  bounded reads, private atomic writes, FSEvents and inotify watches on one hub
   process      2  harness process groups, git and version probes with deadlines
   http         2  pairing, the registry and npm packages over HTTPS
   localixd     3  the command line, the shell that drives the core, the assembly
@@ -30,6 +30,7 @@ crates/
   conformance  -  black-box runs of the daemon, and the live check `live` (tests and by hand)
 benches/        criterion budgets for every crate (V7), and `compare` (V8)
 fuzz/           cargo-fuzz targets, a workspace of its own (V5, nightly); `scripts/fuzz [SECONDS]`
+sdk/            `@localix-ai/localixd-sdk`, the TypeScript client, generated from the two schemas (D3)
 ```
 
 The number is the layer (`AGENTS.md`, R1-R5): dependencies point inward only, the pure layers do
@@ -45,7 +46,7 @@ translator, so the core sees v2 alone.
 
 ```sh
 scripts/check          # shellcheck, fmt, clippy, the layer rules, every test, every bench once,
-                       # cargo deny, the notices, the install test
+                       # cargo deny, the notices, the install test, the SDK (bun on PATH)
 scripts/check --fast   # shellcheck, fmt, clippy, the layer rules
 scripts/check --only install,deny
 ```
@@ -53,7 +54,8 @@ scripts/check --only install,deny
 CI (`.github/workflows/ci.yml`) runs `scripts/check` on Linux and macOS with the pinned
 toolchain, cargo-deny 0.22.2, cargo-about 0.9.3 and shellcheck 0.11.0, and scans the history for
 secrets. Here, `scripts/notices` takes cargo-about 0.9.3 from PATH, else installs it once into
-`target/tools`; `scripts/check` takes cargo-deny and shellcheck from PATH.
+`target/tools`; `scripts/check` takes cargo-deny, shellcheck and bun from PATH. CI has no bun
+yet, so its `scripts/check` fails at `sdk` until `ci.yml` installs it (`AGENTS.md`, "Checks").
 
 `scripts/setup` installs the git hooks once per clone; they run `scripts/check --fast`. Every
 check by name, and the single test targets worth running alone, are in `AGENTS.md`, "Checks".
@@ -67,6 +69,12 @@ The wire the daemon speaks is held by three files: the official ACP v2 schema
 (`crates/localixd/tests/conformance.rs`) drive the daemon as a client does, check every message
 against the schema of its connection's version and compare the whole conversation with its
 recorded trace in `crates/localixd/tests/conformance/traces/` (V3 in `AGENTS.md`).
+
+The extension's schema has the form of ACP's own (`crates/contracts/tests/fixtures/README.md`),
+so the SDK's `src/generated/` is generated from the two v2 files together (`bun run gen` in
+`sdk/`, D3). A change to either schema regenerates it in the same change; `check:generated`
+fails otherwise. The SDK's tests read every message the daemon sent in the v2 traces through its
+decoders, so a trace that changes is checked against the client too.
 
 Every fenced `json`, `jsonl` and `toml` example in the docs (`site/content/docs/` and `docs/`) names in its info string what it is
 (`json acp-v2`, `jsonl acp-v1`, `json localix <shape>`, `json link <shape>`,
@@ -130,9 +138,10 @@ publishes in four places:
 
 - npm, after the GitHub release (`.github/workflows/npm.yml`): the platform packages
   `@localix-ai/localixd-<os>-<arch>`, each holding one executable as it was signed, then
-  `localixd`, the launcher that takes them as optional dependencies at the same version. Each is
-  published with provenance (`npm publish --provenance`). A version npm has already is left
-  alone.
+  `localixd`, the launcher that takes them as optional dependencies at the same version, then the
+  client SDK `@localix-ai/localixd-sdk`, built from `sdk/` of the ref the run publishes from when
+  its version is the release's. Each is published with provenance (`npm publish --provenance`).
+  A version npm has already is left alone.
 
 GitHub attests in a private repository only on Enterprise Cloud, so while the repository is
 private the attestation is skipped and the release goes out signed but not attested.

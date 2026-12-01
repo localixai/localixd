@@ -17,7 +17,9 @@ methods named `_ai.localix/*` and `_meta` keys named `ai.localix/*`. Three files
 | `crates/contracts/tests/fixtures/ai.localix.schema.json` | the extension: every `_ai.localix/*` method, notification, `ai.localix/*` key and the `data` of its error codes |
 
 The code is the authority. [The last section](#where-the-contract-and-the-daemon-differ) lists
-what the contract names that the daemon does not serve yet.
+what the contract names that the daemon does not serve yet. How to read
+`ai.localix.schema.json` is in [The schema of the extension](#the-schema-of-the-extension). A
+TypeScript client can take every type and decoder on this page ready-made from [the SDK](sdk.md).
 
 Related pages: [the link](link.md) for a service that relays browsers to the daemon,
 [harnesses](harnesses.md) for the agents behind it, [quick start](quickstart.md) for the short
@@ -1101,11 +1103,13 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
-| `ai.localix/place`     | the update of every `session/update` the daemon sends, live or as history                                                                                    |
+| `ai.localix/place`     | the update of every numbered `session/update`, live or as history; not the `replay_complete` the daemon makes itself                                        |
 | `ai.localix/prompt`    | a live `user_message` or `user_message_chunk` for a prompt                                                                                                   |
 | `ai.localix/history`   | the `replay_complete` of a tail                                                                                                                              |
 | `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
 | `ai.localix/approvals` | a mode value under which the agent acts without asking                                                                                                       |
+| `ai.localix/terminals` | `clientCapabilities._meta` of a v1 client's `initialize`: it takes a command's output                                                                        |
+| `ai.localix/state`     | `clientCapabilities._meta` of a v1 client's `initialize`: it takes each `state_update`                                                                       |
 
 `ai.localix/harness` on a session or a list entry is the harness's id and name; on `session/new`
 and `session/options` it is the id alone:
@@ -1227,6 +1231,56 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
   "paths": ["src/main.ts"]
 }
 ```
+
+## The schema of the extension
+
+`ai.localix.schema.json` has the form of ACP's own schema, so one reader takes both files the same
+way. A client in another language can generate its types, method tables and decoders from the
+two files together; [the SDK](sdk.md) is that, done for TypeScript.
+
+`x-methods` lists the methods by the side that handles them. `agent` holds what a client calls
+and the daemon answers: every method in [Methods of the extension](#methods-of-the-extension).
+`client` holds what the daemon sends a client: the request `_ai.localix/access/ask` and every
+notification in [Notifications of the extension](#notifications-of-the-extension). An entry names
+its shapes by reference, `request` and `result` for a request, `notification` for a notification:
+
+```jsonc
+"_ai.localix/machine/info": {
+  "request": "#/$defs/MachineInfoParams",
+  "result": "#/$defs/MachineInfoResult",
+  "description": "The machine's system, processor, name and memory, and the daemon's version and uptime."
+}
+```
+
+Each of those shapes names its side and its method back, so a type can be read without the table:
+`MachineInfoParams` has `"x-side": "agent"` and `"x-method": "_ai.localix/machine/info"`. No other
+shape has them, and no shape belongs to two methods.
+
+`x-meta` lists each [`_meta` key](#meta-keys) with the places it is put. A place has `on`, where
+it is in words; `schema`, the shape of the value; and `in`, the types whose own `_meta` carries
+the key there:
+
+```jsonc
+"ai.localix/turn": [
+  {
+    "on": "each session/list entry and the session of _ai.localix/sessions/changed",
+    "schema": { "$ref": "#/$defs/TurnMeta" },
+    "in": ["SessionInfo", "SessionEntry"]
+  }
+]
+```
+
+A name in `in` is a type of this file if it is there, else of ACP v2 (`SessionInfo` is ACP's,
+`SessionEntry` the extension's); no name is in both. A name may be a union, and then each of its
+variants carries the key. A key a client writes has a place of its own: `ai.localix/harness` is
+read on `NewSessionResponse`, `SessionInfo` and the rest, and written on `NewSessionRequest` and
+`SessionOptionsRequest`.
+
+`x-errors` gives each error code the daemon adds `data` to (`-32003`, `-32011`) its message and
+the shape of that `data` ([Errors](#errors)).
+
+`cargo test -p localixd-contracts --test schema_form` holds this form, and
+`--test schema` holds the daemon's own types to the file both ways.
 
 ## Where the contract and the daemon differ
 

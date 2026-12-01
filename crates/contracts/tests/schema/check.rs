@@ -82,7 +82,12 @@ fn compiled(doc: &Value, def: &str) -> Schema {
 }
 
 pub(crate) fn def_of(reference: &Value) -> String {
-    reference["$ref"]
+    def_named(&reference["$ref"])
+}
+
+/// The shape a plain reference string names (`"#/$defs/<Name>"`), as `x-methods` writes them.
+pub(crate) fn def_named(reference: &Value) -> String {
+    reference
         .as_str()
         .unwrap()
         .trim_start_matches("#/$defs/")
@@ -182,30 +187,31 @@ impl Check {
         }
     }
 
-    fn call<M: Call>(&mut self, map: &str) -> String {
-        let entry = self.doc[map][M::NAME].clone();
-        assert!(entry.is_object(), "{map} has no {}", M::NAME);
-        self.hold::<M::Params>(&def_of(&entry["params"]));
-        self.hold::<M::Result>(&def_of(&entry["result"]));
+    /// Holds a call's params and result to the shapes `x-methods.<side>` names for it.
+    fn call<M: Call>(&mut self, side: &str) -> String {
+        let entry = self.doc["x-methods"][side][M::NAME].clone();
+        assert!(entry.is_object(), "x-methods.{side} has no {}", M::NAME);
+        self.hold::<M::Params>(&def_named(&entry["request"]));
+        self.hold::<M::Result>(&def_named(&entry["result"]));
         M::NAME.to_owned()
     }
 }
 
 impl Visit for Check {
     fn method<M: Call>(&mut self) {
-        let name = self.call::<M>("x-methods");
+        let name = self.call::<M>("agent");
         self.methods.push(name);
     }
 
     fn client_method<M: Call>(&mut self) {
-        let name = self.call::<M>("x-client-methods");
+        let name = self.call::<M>("client");
         self.client_methods.push(name);
     }
 
     fn notification<N: Notify>(&mut self) {
-        let entry = self.doc["x-notifications"][N::NAME].clone();
-        assert!(entry.is_object(), "x-notifications has no {}", N::NAME);
-        self.hold::<N::Params>(&def_of(&entry["params"]));
+        let entry = self.doc["x-methods"]["client"][N::NAME].clone();
+        assert!(entry.is_object(), "x-methods.client has no {}", N::NAME);
+        self.hold::<N::Params>(&def_named(&entry["notification"]));
         self.notifications.push(N::NAME.to_owned());
     }
 

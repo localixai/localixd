@@ -2,9 +2,9 @@
 //! web's contract follows too): the schema is the source, and this test fails on any drift between
 //! the two, both ways.
 //!
-//! - **Names.** Every method both ways, notification, `_meta` key and error code the schema
-//!   names is visited by [`contract::visit`] with the same shape names, in the same order, and
-//!   every shape of the schema is held to a Rust type.
+//! - **Names.** Every method both ways (`x-methods.agent`, `x-methods.client`), notification,
+//!   `_meta` key and error code the schema names is visited by [`contract::visit`] with the same
+//!   shape names, in the same order, and every shape of the schema is held to a Rust type.
 //! - **Rust takes what the schema takes.** For each shape, seeded values the schema takes
 //!   ([`sample::valid`]) parse, write back to a value the schema takes, keep every field they
 //!   had, and parse again to the same value.
@@ -45,9 +45,15 @@ fn the_rust_contract_is_the_zod_contract_both_ways() {
         names.sort();
         names
     };
+    let (agent, client) = (&doc["x-methods"]["agent"], &doc["x-methods"]["client"]);
+    assert_eq!(
+        keys(&doc["x-methods"]),
+        ["agent", "client"],
+        "x-methods is grouped by the side that handles a message, as ACP's is"
+    );
     assert_eq!(
         check.methods,
-        keys(&doc["x-methods"]),
+        keys(agent),
         "the methods, in the contract's order"
     );
     let all: Vec<String> = Method::ALL
@@ -55,33 +61,23 @@ fn the_rust_contract_is_the_zod_contract_both_ways() {
         .map(|method| method.name().to_owned())
         .collect();
     assert_eq!(check.methods, all, "Method::ALL is every method visited");
-    assert_eq!(check.client_methods, keys(&doc["x-client-methods"]));
+    let entries_with = |field: &str| client_entries(client, field);
+    assert_eq!(check.client_methods, entries_with("request"));
     assert_eq!(
         sorted(check.notifications.clone()),
-        sorted(keys(&doc["x-notifications"]))
+        sorted(entries_with("notification"))
     );
-    let meta: Vec<(String, String)> = doc["x-meta"]
-        .as_object()
-        .unwrap()
-        .iter()
-        .flat_map(|(key, entries)| {
-            entries
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|entry| (key.clone(), def_of(&entry["schema"])))
-        })
-        .collect();
+    assert_eq!(
+        keys(client).len(),
+        check.client_methods.len() + check.notifications.len(),
+        "a client entry is a request or a notification, nothing else"
+    );
+    let meta = meta_shapes(doc);
     assert_eq!(
         check.meta, meta,
         "every _meta key with its shapes, in order"
     );
-    let errors: Vec<(String, String)> = doc["x-errors"]
-        .as_object()
-        .unwrap()
-        .iter()
-        .map(|(code, entry)| (code.clone(), def_of(&entry["data"])))
-        .collect();
+    let errors = error_shapes(doc);
     assert_eq!(sorted_pairs(check.errors.clone()), sorted_pairs(errors));
     let defs: BTreeSet<String> = keys(&doc["$defs"]).into_iter().collect();
     assert_eq!(
@@ -105,6 +101,39 @@ fn the_rust_contract_is_the_zod_contract_both_ways() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+/// The entries of `x-methods.client` that have `field` (`request` or `notification`), in order.
+fn client_entries(client: &Value, field: &str) -> Vec<String> {
+    let entries = client.as_object().unwrap().iter();
+    let with = entries.filter(|(_, entry)| entry.get(field).is_some());
+    with.map(|(name, _)| name.clone()).collect()
+}
+
+/// Every `_meta` key with the shape of each of its places, in the schema's order.
+fn meta_shapes(doc: &Value) -> Vec<(String, String)> {
+    doc["x-meta"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .flat_map(|(key, entries)| {
+            entries
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| (key.clone(), def_of(&entry["schema"])))
+        })
+        .collect()
+}
+
+/// Every error code with the shape of its `data`.
+fn error_shapes(doc: &Value) -> Vec<(String, String)> {
+    doc["x-errors"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(code, entry)| (code.clone(), def_of(&entry["data"])))
+        .collect()
 }
 
 fn sorted_pairs(mut pairs: Vec<(String, String)>) -> Vec<(String, String)> {

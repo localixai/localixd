@@ -1,0 +1,64 @@
+{
+  "name": "@localix-ai/localixd-sdk",
+  "version": "0.2.0",
+  "description": "TypeScript client for localixd: ACP v2 and the daemon's _ai.localix/* extension, typed and checked from the daemon's own schemas, over stdio, its socket or a transport you pass.",
+  "keywords": [
+    "acp",
+    "agent-client-protocol",
+    "json-rpc",
+    "localixd",
+    "sdk"
+  ],
+  "homepage": "https://github.com/localixai/localixd/tree/main/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/localixai/localixd/issues"
+  },
+  "license": "MIT",
+  "author": "Localix Lab (https://localix.ai)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/localixai/localixd.git",
+    "directory": "sdk"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "gen": "bun scripts/gen.ts",
+    "check:generated": "bun scripts/gen.ts --check",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --type-aware",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "bun test",
+    "check": "bun run format:check && bun run lint && bun run check:generated && bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@localix-ai/flowapi": "0.4.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.11",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.4.5"
+}

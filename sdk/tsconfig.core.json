@@ -1,0 +1,8 @@
+{
+  // The core alone, with no platform's types: a file outside `src/node/` that names a socket, a
+  // process, a buffer or a timer of a platform does not compile (P1, LS-CORE-1).
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src"],
+  "exclude": ["src/node"]
+}

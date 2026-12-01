@@ -58,10 +58,11 @@ const CARDS: Card[] = [
   {
     tag: 'Docs',
     title: 'The documentation',
-    text: 'The docs: the quick start, the protocol a client speaks and what localixd adds to it, how to add an agent, and how the link to a service is encrypted. `llms.txt` holds the same for a model.',
+    text: 'The docs: the quick start, the protocol a client speaks and what localixd adds to it, the TypeScript SDK, how to add an agent, and how the link to a service is encrypted. `llms.txt` holds the same for a model.',
     links: [
       { label: 'Quick start', href: `${DOCS}/quickstart` },
       { label: 'Protocol', href: `${DOCS}/protocol` },
+      { label: 'SDK', href: `${DOCS}/sdk` },
       { label: 'Agents', href: `${DOCS}/harnesses` },
       { label: 'The link', href: `${DOCS}/link` },
       { label: 'llms.txt', href: '/llms.txt' },

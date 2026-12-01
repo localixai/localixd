@@ -54,6 +54,11 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      # bun for the SDK's check (`sdk`: sdk/, AGENTS.md "Checks"), at sdk/package.json's
+      # packageManager version; the lab's runners have none.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
       # ssh-keygen for the install test (it signs a test release); the lab's runner image lacks
       # it and allows apt-get through sudo for a workflow's own packages (scripts/lab-packages).
       - name: ssh-keygen on the lab's runners

@@ -6,26 +6,27 @@ Install: `curl -fsSL https://dl.localix.ai/install.sh | sh` on macOS or Linux, o
 
 How to integrate, by what you are building:
 
-- A client (an editor, a script, an app): start `localixd acp` and speak ACP v2 on stdio, one JSON message a line; or open a WebSocket on `~/.localixd/daemon.sock` at `/acp`; or on the loopback port with a bearer token. Send `initialize` with `protocolVersion: 2` and `capabilities._meta["ai.localix/protocol"] = 4` to get the extension's notifications. Then `session/new` (pick an agent with `_meta["ai.localix/harness"] = {"id": "<harness>"}`), `session/prompt`, and read `session/update` until a `state_update` of `idle`.
+- A client (an editor, a script, an app): start `localixd acp` and speak ACP v2 on stdio, one JSON message a line; or open a WebSocket on `~/.localixd/daemon.sock` at `/acp`; or on the loopback port with a bearer token. Send `initialize` with `protocolVersion: 2` and `capabilities._meta["ai.localix/protocol"] = 4` to get the extension's notifications. Then `session/new` (pick an agent with `_meta["ai.localix/harness"] = {"id": "<harness>"}`), `session/prompt`, and read `session/update` until a `state_update` of `idle`. In TypeScript, `@localix-ai/localixd-sdk` (`sdk/`, on npm at the daemon's version) does this with types and decoders generated from the daemon's schemas: `connect({ transport: stdioTransport(), client, handlers })` gives `acp` and `localix` (`null` when the extension is absent).
 - A relay service (so browsers reach a machine): serve `POST /daemon/pair`, the link socket `GET /daemon/link`, `GET /daemon/link/spare` and `GET /daemon/link/<id>`, and pass binary frames between a browser and the daemon unchanged. The browser and the daemon run Noise IK or XXpsk3 and seal each ACP message; the service reads none of it.
 - An agent (a harness): speak ACP v1 or v2 on stdio, offer models as a select config option of category `model`, and add an entry to `~/.localixd/harnesses.toml`; or publish it in the ACP registry for `localixd harness add <id>`.
 
-Everything the daemon adds to ACP is under methods `_ai.localix/*` and `_meta` keys `ai.localix/*`, defined in one JSON Schema. Every JSON example in the docs is checked against the official ACP schema of its version or that file by `cargo test -p localixd-conformance --test docs`.
+Everything the daemon adds to ACP is under methods `_ai.localix/*` and `_meta` keys `ai.localix/*`, defined in one JSON Schema in the form of ACP's own: `x-methods` by the side that handles each method (`agent`: what a client calls; `client`: what the daemon sends), `x-side` and `x-method` on each method's shapes, `x-meta` with each key's places and the types that carry it (`in`), `x-errors` with the `data` of its error codes. Every JSON example in the docs is checked against the official ACP schema of its version or that file by `cargo test -p localixd-conformance --test docs`.
 
 ## Docs
 
 - [Quick start](https://localixd.localix.ai/docs/quickstart): a Python client of about 30 lines with the exact stdio transcript, the minimum relay service, your own harness.
 - [Running localixd](https://localixd.localix.ai/docs/running): what `install.sh` checks, `serve` and `acp`, the daemon's folder and every file in it, the log, every command.
-- [Client protocol](https://localixd.localix.ai/docs/protocol): connecting, initialize and versions, the extension, sessions (new, model select and moves, prompt and turn, permissions, cancel, list, resume and replay, close), devices and grants, every `_ai.localix/*` method and notification, every `ai.localix/*` key, errors, and what the contract names that the daemon does not serve yet.
+- [Client protocol](https://localixd.localix.ai/docs/protocol): connecting, initialize and versions, the extension, sessions (new, model select and moves, prompt and turn, permissions, cancel, list, resume and replay, close), devices and grants, every `_ai.localix/*` method and notification, every `ai.localix/*` key, errors, how to read the extension's schema, and what the contract names that the daemon does not serve yet.
 - [Link protocol](https://localixd.localix.ai/docs/link): pairing codes, `POST /daemon/pair`, the link and stream sockets, the spare, liveness, Noise handshakes, sealed frames, close codes, the interop vectors, what the relay sees.
 - [Harnesses](https://localixd.localix.ai/docs/harnesses): adding agents from the ACP registry, every key of `harnesses.toml`, `limits` for usage, `sessionsAt`, icons, what the daemon asks of an agent, v1 agents.
 - [Devices and access](https://localixd.localix.ai/docs/devices): which device a connection is, `access.toml`, asks, the `devices` commands.
+- [TypeScript SDK](https://localixd.localix.ai/docs/sdk): `@localix-ai/localixd-sdk`: `connect`, the transports (stdio, the socket, your own), what it checks, how it is generated; every option in [sdk/README.md](sdk/README.md).
 - [ACP versions](https://localixd.localix.ai/docs/versions): the ACP v1 and v2 mapping, method by method, update by update, capabilities, errors, what a v1 party loses.
 - [Development](docs/development.md): the crates and their layers, the checks, the contract and conformance, the live check, a release and its files.
 
 ## Schemas and vectors
 
-- [ai.localix.schema.json](crates/contracts/tests/fixtures/ai.localix.schema.json): the extension: every `_ai.localix/*` method both ways, notification, `ai.localix/*` key, and the `data` of its error codes.
+- [ai.localix.schema.json](crates/contracts/tests/fixtures/ai.localix.schema.json): the extension: every `_ai.localix/*` method both ways, notification, `ai.localix/*` key with the ACP types that carry it, and the `data` of its error codes; its form is in [its README](crates/contracts/tests/fixtures/README.md).
 - [ACP v2 schema](crates/contracts/schema/acp-sdk/schema.unstable.json) and [ACP v1 schema](crates/contracts/schema/acp-sdk/v1.schema.json): the official schemas the daemon is held to.
 - [Interop vectors](crates/e2e/tests/fixtures/interop.json): the end-to-end channel byte for byte; a browser implementation passes these.
 - [Recorded conversations](crates/localixd/tests/conformance/traces/): real exchanges with the daemon, one JSON message a line.
@@ -33,4 +34,4 @@ Everything the daemon adds to ACP is under methods `_ai.localix/*` and `_meta` k
 ## Optional
 
 - [README](README.md): what localixd is, the three-step quick start, the documentation index.
-- [AGENTS.md](AGENTS.md): the rules the daemon is built by (layers, security S1-S8, the ACP rule D3).
+- [AGENTS.md](AGENTS.md): the rules the daemon and its SDK are built by (layers, security S1-S8, the ACP rule D3).

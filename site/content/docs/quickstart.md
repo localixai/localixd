@@ -65,7 +65,8 @@ select and the agent's other options. The session enters the list (`_ai.localix/
 `created`) when its first turn begins, not when it is made. To start in another agent, put
 `"_meta": {"ai.localix/harness": {"id": "codex-acp"}}` in `session/new`. A client that is not a
 child process opens a WebSocket on `~/.localixd/daemon.sock` at `/acp` instead, one text frame per
-message. Next: [protocol.md](protocol.md), from "Sessions" on.
+message. In TypeScript, [the SDK](sdk.md) does all of this with types and checks every message.
+Next: [protocol.md](protocol.md), from "Sessions" on.
 
 ## Write a relay service
 

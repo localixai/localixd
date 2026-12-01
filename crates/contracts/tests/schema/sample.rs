@@ -172,6 +172,8 @@ pub(crate) fn resolve<'a>(doc: &'a Value, node: &'a Value) -> &'a Value {
     }
 }
 
+/// The keywords sample.rs reads or may ignore: `x-side` and `x-method` only annotate the shape a
+/// method names (ACP's own convention), they constrain no value.
 const KNOWN: &[&str] = &[
     "type",
     "properties",
@@ -194,6 +196,8 @@ const KNOWN: &[&str] = &[
     "$ref",
     "default",
     "description",
+    "x-side",
+    "x-method",
 ];
 
 /// A value `node` takes.

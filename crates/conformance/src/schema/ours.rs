@@ -1,7 +1,9 @@
-//! The daemon's own contract, `ai.localix.schema.json` (`crates/contracts/tests/fixtures/`): the
-//! methods named `_ai.localix/*` a client calls (`x-methods`), the one the daemon calls on a client
-//! (`x-client-methods`), the notifications it sends (`x-notifications`), and the shape under each
-//! `ai.localix/*` key of a `_meta` (`x-meta`, any of the places a key is used).
+//! The daemon's own contract, `ai.localix.schema.json` (`crates/contracts/tests/fixtures/`), in
+//! the form ACP's schema has: `x-methods` grouped by the side that handles a message, `agent` (the
+//! methods named `_ai.localix/*` a client calls, the daemon answers) and `client` (the one the
+//! daemon calls on a client, and the notifications it sends), each entry naming its `request` and
+//! `result` or its `notification` by a `$defs` reference; and the shape under each `ai.localix/*`
+//! key of a `_meta` (`x-meta`, any of the places a key is used).
 
 use crate::Direction;
 use flowschema::Schema;
@@ -29,26 +31,24 @@ impl Ours {
     fn new(doc: &Value) -> Self {
         let one = |schema: Value| with_defs(doc, &schema);
         let mut by_method = BTreeMap::new();
-        let ways = [
-            ("x-methods", Direction::ToDaemon, Direction::FromDaemon),
-            (
-                "x-client-methods",
-                Direction::FromDaemon,
-                Direction::ToDaemon,
-            ),
+        // The side that handles a message: a client calls what the agent side handles, the
+        // daemon calls what the client side handles.
+        let sides = [
+            ("agent", Direction::ToDaemon, Direction::FromDaemon),
+            ("client", Direction::FromDaemon, Direction::ToDaemon),
         ];
-        for (table, asks, answers) in ways {
-            for (name, method) in entries(&doc[table]) {
-                by_method.insert(
-                    (asks, "Request", name.clone()),
-                    one(method["params"].clone()),
-                );
-                by_method.insert((answers, "Response", name), one(method["result"].clone()));
+        for (side, asks, answers) in sides {
+            for (name, entry) in entries(&doc["x-methods"][side]) {
+                if entry.get("request").is_some() {
+                    let ask = (asks, "Request", name.clone());
+                    by_method.insert(ask, one(shape(&entry["request"])));
+                    let answer = (answers, "Response", name);
+                    by_method.insert(answer, one(shape(&entry["result"])));
+                } else {
+                    let note = (Direction::FromDaemon, "Notification", name);
+                    by_method.insert(note, one(shape(&entry["notification"])));
+                }
             }
-        }
-        for (name, note) in entries(&doc["x-notifications"]) {
-            let key = (Direction::FromDaemon, "Notification", name);
-            by_method.insert(key, one(note["params"].clone()));
         }
         let meta = entries(&doc["x-meta"])
             .map(|(key, places)| {
@@ -68,8 +68,8 @@ impl Ours {
         }
     }
 
-    /// Who sends a request or a notification of ours named `method`: a client calls `x-methods`,
-    /// the daemon calls `x-client-methods` and sends `x-notifications`.
+    /// Who sends a request or a notification of ours named `method`: a client calls what
+    /// `x-methods.agent` names, the daemon calls and sends what `x-methods.client` names.
     pub(crate) fn sender(&self, method: &str) -> Option<Direction> {
         self.by_method
             .keys()
@@ -170,6 +170,11 @@ fn with_defs(doc: &Value, schema: &Value) -> Schema {
     Schema::new(&Value::Object(root))
 }
 
+/// The schema a `x-methods` entry's reference (`"#/$defs/<Name>"`) points at.
+fn shape(reference: &Value) -> Value {
+    json!({ "$ref": reference })
+}
+
 /// The entries of one of the contract's tables, by name.
 fn entries(table: &Value) -> impl Iterator<Item = (String, &Value)> {
     table
@@ -199,6 +204,16 @@ mod tests {
     #[test]
     fn the_contract_tells_its_shapes_from_others() {
         let ours = contract();
+        let sender = |method: &str| ours.sender(method);
+        assert_eq!(sender("_ai.localix/files/list"), Some(Direction::ToDaemon));
+        assert_eq!(
+            sender("_ai.localix/access/ask"),
+            Some(Direction::FromDaemon)
+        );
+        assert_eq!(
+            sender("_ai.localix/files/changed"),
+            Some(Direction::FromDaemon)
+        );
         let usage = "_ai.localix/usage/list";
         let good = json!({ "usage": [] });
         assert_eq!(

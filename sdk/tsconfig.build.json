@@ -1,0 +1,14 @@
+{
+  // The published files: `src/` as JavaScript with declarations, checked against Node's types
+  // only, so the core cannot reach for a platform API by accident (P1, LS-CORE-1).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    "sourceMap": false,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

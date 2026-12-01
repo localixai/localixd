@@ -3,356 +3,208 @@
   "title": "localixd extensions to ACP",
   "description": "Methods named `_ai.localix/*` and `_meta` keys `ai.localix/*` that localixd adds to the Agent Client Protocol. The daemon advertises the extension under `ai.localix/protocol` in its initialize capabilities `_meta`; it sends a client the notifications and requests here only when that client advertised the same key.",
   "x-methods": {
-    "_ai.localix/harnesses/list": {
-      "description": "Every harness the daemon knows, as it last checked them on this machine.",
-      "params": {
-        "$ref": "#/$defs/HarnessesListParams"
+    "agent": {
+      "_ai.localix/harnesses/list": {
+        "request": "#/$defs/HarnessesListParams",
+        "result": "#/$defs/HarnessesListResult",
+        "description": "Every harness the daemon knows, as it last checked them on this machine."
       },
-      "result": {
-        "$ref": "#/$defs/HarnessesListResult"
-      }
-    },
-    "_ai.localix/harnesses/refresh": {
-      "description": "Checks every harness on this machine again now (commands on PATH, their versions) and answers the new list, with the ids whose state changed. Asked by a client, never on a timer.",
-      "params": {
-        "$ref": "#/$defs/HarnessesRefreshParams"
+      "_ai.localix/harnesses/refresh": {
+        "request": "#/$defs/HarnessesRefreshParams",
+        "result": "#/$defs/HarnessesRefreshResult",
+        "description": "Checks every harness on this machine again now (commands on PATH, their versions) and answers the new list, with the ids whose state changed. Asked by a client, never on a timer."
       },
-      "result": {
-        "$ref": "#/$defs/HarnessesRefreshResult"
-      }
-    },
-    "_ai.localix/files/list": {
-      "description": "The entries of one folder inside a root, folders first, each by name.",
-      "params": {
-        "$ref": "#/$defs/FilesListParams"
+      "_ai.localix/files/list": {
+        "request": "#/$defs/FilesListParams",
+        "result": "#/$defs/FilesListResult",
+        "description": "The entries of one folder inside a root, folders first, each by name."
       },
-      "result": {
-        "$ref": "#/$defs/FilesListResult"
-      }
-    },
-    "_ai.localix/files/read": {
-      "description": "One file: its text when it is text and small enough, and always its size and hash.",
-      "params": {
-        "$ref": "#/$defs/FilesReadParams"
+      "_ai.localix/files/read": {
+        "request": "#/$defs/FilesReadParams",
+        "result": "#/$defs/FilesReadResult",
+        "description": "One file: its text when it is text and small enough, and always its size and hash."
       },
-      "result": {
-        "$ref": "#/$defs/FilesReadResult"
-      }
-    },
-    "_ai.localix/files/write": {
-      "description": "Writes a file whole, atomically. `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is.",
-      "params": {
-        "$ref": "#/$defs/FilesWriteParams"
+      "_ai.localix/files/write": {
+        "request": "#/$defs/FilesWriteParams",
+        "result": "#/$defs/FilesWriteResult",
+        "description": "Writes a file whole, atomically. `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is."
       },
-      "result": {
-        "$ref": "#/$defs/FilesWriteResult"
-      }
-    },
-    "_ai.localix/files/mkdir": {
-      "description": "Makes a folder, and the folders above it that are missing; one that exists is `exists`.",
-      "params": {
-        "$ref": "#/$defs/FilesMkdirParams"
+      "_ai.localix/files/mkdir": {
+        "request": "#/$defs/FilesMkdirParams",
+        "result": "#/$defs/FilesMkdirResult",
+        "description": "Makes a folder, and the folders above it that are missing; one that exists is `exists`."
       },
-      "result": {
-        "$ref": "#/$defs/FilesMkdirResult"
-      }
-    },
-    "_ai.localix/files/rename": {
-      "description": "Renames or moves a file, folder or link inside the root; never over something that exists (`exists`). A link is moved as a link.",
-      "params": {
-        "$ref": "#/$defs/FilesRenameParams"
+      "_ai.localix/files/rename": {
+        "request": "#/$defs/FilesRenameParams",
+        "result": "#/$defs/FilesRenameResult",
+        "description": "Renames or moves a file, folder or link inside the root; never over something that exists (`exists`). A link is moved as a link."
       },
-      "result": {
-        "$ref": "#/$defs/FilesRenameResult"
-      }
-    },
-    "_ai.localix/files/delete": {
-      "description": "Deletes a file, a link (never what it points to) or a folder, for good: there is no trash. A folder with anything in it needs `recursive`, else `not-empty`. The client confirms first.",
-      "params": {
-        "$ref": "#/$defs/FilesDeleteParams"
+      "_ai.localix/files/delete": {
+        "request": "#/$defs/FilesDeleteParams",
+        "result": "#/$defs/FilesDeleteResult",
+        "description": "Deletes a file, a link (never what it points to) or a folder, for good: there is no trash. A folder with anything in it needs `recursive`, else `not-empty`. The client confirms first."
       },
-      "result": {
-        "$ref": "#/$defs/FilesDeleteResult"
-      }
-    },
-    "_ai.localix/files/search": {
-      "description": "Files and folders whose names match `query`, best first: in a repository the files git lists (tracked, and untracked ones not ignored), elsewhere a bounded walk that skips `.git` and `node_modules`. An empty query answers the shortest paths.",
-      "params": {
-        "$ref": "#/$defs/FilesSearchParams"
+      "_ai.localix/files/search": {
+        "request": "#/$defs/FilesSearchParams",
+        "result": "#/$defs/FilesSearchResult",
+        "description": "Files and folders whose names match `query`, best first: in a repository the files git lists (tracked, and untracked ones not ignored), elsewhere a bounded walk that skips `.git` and `node_modules`. An empty query answers the shortest paths."
       },
-      "result": {
-        "$ref": "#/$defs/FilesSearchResult"
-      }
-    },
-    "_ai.localix/files/watch": {
-      "description": "Sends this connection `_ai.localix/files/changed` for the root until it unwatches or goes away; watching a root already watched does nothing more.",
-      "params": {
-        "$ref": "#/$defs/FilesWatchParams"
+      "_ai.localix/files/watch": {
+        "request": "#/$defs/FilesWatchParams",
+        "result": "#/$defs/FilesWatchResult",
+        "description": "Sends this connection `_ai.localix/files/changed` for the root until it unwatches or goes away; watching a root already watched does nothing more."
       },
-      "result": {
-        "$ref": "#/$defs/FilesWatchResult"
-      }
-    },
-    "_ai.localix/files/unwatch": {
-      "description": "Stops the changes of a root reaching this connection.",
-      "params": {
-        "$ref": "#/$defs/FilesUnwatchParams"
+      "_ai.localix/files/unwatch": {
+        "request": "#/$defs/FilesUnwatchParams",
+        "result": "#/$defs/FilesUnwatchResult",
+        "description": "Stops the changes of a root reaching this connection."
       },
-      "result": {
-        "$ref": "#/$defs/FilesUnwatchResult"
-      }
-    },
-    "_ai.localix/git/status": {
-      "description": "The folder's repository: branch, upstream distance and every changed file.",
-      "params": {
-        "$ref": "#/$defs/GitStatusParams"
+      "_ai.localix/git/status": {
+        "request": "#/$defs/GitStatusParams",
+        "result": "#/$defs/GitStatusResult",
+        "description": "The folder's repository: branch, upstream distance and every changed file."
       },
-      "result": {
-        "$ref": "#/$defs/GitStatusResult"
-      }
-    },
-    "_ai.localix/git/diff": {
-      "description": "One file's unified diff: the work tree against the index, or with `staged` the index against the head. An untracked file is its whole text as added.",
-      "params": {
-        "$ref": "#/$defs/GitDiffParams"
+      "_ai.localix/git/diff": {
+        "request": "#/$defs/GitDiffParams",
+        "result": "#/$defs/GitDiffResult",
+        "description": "One file's unified diff: the work tree against the index, or with `staged` the index against the head. An untracked file is its whole text as added."
       },
-      "result": {
-        "$ref": "#/$defs/GitDiffResult"
-      }
-    },
-    "_ai.localix/git/branches": {
-      "description": "The local branches, the one checked out, and how far each is from its upstream.",
-      "params": {
-        "$ref": "#/$defs/GitBranchesParams"
+      "_ai.localix/git/branches": {
+        "request": "#/$defs/GitBranchesParams",
+        "result": "#/$defs/GitBranchesResult",
+        "description": "The local branches, the one checked out, and how far each is from its upstream."
       },
-      "result": {
-        "$ref": "#/$defs/GitBranchesResult"
-      }
-    },
-    "_ai.localix/git/log": {
-      "description": "A page of the commits reachable from the head, newest first: `skip` of them left out, at most `limit`; `more` when there are others after. An empty repository has none.",
-      "params": {
-        "$ref": "#/$defs/GitLogParams"
+      "_ai.localix/git/log": {
+        "request": "#/$defs/GitLogParams",
+        "result": "#/$defs/GitLogResult",
+        "description": "A page of the commits reachable from the head, newest first: `skip` of them left out, at most `limit`; `more` when there are others after. An empty repository has none."
       },
-      "result": {
-        "$ref": "#/$defs/GitLogResult"
-      }
-    },
-    "_ai.localix/git/stage": {
-      "description": "Puts the paths as they are in the work tree into the index, deletions included.",
-      "params": {
-        "$ref": "#/$defs/GitStageParams"
+      "_ai.localix/git/stage": {
+        "request": "#/$defs/GitStageParams",
+        "result": "#/$defs/GitStageResult",
+        "description": "Puts the paths as they are in the work tree into the index, deletions included."
       },
-      "result": {
-        "$ref": "#/$defs/GitStageResult"
-      }
-    },
-    "_ai.localix/git/unstage": {
-      "description": "Takes the paths out of the index back to the head; the work tree is left as it is.",
-      "params": {
-        "$ref": "#/$defs/GitUnstageParams"
+      "_ai.localix/git/unstage": {
+        "request": "#/$defs/GitUnstageParams",
+        "result": "#/$defs/GitUnstageResult",
+        "description": "Takes the paths out of the index back to the head; the work tree is left as it is."
       },
-      "result": {
-        "$ref": "#/$defs/GitUnstageResult"
-      }
-    },
-    "_ai.localix/git/commit": {
-      "description": "Commits what is staged with the person's own git identity and hooks; refused (`GIT_REFUSED`) when nothing is staged or git has no identity.",
-      "params": {
-        "$ref": "#/$defs/GitCommitParams"
+      "_ai.localix/git/commit": {
+        "request": "#/$defs/GitCommitParams",
+        "result": "#/$defs/GitCommitResult",
+        "description": "Commits what is staged with the person's own git identity and hooks; refused (`GIT_REFUSED`) when nothing is staged or git has no identity."
       },
-      "result": {
-        "$ref": "#/$defs/GitCommitResult"
-      }
-    },
-    "_ai.localix/git/checkout": {
-      "description": "Switches to an existing local branch; refused (`would-overwrite`, naming the files) when changes in the work tree would be lost.",
-      "params": {
-        "$ref": "#/$defs/GitCheckoutParams"
+      "_ai.localix/git/checkout": {
+        "request": "#/$defs/GitCheckoutParams",
+        "result": "#/$defs/GitCheckoutResult",
+        "description": "Switches to an existing local branch; refused (`would-overwrite`, naming the files) when changes in the work tree would be lost."
       },
-      "result": {
-        "$ref": "#/$defs/GitCheckoutResult"
-      }
-    },
-    "_ai.localix/git/discard": {
-      "description": "Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms.",
-      "params": {
-        "$ref": "#/$defs/GitDiscardParams"
+      "_ai.localix/git/discard": {
+        "request": "#/$defs/GitDiscardParams",
+        "result": "#/$defs/GitDiscardResult",
+        "description": "Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms."
       },
-      "result": {
-        "$ref": "#/$defs/GitDiscardResult"
-      }
-    },
-    "_ai.localix/usage/list": {
-      "description": "Each harness's usage as it last said it in the `_meta` of its updates and answers, read by its definition's `limits`; a harness without `limits` is `unavailable`, `not-supported`. Only the harnesses the device may see.",
-      "params": {
-        "$ref": "#/$defs/UsageListParams"
+      "_ai.localix/usage/list": {
+        "request": "#/$defs/UsageListParams",
+        "result": "#/$defs/UsageListResult",
+        "description": "Each harness's usage as it last said it in the `_meta` of its updates and answers, read by its definition's `limits`; a harness without `limits` is `unavailable`, `not-supported`. Only the harnesses the device may see."
       },
-      "result": {
-        "$ref": "#/$defs/UsageListResult"
-      }
-    },
-    "_ai.localix/usage/refresh": {
-      "description": "A person looks: the list as the daemon holds it now, with each figure's `ageMs` and `stale`. Nothing is read: a harness tells its own usage while it works.",
-      "params": {
-        "$ref": "#/$defs/UsageRefreshParams"
+      "_ai.localix/usage/refresh": {
+        "request": "#/$defs/UsageRefreshParams",
+        "result": "#/$defs/UsageRefreshResult",
+        "description": "A person looks: the list as the daemon holds it now, with each figure's `ageMs` and `stale`. Nothing is read: a harness tells its own usage while it works."
       },
-      "result": {
-        "$ref": "#/$defs/UsageRefreshResult"
-      }
-    },
-    "_ai.localix/usage/watch": {
-      "description": "Sends this connection `_ai.localix/usage/changed` whenever a figure changes or goes stale, until it unwatches or goes away. Readings on activity run only while a connection watches; the first watcher of a stale or unread harness has it read at once.",
-      "params": {
-        "$ref": "#/$defs/UsageWatchParams"
+      "_ai.localix/usage/watch": {
+        "request": "#/$defs/UsageWatchParams",
+        "result": "#/$defs/UsageWatchResult",
+        "description": "Sends this connection `_ai.localix/usage/changed` whenever a figure changes or goes stale, until it unwatches or goes away. Readings on activity run only while a connection watches; the first watcher of a stale or unread harness has it read at once."
       },
-      "result": {
-        "$ref": "#/$defs/UsageWatchResult"
-      }
-    },
-    "_ai.localix/usage/unwatch": {
-      "description": "Stops `_ai.localix/usage/changed` reaching this connection.",
-      "params": {
-        "$ref": "#/$defs/UsageUnwatchParams"
+      "_ai.localix/usage/unwatch": {
+        "request": "#/$defs/UsageUnwatchParams",
+        "result": "#/$defs/UsageUnwatchResult",
+        "description": "Stops `_ai.localix/usage/changed` reaching this connection."
       },
-      "result": {
-        "$ref": "#/$defs/UsageUnwatchResult"
-      }
-    },
-    "_ai.localix/machine/info": {
-      "description": "The machine's system, processor, name and memory, and the daemon's version and uptime.",
-      "params": {
-        "$ref": "#/$defs/MachineInfoParams"
+      "_ai.localix/machine/info": {
+        "request": "#/$defs/MachineInfoParams",
+        "result": "#/$defs/MachineInfoResult",
+        "description": "The machine's system, processor, name and memory, and the daemon's version and uptime."
       },
-      "result": {
-        "$ref": "#/$defs/MachineInfoResult"
-      }
-    },
-    "_ai.localix/session/rename": {
-      "description": "Gives a session the person's title, kept by the daemon over any title its harness gives, shown in session/list and told to every client following the session as ACP `session_info_update`.",
-      "params": {
-        "$ref": "#/$defs/SessionRenameParams"
+      "_ai.localix/session/rename": {
+        "request": "#/$defs/SessionRenameParams",
+        "result": "#/$defs/SessionRenameResult",
+        "description": "Gives a session the person's title, kept by the daemon over any title its harness gives, shown in session/list and told to every client following the session as ACP `session_info_update`."
       },
-      "result": {
-        "$ref": "#/$defs/SessionRenameResult"
-      }
-    },
-    "_ai.localix/session/history": {
-      "description": "A page of the history the daemon keeps of a session, older than `before` (a mark a tail or an earlier page gave), oldest first: ACP `session/update` updates as the harness's replay had them, within the bounds of a tail. `older` marks the page before it; `expired` says the history the mark was in is no longer kept (open the session again).",
-      "params": {
-        "$ref": "#/$defs/SessionHistoryParams"
+      "_ai.localix/session/history": {
+        "request": "#/$defs/SessionHistoryParams",
+        "result": "#/$defs/SessionHistoryResult",
+        "description": "A page of the history the daemon keeps of a session, older than `before` (a mark a tail or an earlier page gave), oldest first: ACP `session/update` updates as the harness's replay had them, within the bounds of a tail. `older` marks the page before it; `expired` says the history the mark was in is no longer kept (open the session again)."
       },
-      "result": {
-        "$ref": "#/$defs/SessionHistoryResult"
-      }
-    },
-    "_ai.localix/sessions/since": {
-      "description": "The changes to the session list after `cursor` (a `session/list` or `_ai.localix/sessions/changed` cursor), the last per session, that this client may list; `reset` when they are no longer kept or the cursor is of another daemon run: read `session/list` again. `pending`: the harnesses still being read for the first time, as `session/list` would name them now; absent when none is. Answered from memory.",
-      "params": {
-        "$ref": "#/$defs/SessionsSinceParams"
+      "_ai.localix/sessions/since": {
+        "request": "#/$defs/SessionsSinceParams",
+        "result": "#/$defs/SessionsSinceResult",
+        "description": "The changes to the session list after `cursor` (a `session/list` or `_ai.localix/sessions/changed` cursor), the last per session, that this client may list; `reset` when they are no longer kept or the cursor is of another daemon run: read `session/list` again. `pending`: the harnesses still being read for the first time, as `session/list` would name them now; absent when none is. Answered from memory."
       },
-      "result": {
-        "$ref": "#/$defs/SessionsSinceResult"
-      }
-    },
-    "_ai.localix/devices/invite": {
-      "description": "Holds a one-time invite for one more browser, by the nameplate and pre-shared key of a pairing code the caller made: the browser that pairs with it within ten minutes becomes a device of the profile named. Answers when the invite runs out.",
-      "params": {
-        "$ref": "#/$defs/DevicesInviteParams"
+      "_ai.localix/devices/invite": {
+        "request": "#/$defs/DevicesInviteParams",
+        "result": "#/$defs/DevicesInviteResult",
+        "description": "Holds a one-time invite for one more browser, by the nameplate and pre-shared key of a pairing code the caller made: the browser that pairs with it within ten minutes becomes a device of the profile named. Answers when the invite runs out."
       },
-      "result": {
-        "$ref": "#/$defs/DevicesInviteResult"
-      }
-    },
-    "_ai.localix/devices/list": {
-      "description": "This machine's devices (id, name, profile, a browser's fingerprint, when paired and last seen) and the profiles an invite may name. A device that manages devices sees every one; any other sees itself alone.",
-      "params": {
-        "$ref": "#/$defs/DevicesListParams"
+      "_ai.localix/devices/list": {
+        "request": "#/$defs/DevicesListParams",
+        "result": "#/$defs/DevicesListResult",
+        "description": "This machine's devices (id, name, profile, a browser's fingerprint, when paired and last seen) and the profiles an invite may name. A device that manages devices sees every one; any other sees itself alone."
       },
-      "result": {
-        "$ref": "#/$defs/DevicesListResult"
+      "_ai.localix/devices/revoke": {
+        "request": "#/$defs/DevicesRevokeParams",
+        "result": "#/$defs/DevicesRevokeResult",
+        "description": "Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile."
       }
     },
-    "_ai.localix/devices/revoke": {
-      "description": "Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile.",
-      "params": {
-        "$ref": "#/$defs/DevicesRevokeParams"
+    "client": {
+      "_ai.localix/access/ask": {
+        "request": "#/$defs/AccessAskParams",
+        "result": "#/$defs/AccessAskResult",
+        "description": "Asks a device that manages devices whether another device may do what its grant says to ask about. The first answer wins; the daemon withdraws the others with $/cancel_request. Never put to the device that asks."
       },
-      "result": {
-        "$ref": "#/$defs/DevicesRevokeResult"
-      }
-    }
-  },
-  "x-client-methods": {
-    "_ai.localix/access/ask": {
-      "description": "Asks a device that manages devices whether another device may do what its grant says to ask about. The first answer wins; the daemon withdraws the others with $/cancel_request. Never put to the device that asks.",
-      "params": {
-        "$ref": "#/$defs/AccessAskParams"
+      "_ai.localix/access/changed": {
+        "notification": "#/$defs/AccessChangedNotification",
+        "description": "This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections."
       },
-      "result": {
-        "$ref": "#/$defs/AccessAskResult"
-      }
-    }
-  },
-  "x-notifications": {
-    "_ai.localix/access/changed": {
-      "description": "This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections.",
-      "params": {
-        "$ref": "#/$defs/AccessChangedNotification"
-      }
-    },
-    "_ai.localix/files/changed": {
-      "description": "Folders under a watched root changed (`_ai.localix/files/watch`).",
-      "params": {
-        "$ref": "#/$defs/FilesChangedNotification"
-      }
-    },
-    "_ai.localix/harnesses/changed": {
-      "description": "A harness was installed, upgraded, removed or found missing: every harness the device may use, as harnesses/list gives them, and the ids that changed.",
-      "params": {
-        "$ref": "#/$defs/HarnessesChangedNotification"
-      }
-    },
-    "_ai.localix/harnesses/preparing": {
-      "description": "The daemon makes harnesses ready on its own (the registry fetched, a Node.js of its own, an adapter of an agent on PATH installed or upgraded): every step and where it stands, whole each time one moves, `done` once none waits or runs. Steps naming a harness the device may not use are left out.",
-      "params": {
-        "$ref": "#/$defs/HarnessesPreparingNotification"
-      }
-    },
-    "_ai.localix/session/gap": {
-      "description": "A watcher did not get every update of a session after its cursor; `reason` says whether the whole history follows (`restart`, `expired`) or it resumes after `cursor` (`behind`).",
-      "params": {
-        "$ref": "#/$defs/SessionGapNotification"
-      }
-    },
-    "_ai.localix/session/state": {
-      "description": "What runs in a session for a v1 client, whose schema has no state_update: an ACP v2 state_update of the session, or of a subagent's own session passed to the client, its state, stopReason and background as the harness sent them, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/state; a v2 client has them in session/update.",
-      "params": {
-        "$ref": "#/$defs/SessionStateNotification"
-      }
-    },
-    "_ai.localix/session/terminal": {
-      "description": "A command's output for a v1 client, whose schema has no update kind for it: the ACP v2 terminal_update or terminal_output_chunk of a session, unchanged, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/terminals; a v2 client has them in session/update.",
-      "params": {
-        "$ref": "#/$defs/SessionTerminalNotification"
-      }
-    },
-    "_ai.localix/sessions/changed": {
-      "description": "A session this client could list was created, updated (its turn started, waits on the person or ended, its title changed) or deleted, here or by the harness outside the daemon.",
-      "params": {
-        "$ref": "#/$defs/SessionsChangedNotification"
-      }
-    },
-    "_ai.localix/sessions/pending": {
-      "description": "A harness's sessions were read for the first time, after the `created` changes of that read, or its first read failed: the harnesses this client may list that are still read (`pending`, empty when none) and those whose first read failed, with the error (`failed`, absent when none; each is read again by the next list).",
-      "params": {
-        "$ref": "#/$defs/SessionsPendingNotification"
-      }
-    },
-    "_ai.localix/usage/changed": {
-      "description": "A harness's usage reads differently now (`_ai.localix/usage/watch`).",
-      "params": {
-        "$ref": "#/$defs/UsageChangedNotification"
+      "_ai.localix/files/changed": {
+        "notification": "#/$defs/FilesChangedNotification",
+        "description": "Folders under a watched root changed (`_ai.localix/files/watch`)."
+      },
+      "_ai.localix/harnesses/changed": {
+        "notification": "#/$defs/HarnessesChangedNotification",
+        "description": "A harness was installed, upgraded, removed or found missing: every harness the device may use, as harnesses/list gives them, and the ids that changed."
+      },
+      "_ai.localix/harnesses/preparing": {
+        "notification": "#/$defs/HarnessesPreparingNotification",
+        "description": "The daemon makes harnesses ready on its own (the registry fetched, a Node.js of its own, an adapter of an agent on PATH installed or upgraded): every step and where it stands, whole each time one moves, `done` once none waits or runs. Steps naming a harness the device may not use are left out."
+      },
+      "_ai.localix/session/gap": {
+        "notification": "#/$defs/SessionGapNotification",
+        "description": "A watcher did not get every update of a session after its cursor; `reason` says whether the whole history follows (`restart`, `expired`) or it resumes after `cursor` (`behind`)."
+      },
+      "_ai.localix/session/state": {
+        "notification": "#/$defs/SessionStateNotification",
+        "description": "What runs in a session for a v1 client, whose schema has no state_update: an ACP v2 state_update of the session, or of a subagent's own session passed to the client, its state, stopReason and background as the harness sent them, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/state; a v2 client has them in session/update."
+      },
+      "_ai.localix/session/terminal": {
+        "notification": "#/$defs/SessionTerminalNotification",
+        "description": "A command's output for a v1 client, whose schema has no update kind for it: the ACP v2 terminal_update or terminal_output_chunk of a session, unchanged, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/terminals; a v2 client has them in session/update."
+      },
+      "_ai.localix/sessions/changed": {
+        "notification": "#/$defs/SessionsChangedNotification",
+        "description": "A session this client could list was created, updated (its turn started, waits on the person or ended, its title changed) or deleted, here or by the harness outside the daemon."
+      },
+      "_ai.localix/sessions/pending": {
+        "notification": "#/$defs/SessionsPendingNotification",
+        "description": "A harness's sessions were read for the first time, after the `created` changes of that read, or its first read failed: the harnesses this client may list that are still read (`pending`, empty when none) and those whose first read failed, with the error (`failed`, absent when none; each is read again by the next list)."
+      },
+      "_ai.localix/usage/changed": {
+        "notification": "#/$defs/UsageChangedNotification",
+        "description": "A harness's usage reads differently now (`_ai.localix/usage/watch`)."
       }
     }
   },
@@ -362,7 +214,8 @@
         "on": "the initialize result",
         "schema": {
           "$ref": "#/$defs/DaemonMeta"
-        }
+        },
+        "in": ["InitializeResponse"]
       }
     ],
     "ai.localix/protocol": [
@@ -370,21 +223,30 @@
         "on": "capabilities._meta of the initialize result, and of the initialize params of a client that takes the _ai.localix/* notifications and requests (v1: agentCapabilities._meta, clientCapabilities._meta): the protocol number that side speaks",
         "schema": {
           "$ref": "#/$defs/ProtocolMeta"
-        }
+        },
+        "in": ["AgentCapabilities", "ClientCapabilities"]
       }
     ],
     "ai.localix/harness": [
       {
-        "on": "a session (session/new, session/resume results) and each session/list entry",
+        "on": "a session (session/new, session/resume results), each session/list entry, the session of _ai.localix/sessions/changed and each config option group of a session's options",
         "schema": {
           "$ref": "#/$defs/HarnessMeta"
-        }
+        },
+        "in": [
+          "NewSessionResponse",
+          "ResumeSessionResponse",
+          "SessionInfo",
+          "SessionEntry",
+          "SessionConfigSelectGroup"
+        ]
       },
       {
         "on": "session/new and session/options params",
         "schema": {
           "$ref": "#/$defs/HarnessPick"
-        }
+        },
+        "in": ["NewSessionRequest", "SessionOptionsRequest"]
       }
     ],
     "ai.localix/subagent": [
@@ -392,7 +254,34 @@
         "on": "a session/update made by or launching a subagent the harness runs in the session",
         "schema": {
           "$ref": "#/$defs/SubagentMeta"
-        }
+        },
+        "in": [
+          "ContentChunk",
+          "UserMessage",
+          "AgentMessage",
+          "AgentThought",
+          "RunningStateUpdate",
+          "IdleStateUpdate",
+          "RequiresActionStateUpdate",
+          "UnknownStateUpdate",
+          "ToolCallContentChunk",
+          "ToolCallUpdate",
+          "TerminalUpdate",
+          "TerminalOutputChunk",
+          "PlanUpdate",
+          "PlanRemoved",
+          "AvailableCommandsUpdate",
+          "SessionInfoUpdate",
+          "UsageUpdate",
+          "Notice",
+          "CompactionUpdate",
+          "CompactionSummaryChunk",
+          "PromptSuggestionsUpdate",
+          "CursorUpdate",
+          "SubagentUpdate",
+          "SessionMessage",
+          "SessionMessageChunk"
+        ]
       }
     ],
     "ai.localix/cursor": [
@@ -400,7 +289,8 @@
         "on": "every session/update the daemon sends a watcher, and replay_complete",
         "schema": {
           "$ref": "#/$defs/Cursor"
-        }
+        },
+        "in": ["UpdateSessionNotification"]
       }
     ],
     "ai.localix/at": [
@@ -408,7 +298,8 @@
         "on": "every numbered session/update: when the daemon first saw it (ms since the epoch)",
         "schema": {
           "$ref": "#/$defs/At"
-        }
+        },
+        "in": ["UpdateSessionNotification"]
       }
     ],
     "ai.localix/turn": [
@@ -416,7 +307,8 @@
         "on": "each session/list entry and the session of _ai.localix/sessions/changed",
         "schema": {
           "$ref": "#/$defs/TurnMeta"
-        }
+        },
+        "in": ["SessionInfo", "SessionEntry"]
       }
     ],
     "ai.localix/list": [
@@ -424,7 +316,8 @@
         "on": "a session/list result",
         "schema": {
           "$ref": "#/$defs/ListMeta"
-        }
+        },
+        "in": ["ListSessionsResponse"]
       }
     ],
     "ai.localix/prompt": [
@@ -432,15 +325,44 @@
         "on": "a live user_message or user_message_chunk reporting a prompt sent with an idempotencyKey",
         "schema": {
           "$ref": "#/$defs/PromptMeta"
-        }
+        },
+        "in": ["UserMessage", "ContentChunk"]
       }
     ],
     "ai.localix/place": [
       {
-        "on": "the update of every session/update the daemon sends (the update's _meta), live or as history, and of a history page",
+        "on": "the update of every session/update the daemon numbers (the update's _meta), live or as history, and of a history page; not the replay_complete it makes itself",
         "schema": {
           "$ref": "#/$defs/PlaceMeta"
-        }
+        },
+        "in": [
+          "ContentChunk",
+          "UserMessage",
+          "AgentMessage",
+          "AgentThought",
+          "RunningStateUpdate",
+          "IdleStateUpdate",
+          "RequiresActionStateUpdate",
+          "UnknownStateUpdate",
+          "ToolCallContentChunk",
+          "ToolCallUpdate",
+          "TerminalUpdate",
+          "TerminalOutputChunk",
+          "PlanUpdate",
+          "PlanRemoved",
+          "AvailableCommandsUpdate",
+          "ConfigOptionUpdate",
+          "SessionInfoUpdate",
+          "UsageUpdate",
+          "Notice",
+          "CompactionUpdate",
+          "CompactionSummaryChunk",
+          "PromptSuggestionsUpdate",
+          "CursorUpdate",
+          "SubagentUpdate",
+          "SessionMessage",
+          "SessionMessageChunk"
+        ]
       }
     ],
     "ai.localix/history": [
@@ -448,7 +370,8 @@
         "on": "the session/update's own _meta of the replay_complete that ends a tail (_ai.localix/tail): where the older history is read with _ai.localix/session/history, and whether the daemon keeps all of it",
         "schema": {
           "$ref": "#/$defs/HistoryMeta"
-        }
+        },
+        "in": ["UpdateSessionNotification"]
       }
     ],
     "ai.localix/approvals": [
@@ -456,7 +379,8 @@
         "on": "a value of a config option of category mode under which the agent acts without asking",
         "schema": {
           "$ref": "#/$defs/ApprovalsMeta"
-        }
+        },
+        "in": ["SessionConfigSelectOption"]
       }
     ],
     "ai.localix/terminals": [
@@ -464,7 +388,8 @@
         "on": "clientCapabilities._meta of a v1 client's initialize params: it takes a command's output as _ai.localix/session/terminal and keeps a tool call's terminal content",
         "schema": {
           "$ref": "#/$defs/TerminalsMeta"
-        }
+        },
+        "in": ["ClientCapabilities"]
       }
     ],
     "ai.localix/state": [
@@ -472,7 +397,8 @@
         "on": "clientCapabilities._meta of a v1 client's initialize params: it takes each ACP v2 state_update as _ai.localix/session/state",
         "schema": {
           "$ref": "#/$defs/StateMeta"
-        }
+        },
+        "in": ["ClientCapabilities"]
       }
     ]
   },
@@ -550,7 +476,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["device", "capability", "target", "method"]
+      "required": ["device", "capability", "target", "method"],
+      "x-side": "client",
+      "x-method": "_ai.localix/access/ask"
     },
     "AccessAskResult": {
       "type": "object",
@@ -567,7 +495,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["answer"]
+      "required": ["answer"],
+      "x-side": "client",
+      "x-method": "_ai.localix/access/ask"
     },
     "AccessChangedNotification": {
       "type": "object",
@@ -576,7 +506,9 @@
           "$ref": "#/$defs/DeviceGrant"
         }
       },
-      "required": ["access"]
+      "required": ["access"],
+      "x-side": "client",
+      "x-method": "_ai.localix/access/changed"
     },
     "AccessRefusal": {
       "type": "object",
@@ -749,7 +681,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["nameplate", "psk"]
+      "required": ["nameplate", "psk"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/invite"
     },
     "DevicesInviteResult": {
       "type": "object",
@@ -767,7 +701,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["until"]
+      "required": ["until"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/invite"
     },
     "DevicesListParams": {
       "type": "object",
@@ -779,7 +715,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/list"
     },
     "DevicesListResult": {
       "type": "object",
@@ -839,7 +777,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["devices", "profiles"]
+      "required": ["devices", "profiles"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/list"
     },
     "DevicesRevokeParams": {
       "type": "object",
@@ -856,7 +796,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["device"]
+      "required": ["device"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/revoke"
     },
     "DevicesRevokeResult": {
       "type": "object",
@@ -868,7 +810,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/revoke"
     },
     "FilesChangedNotification": {
       "type": "object",
@@ -896,7 +840,9 @@
           "type": "boolean"
         }
       },
-      "required": ["root", "dirs", "git"]
+      "required": ["root", "dirs", "git"],
+      "x-side": "client",
+      "x-method": "_ai.localix/files/changed"
     },
     "FilesDeleteParams": {
       "type": "object",
@@ -922,7 +868,9 @@
           "type": "boolean"
         }
       },
-      "required": ["root", "path"]
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/delete"
     },
     "FilesDeleteResult": {
       "type": "object",
@@ -934,7 +882,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/delete"
     },
     "FilesListParams": {
       "type": "object",
@@ -957,7 +907,9 @@
           "maxLength": 4096
         }
       },
-      "required": ["root"]
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/list"
     },
     "FilesListResult": {
       "type": "object",
@@ -998,7 +950,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["entries", "truncated"]
+      "required": ["entries", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/list"
     },
     "FilesMkdirParams": {
       "type": "object",
@@ -1020,7 +974,9 @@
           "maxLength": 4096
         }
       },
-      "required": ["root", "path"]
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/mkdir"
     },
     "FilesMkdirResult": {
       "type": "object",
@@ -1032,7 +988,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/mkdir"
     },
     "FilesReadParams": {
       "type": "object",
@@ -1054,7 +1012,9 @@
           "maxLength": 4096
         }
       },
-      "required": ["root", "path"]
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/read"
     },
     "FilesReadResult": {
       "type": "object",
@@ -1088,7 +1048,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["size", "modified", "hash", "binary", "tooLarge"]
+      "required": ["size", "modified", "hash", "binary", "tooLarge"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/read"
     },
     "FilesRenameParams": {
       "type": "object",
@@ -1114,7 +1076,9 @@
           "maxLength": 4096
         }
       },
-      "required": ["root", "from", "to"]
+      "required": ["root", "from", "to"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/rename"
     },
     "FilesRenameResult": {
       "type": "object",
@@ -1126,7 +1090,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/rename"
     },
     "FilesSearchParams": {
       "type": "object",
@@ -1154,7 +1120,9 @@
           "maximum": 200
         }
       },
-      "required": ["root", "query"]
+      "required": ["root", "query"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/search"
     },
     "FilesSearchResult": {
       "type": "object",
@@ -1186,7 +1154,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["matches", "truncated"]
+      "required": ["matches", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/search"
     },
     "FilesUnwatchParams": {
       "type": "object",
@@ -1204,7 +1174,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["root"]
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/unwatch"
     },
     "FilesUnwatchResult": {
       "type": "object",
@@ -1216,7 +1188,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/unwatch"
     },
     "FilesWatchParams": {
       "type": "object",
@@ -1234,7 +1208,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["root"]
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/watch"
     },
     "FilesWatchResult": {
       "type": "object",
@@ -1246,7 +1222,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/watch"
     },
     "FilesWriteParams": {
       "type": "object",
@@ -1274,7 +1252,9 @@
           "type": ["string", "null"]
         }
       },
-      "required": ["root", "path", "text", "base"]
+      "required": ["root", "path", "text", "base"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/write"
     },
     "FilesWriteResult": {
       "type": "object",
@@ -1295,7 +1275,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["hash", "size"]
+      "required": ["hash", "size"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/write"
     },
     "GitBranchesParams": {
       "type": "object",
@@ -1313,7 +1295,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["root"]
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branches"
     },
     "GitBranchesResult": {
       "type": "object",
@@ -1366,7 +1350,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["repository", "branches", "truncated"]
+      "required": ["repository", "branches", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branches"
     },
     "GitCheckoutParams": {
       "type": "object",
@@ -1389,7 +1375,9 @@
           "maxLength": 255
         }
       },
-      "required": ["root", "branch"]
+      "required": ["root", "branch"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/checkout"
     },
     "GitCheckoutResult": {
       "type": "object",
@@ -1401,7 +1389,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/checkout"
     },
     "GitCommitParams": {
       "type": "object",
@@ -1424,7 +1414,9 @@
           "maxLength": 65536
         }
       },
-      "required": ["root", "message"]
+      "required": ["root", "message"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/commit"
     },
     "GitCommitResult": {
       "type": "object",
@@ -1440,7 +1432,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["commit"]
+      "required": ["commit"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/commit"
     },
     "GitDiffParams": {
       "type": "object",
@@ -1466,7 +1460,9 @@
           "type": "boolean"
         }
       },
-      "required": ["root", "path"]
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/diff"
     },
     "GitDiffResult": {
       "type": "object",
@@ -1485,7 +1481,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["diff", "truncated"]
+      "required": ["diff", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/diff"
     },
     "GitDiscardParams": {
       "type": "object",
@@ -1512,7 +1510,9 @@
           }
         }
       },
-      "required": ["root", "paths"]
+      "required": ["root", "paths"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/discard"
     },
     "GitDiscardResult": {
       "type": "object",
@@ -1524,7 +1524,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/discard"
     },
     "GitLogParams": {
       "type": "object",
@@ -1554,7 +1556,9 @@
           "maximum": 200
         }
       },
-      "required": ["root"]
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/log"
     },
     "GitLogResult": {
       "type": "object",
@@ -1591,7 +1595,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["commits", "more"]
+      "required": ["commits", "more"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/log"
     },
     "GitRefusal": {
       "type": "object",
@@ -1644,7 +1650,9 @@
           }
         }
       },
-      "required": ["root", "paths"]
+      "required": ["root", "paths"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/stage"
     },
     "GitStageResult": {
       "type": "object",
@@ -1656,7 +1664,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/stage"
     },
     "GitStatusParams": {
       "type": "object",
@@ -1674,7 +1684,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["root"]
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/status"
     },
     "GitStatusResult": {
       "type": "object",
@@ -1757,7 +1769,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["repository", "ahead", "behind", "files", "truncated"]
+      "required": ["repository", "ahead", "behind", "files", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/status"
     },
     "GitUnstageParams": {
       "type": "object",
@@ -1784,7 +1798,9 @@
           }
         }
       },
-      "required": ["root", "paths"]
+      "required": ["root", "paths"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/unstage"
     },
     "GitUnstageResult": {
       "type": "object",
@@ -1796,7 +1812,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/unstage"
     },
     "HarnessDetail": {
       "type": "object",
@@ -1880,7 +1898,9 @@
           "type": "boolean"
         }
       },
-      "required": ["steps", "done"]
+      "required": ["steps", "done"],
+      "x-side": "client",
+      "x-method": "_ai.localix/harnesses/preparing"
     },
     "HarnessesChangedNotification": {
       "type": "object",
@@ -1899,7 +1919,9 @@
           }
         }
       },
-      "required": ["harnesses", "changed"]
+      "required": ["harnesses", "changed"],
+      "x-side": "client",
+      "x-method": "_ai.localix/harnesses/changed"
     },
     "HarnessesListParams": {
       "type": "object",
@@ -1911,7 +1933,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/list"
     },
     "HarnessesListResult": {
       "type": "object",
@@ -1933,7 +1957,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["harnesses"]
+      "required": ["harnesses"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/list"
     },
     "HarnessesRefreshParams": {
       "type": "object",
@@ -1945,7 +1971,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/refresh"
     },
     "HarnessesRefreshResult": {
       "type": "object",
@@ -1971,7 +1999,9 @@
           }
         }
       },
-      "required": ["harnesses", "changed"]
+      "required": ["harnesses", "changed"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/refresh"
     },
     "HarnessMeta": {
       "type": "object",
@@ -2128,7 +2158,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/machine/info"
     },
     "MachineInfoResult": {
       "type": "object",
@@ -2190,7 +2222,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["os", "kernel", "arch", "name", "hostname", "cpus", "memory", "daemon"]
+      "required": ["os", "kernel", "arch", "name", "hostname", "cpus", "memory", "daemon"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/machine/info"
     },
     "PlaceMeta": {
       "type": "object",
@@ -2227,7 +2261,9 @@
           "$ref": "#/$defs/Cursor"
         }
       },
-      "required": ["sessionId", "reason"]
+      "required": ["sessionId", "reason"],
+      "x-side": "client",
+      "x-method": "_ai.localix/session/gap"
     },
     "SessionHistoryParams": {
       "type": "object",
@@ -2257,7 +2293,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["sessionId", "before"]
+      "required": ["sessionId", "before"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/history"
     },
     "SessionHistoryResult": {
       "type": "object",
@@ -2291,7 +2329,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["complete", "updates"]
+      "required": ["complete", "updates"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/history"
     },
     "SessionRenameParams": {
       "type": "object",
@@ -2313,7 +2353,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["sessionId", "title"]
+      "required": ["sessionId", "title"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/rename"
     },
     "SessionRenameResult": {
       "type": "object",
@@ -2325,7 +2367,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/rename"
     },
     "SessionStateNotification": {
       "type": "object",
@@ -2357,7 +2401,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["sessionId", "state"]
+      "required": ["sessionId", "state"],
+      "x-side": "client",
+      "x-method": "_ai.localix/session/state"
     },
     "SessionTerminalNotification": {
       "type": "object",
@@ -2380,7 +2426,41 @@
           "additionalProperties": {}
         }
       },
-      "required": ["sessionId", "update"]
+      "required": ["sessionId", "update"],
+      "x-side": "client",
+      "x-method": "_ai.localix/session/terminal"
+    },
+    "SessionEntry": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "title": {
+          "type": ["string", "null"]
+        },
+        "updatedAt": {
+          "type": ["string", "null"]
+        },
+        "_meta": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["sessionId", "cwd"]
     },
     "SessionsChangedNotification": {
       "type": "object",
@@ -2393,42 +2473,15 @@
           "type": "string"
         },
         "session": {
-          "type": "object",
-          "properties": {
-            "sessionId": {
-              "type": "string"
-            },
-            "cwd": {
-              "type": "string"
-            },
-            "title": {
-              "type": ["string", "null"]
-            },
-            "updatedAt": {
-              "type": ["string", "null"]
-            },
-            "_meta": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": ["sessionId", "cwd"]
+          "$ref": "#/$defs/SessionEntry"
         },
         "cursor": {
           "$ref": "#/$defs/Cursor"
         }
       },
-      "required": ["op", "sessionId"]
+      "required": ["op", "sessionId"],
+      "x-side": "client",
+      "x-method": "_ai.localix/sessions/changed"
     },
     "SessionsPendingNotification": {
       "type": "object",
@@ -2465,7 +2518,9 @@
           }
         }
       },
-      "required": ["cursor", "pending"]
+      "required": ["cursor", "pending"],
+      "x-side": "client",
+      "x-method": "_ai.localix/sessions/pending"
     },
     "SessionsSinceParams": {
       "type": "object",
@@ -2481,7 +2536,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["cursor"]
+      "required": ["cursor"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/sessions/since"
     },
     "SessionsSinceResult": {
       "type": "object",
@@ -2514,7 +2571,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["changes", "cursor"]
+      "required": ["changes", "cursor"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/sessions/since"
     },
     "StateMeta": {
       "type": "object",
@@ -2579,7 +2638,9 @@
           }
         }
       },
-      "required": ["usage"]
+      "required": ["usage"],
+      "x-side": "client",
+      "x-method": "_ai.localix/usage/changed"
     },
     "UsageListParams": {
       "type": "object",
@@ -2591,7 +2652,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/list"
     },
     "UsageListResult": {
       "type": "object",
@@ -2610,7 +2673,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["usage"]
+      "required": ["usage"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/list"
     },
     "UsageRefreshParams": {
       "type": "object",
@@ -2622,7 +2687,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/refresh"
     },
     "UsageRefreshResult": {
       "type": "object",
@@ -2641,7 +2708,9 @@
           "additionalProperties": {}
         }
       },
-      "required": ["usage"]
+      "required": ["usage"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/refresh"
     },
     "UsageUnwatchParams": {
       "type": "object",
@@ -2653,7 +2722,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/unwatch"
     },
     "UsageUnwatchResult": {
       "type": "object",
@@ -2665,7 +2736,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/unwatch"
     },
     "UsageWatchParams": {
       "type": "object",
@@ -2677,7 +2750,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/watch"
     },
     "UsageWatchResult": {
       "type": "object",
@@ -2689,7 +2764,9 @@
           },
           "additionalProperties": {}
         }
-      }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/watch"
     }
   }
 }
