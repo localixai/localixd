@@ -1,34 +1,44 @@
-//! The machine's recursive watch of a folder: `FSEvents` on macOS, inotify on Linux, through
+//! The machine's recursive watches of folders: `FSEvents` on macOS, inotify on Linux, through
 //! notify's `RecommendedWatcher` only (a polling backend is refused, E5). It reports, as they
-//! come, each path that changed under the folder, an event that names nothing (the system dropped
-//! what it could not keep: everything may have changed), and the watch failing; folding them into
+//! come, each path that changed under a folder, an event that names nothing (the system dropped
+//! what it could not keep: everything may have changed), and a watch failing; folding them into
 //! changes, and opening a failed watch again, is `localixd-files`'s `Watches`. What a folder holds
 //! when the watch cannot have seen it written (one made under inotify, one moved in whole) is
-//! named by one look, on the watch's own task (`looks`).
+//! named by one look (`looks`).
 //!
-//! Every report goes into the shell's bounded mailbox: a full one makes the machine's watch
-//! thread wait (S6), and the system then keeps or coalesces what happens meanwhile (`FSEvents`
-//! sets its rescan flag, inotify reports a queue overflow; both reach the core as an event that
-//! names nothing). So a watch is closed with [`Watch::close`], which drops it on the blocking
-//! pool: dropping it waits for the watch thread, which may be waiting on the mailbox the shell
-//! is draining.
+//! Every folder is watched by one machine watcher, the [`Hub`]'s: one `FSEvents` stream and one
+//! thread however many folders, where a watcher each cost a thread that wakes twice a second at
+//! rest (notify's run loop rechecks its stop flag on that period). A folder under one already
+//! watched is covered by it and given to the machine only when that one goes (`actor`), so the
+//! machine never holds two recursive watches of one tree (inotify drops a whole subtree with its
+//! root's watch).
+//!
+//! Three tasks on the blocking pool, and only messages between them (P2): the actor owns the
+//! machine watcher and the folders, and publishes who listens where; notify's handler hands each
+//! event to the router without waiting (`route`), so a watcher being changed never waits on a
+//! listener; the router names each event to the listeners of the folders it is under, waiting on
+//! each one's bounded mailbox (S6). A router too far behind loses events, and each listener is
+//! told then that everything may have changed, as the system says it when its own queue fills.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use notify::event::{CreateKind, ModifyKind, RenameMode};
-use notify::{
-    Config, ErrorKind, Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher,
-};
-use tokio::sync::mpsc::Sender;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::mpsc::{Sender, channel};
+use tokio::sync::oneshot;
 
 use crate::Error;
 
+mod actor;
 mod looks;
+mod route;
 mod scan;
 
-use looks::{Look, Looks};
+use actor::Command;
+
+/// How many commands may wait for the actor; past it an opener waits, a close is sent later.
+const MOST_COMMANDS: usize = 64;
 
 /// What a machine watch reports, under the tag it was opened with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,170 +58,118 @@ pub enum Watched<T> {
     },
 }
 
-/// A machine watch, up until [`Watch::close`]. Its looks hold the watcher weakly.
-#[derive(Debug)]
-pub struct Watch {
-    watcher: Arc<RecommendedWatcher>,
-    closing: Arc<AtomicBool>,
+/// The one machine watcher of a daemon's folders. Cheap to clone; every clone opens on the same
+/// watcher, which ends when the last clone and the last [`Watch`] are gone.
+#[derive(Debug, Clone)]
+pub struct Hub {
+    commands: Sender<Command>,
 }
 
-/// Where one watch's reports go, from notify's thread and from its looks.
-struct Mailbox<T> {
-    tag: T,
-    sink: Sender<Watched<T>>,
-    closing: Arc<AtomicBool>,
-}
-
-impl<T: Copy> Mailbox<T> {
-    /// Reports one thing; false once nobody listens or the watch is closing.
-    fn send(&self, watched: Watched<T>) -> bool {
-        !self.closing.load(Ordering::Acquire) && self.sink.blocking_send(watched).is_ok()
+impl Hub {
+    /// Starts the hub's tasks on the blocking pool: call it inside the runtime. The machine
+    /// watcher itself is made at the first folder and dropped after the last.
+    #[must_use]
+    pub fn start() -> Self {
+        let (commands, received) = channel(MOST_COMMANDS);
+        actor::start(received, commands.downgrade());
+        Self { commands }
     }
 
-    /// Reports `path` changed (`None`: something did).
-    fn seen(&self, path: Option<PathBuf>) -> bool {
-        self.send(Watched::Seen {
-            tag: self.tag,
-            path,
-        })
-    }
-
-    fn clone_of(&self) -> Self {
-        Self {
-            tag: self.tag,
-            sink: self.sink.clone(),
-            closing: Arc::clone(&self.closing),
-        }
-    }
-}
-
-/// What reports a watch's events into the mailbox. Paths come as notify reports them: under the
-/// folder as it was named, also when that name goes through a link (`FSEvents` itself names the
-/// real place, `/private/var/...` for `/var/...`; notify gives it back, `fsevent.rs:1127`).
-struct Reporter<T> {
-    mailbox: Mailbox<T>,
-    looks: Looks,
-    failed: bool,
-}
-
-impl<T: Copy + Send + 'static> Reporter<T> {
-    fn report(&mut self, result: notify::Result<Event>) {
-        if self.failed {
-            return;
-        }
-        match result {
-            Ok(event) if event.need_rescan() || event.paths.is_empty() => {
-                self.mailbox.seen(None);
-            }
-            Ok(event) => {
-                let asks = asks(&event);
-                for path in event.paths {
-                    if !self.mailbox.seen(Some(path)) {
-                        return;
-                    }
-                }
-                for look in asks {
-                    self.looks.ask(look, &self.mailbox);
-                }
-            }
-            // A folder gone between the event and its watch: what is under it changed, by name
-            // or not; the watch itself holds.
-            Err(error)
-                if matches!(
-                    error.kind,
-                    ErrorKind::PathNotFound | ErrorKind::WatchNotFound
-                ) =>
-            {
-                self.mailbox.seen(None);
-            }
-            Err(_) => {
-                self.failed = true;
-                self.mailbox.send(Watched::Failed {
-                    tag: self.mailbox.tag,
-                });
-            }
-        }
-    }
-}
-
-/// The folders `event` says the watch cannot have seen filled: one made, under inotify (only its
-/// own entries: notify reports its folders one by one), and one moved to (all it holds: a move is
-/// one event on both systems). A rename's new name is the last path (`Both`) or every path
-/// (`To`; `Any` on `FSEvents`, which does not say which name is the new one); only one that is a
-/// folder now is looked into, so a file renamed over is not.
-fn asks(event: &Event) -> Vec<Look> {
-    let made = |path: &PathBuf| Look {
-        folder: path.clone(),
-        deep: false,
-    };
-    let moved = |path: &PathBuf| {
-        let folder = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
-        folder.then(|| Look {
-            folder: path.clone(),
-            deep: true,
-        })
-    };
-    let renamed = |mode| matches!(event.kind, EventKind::Modify(ModifyKind::Name(m)) if m == mode);
-    if scan::LOOKS_INTO_NEW_FOLDERS && matches!(event.kind, EventKind::Create(CreateKind::Folder)) {
-        event.paths.iter().map(made).collect()
-    } else if renamed(RenameMode::Both) {
-        event.paths.last().and_then(moved).into_iter().collect()
-    } else if renamed(RenameMode::To) || renamed(RenameMode::Any) {
-        event.paths.iter().filter_map(moved).collect()
-    } else {
-        Vec::new()
-    }
-}
-
-impl Watch {
-    /// Opens a recursive watch of `root`, its reports sent to `sink` under `tag`. Blocking (on
-    /// Linux it walks the whole tree to add a watch per folder): run it off the async threads,
-    /// inside the runtime (its looks run on the blocking pool). Links are never followed into, so
-    /// nothing outside the folder is watched (S2).
+    /// Opens a recursive watch of `root`, its reports sent to `sink` under `tag`. Blocking (the
+    /// actor may be giving the machine a folder, and on Linux that walks the whole tree to add a
+    /// watch per folder): run it off the async threads. Links are never followed into, so nothing
+    /// outside the folder is watched (S2).
     ///
     /// # Errors
-    /// [`Error::Watch`] when the machine refuses the watch (no such folder, inotify's limit).
-    pub fn open<T: Copy + Send + 'static>(
+    /// [`Error::Watch`] when the machine refuses the watch (no such folder, inotify's limit) or
+    /// the hub has stopped.
+    pub fn open<T: Copy + Send + Sync + 'static>(
+        &self,
         root: &Path,
         tag: T,
         sink: Sender<Watched<T>>,
-    ) -> Result<Self, Error> {
+    ) -> Result<Watch, Error> {
         let failed = |source| Error::Watch {
             path: root.to_path_buf(),
             source,
         };
+        let stopped = || failed(notify::Error::generic("the watch hub has stopped"));
         let closing = Arc::new(AtomicBool::new(false));
         let mailbox = Mailbox {
             tag,
             sink,
             closing: Arc::clone(&closing),
         };
-        let (looks, asked) = looks::looks();
-        let mut reporter = Reporter {
-            mailbox: mailbox.clone_of(),
-            looks,
-            failed: false,
+        let (reply, answer) = oneshot::channel();
+        let open = Command::Open {
+            root: root.to_path_buf(),
+            listener: Arc::new(mailbox),
+            reply,
         };
-        let config = Config::default()
-            .with_follow_symlinks(false)
-            .with_event_kinds(EventKindMask::CORE);
-        let mut watcher = RecommendedWatcher::new(move |result| reporter.report(result), config)
+        self.commands
+            .blocking_send(open)
+            .map_err(|_stopped| stopped())?;
+        let id = (answer.blocking_recv())
+            .map_err(|_stopped| stopped())?
             .map_err(failed)?;
-        watcher
-            .watch(root, RecursiveMode::Recursive)
-            .map_err(failed)?;
-        let watcher = Arc::new(watcher);
-        asked.start(Arc::downgrade(&watcher), mailbox);
-        Ok(Self { watcher, closing })
+        Ok(Watch {
+            id,
+            closing,
+            commands: self.commands.clone(),
+        })
     }
+}
 
-    /// Stops the watch: nothing more is reported, and the machine's watch is dropped on the
-    /// blocking pool, as its thread may be waiting on the mailbox: nobody waits for the drop,
-    /// so the shell goes on draining the mailbox the drop may wait on. A look holding the
-    /// watcher for a moment drops it instead, on the blocking pool too.
+/// One folder watched for one listener, up until [`Watch::close`].
+#[derive(Debug)]
+pub struct Watch {
+    id: actor::Id,
+    closing: Arc<AtomicBool>,
+    commands: Sender<Command>,
+}
+
+impl Watch {
+    /// Stops the watch: nothing more is reported under its tag, and the actor gives the folder
+    /// back to the machine once nobody else listens under it. Never waits: a full command queue
+    /// takes the close from a task of its own (inside the runtime).
     pub fn close(self) {
         self.closing.store(true, Ordering::Release);
-        let watcher = self.watcher;
-        drop(tokio::task::spawn_blocking(move || drop(watcher)));
+        let close = Command::Close { id: self.id };
+        if let Err(TrySendError::Full(close)) = self.commands.try_send(close) {
+            let commands = self.commands;
+            drop(tokio::spawn(async move { commands.send(close).await }));
+        }
+    }
+}
+
+/// Who hears of a folder, without its tag's type: the router and the looks speak to it so.
+trait Listener: Send + Sync {
+    /// Reports `path` changed (`None`: something did); false once nobody listens or the watch is
+    /// closing. Waits while the mailbox is full (S6).
+    fn seen(&self, path: Option<PathBuf>) -> bool;
+    /// Reports the watch failed, once; nothing is reported under it after.
+    fn fail(&self);
+}
+
+/// Where one watch's reports go.
+struct Mailbox<T> {
+    tag: T,
+    sink: Sender<Watched<T>>,
+    closing: Arc<AtomicBool>,
+}
+
+impl<T: Copy + Send + Sync> Listener for Mailbox<T> {
+    fn seen(&self, path: Option<PathBuf>) -> bool {
+        let seen = Watched::Seen {
+            tag: self.tag,
+            path,
+        };
+        !self.closing.load(Ordering::Acquire) && self.sink.blocking_send(seen).is_ok()
+    }
+
+    fn fail(&self) {
+        if !self.closing.swap(true, Ordering::AcqRel) {
+            drop(self.sink.blocking_send(Watched::Failed { tag: self.tag }));
+        }
     }
 }

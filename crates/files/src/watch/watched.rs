@@ -2,7 +2,8 @@
 //! folder's names alike. Every wait is a due moment, never a period (E5): a burst is
 //! said once the watch has been quiet for [`QUIET_MS`], or [`MOST_MS`] after its first event
 //! however long it goes on; a watch that fails is opened again once, at a moment that doubles
-//! from [`REARM_MS`] while it keeps failing, up to [`MOST_REARM_MS`].
+//! from [`REARM_MS`] while it keeps failing, up to [`MOST_REARM_MS`]. That a watch is lost is
+//! said when it fails and when it comes back, never at an attempt that fails again.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -131,16 +132,20 @@ impl<F: Fold> Watched<F> {
     }
 
     /// The machine watch `id` failed, or could not be opened, at `now`: what to say at once, and
-    /// the watch opened again later. Nothing for a watch that is not the current one.
+    /// the watch opened again later. Nothing for a watch that is not the current one, and nothing
+    /// when it was being opened again after a failure: what was lost was said then, and nothing
+    /// was seen since (a folder that does not exist yet would otherwise say it at every attempt,
+    /// and each saying reads the machine again). Its coming up says it once more ([`Self::opened`]).
     pub(crate) fn failed(&mut self, now: Now, id: WatchId) -> Option<F::Said> {
         if self.current() != Some(id) {
             return None;
         }
+        let again = matches!(self.kept, Kept::Opening { again: true, .. });
         self.kept = Kept::Down {
             at: now.after(ms(self.backoff)),
         };
         self.backoff = self.backoff.saturating_mul(2).min(MOST_REARM_MS);
-        Some(self.lost())
+        (!again).then(|| self.lost())
     }
 
     /// What is said when the watch is lost or back: what changed meanwhile was not seen.

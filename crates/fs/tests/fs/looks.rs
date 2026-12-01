@@ -69,13 +69,13 @@ async fn a_folder_renamed_inside_the_root_is_named_by_what_it_holds_under_its_ne
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_file_written_in_a_new_folder_before_its_watch_is_added_is_named() {
-    use localixd_fs::watch::{Watch, Watched};
+    use localixd_fs::watch::{Hub, Watched};
     use tokio::sync::mpsc::{Receiver, channel};
 
     async fn holding(mailbox: &Receiver<Watched<u8>>) {
         for _ in 0..500 {
             if mailbox.len() == 1 {
-                // The handler goes on to its next report right after this one is in.
+                // The router goes on to its next report right after this one is in.
                 tokio::time::sleep(Duration::from_millis(100)).await;
                 return;
             }
@@ -86,18 +86,22 @@ async fn a_file_written_in_a_new_folder_before_its_watch_is_added_is_named() {
 
     let root = Folder::new();
     let (sink, mut mailbox) = channel(1);
-    let watch = Watch::open(&root.path, 0_u8, sink).unwrap();
+    let (hub, path) = (Hub::start(), root.path.clone());
+    let watch = tokio::task::spawn_blocking(move || hub.open(&path, 0_u8, sink))
+        .await
+        .unwrap()
+        .unwrap();
     std::fs::create_dir(root.at("x")).unwrap();
     holding(&mailbox).await;
-    // Notify's thread now waits to report `y`; `a` and `b` are read later, in one batch.
+    // The router now waits to report `y`; `a` and `b` are read later, in one batch.
     std::fs::create_dir(root.at("y")).unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
     std::fs::create_dir(root.at("a")).unwrap();
     std::fs::create_dir(root.at("b")).unwrap();
     mailbox.recv().await.unwrap();
     holding(&mailbox).await;
-    // `y` is in; taking it lets `a` in, and the thread waits to report `b`: `a`'s creation is
-    // handled, its watch is added only after the batch.
+    // `y` is in; taking it lets `a` in, and the router waits to report `b`: `a`'s creation is
+    // handled, its look waits for its watch.
     mailbox.recv().await.unwrap();
     holding(&mailbox).await;
     root.write("a/f", "x");

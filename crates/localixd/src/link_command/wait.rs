@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use localixd_fs::watch::{Watch, Watched};
+use localixd_fs::watch::{Hub, Watched};
 use localixd_link::status::{LinkStatus, State};
 use localixd_transport::Socket;
 use tokio::sync::mpsc;
@@ -43,7 +43,8 @@ pub(super) async fn link_up(home: &Path, url: &str, within: Duration) -> bool {
     }
     let (sink, mut seen) = mpsc::channel(16);
     let folder = home.to_path_buf();
-    let opened = tokio::task::spawn_blocking(move || Watch::open(&folder, (), sink)).await;
+    let hub = Hub::start();
+    let opened = tokio::task::spawn_blocking(move || hub.open(&folder, (), sink)).await;
     let Ok(Ok(watch)) = opened else {
         // No watch to wait on: the one look already taken is the answer.
         return false;

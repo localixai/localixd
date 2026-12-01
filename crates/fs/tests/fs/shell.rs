@@ -12,7 +12,7 @@ use localixd_files::read::anchor_span;
 use localixd_files::tail::{Tail, TailRead};
 use localixd_files::watch::{Effect, NamesKey, WatchId, Watches};
 use localixd_fs::session::{Identity, Opened};
-use localixd_fs::watch::{Watch, Watched};
+use localixd_fs::watch::{Hub, Watch, Watched};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
@@ -22,6 +22,7 @@ pub(crate) struct Shell {
     pub(crate) names: Vec<Option<Vec<String>>>,
     mailbox: mpsc::Receiver<Watched<WatchId>>,
     sender: mpsc::Sender<Watched<WatchId>>,
+    hub: Hub,
     open: BTreeMap<WatchId, Watch>,
     effects: Vec<Effect<u32>>,
     start: Instant,
@@ -36,6 +37,7 @@ impl Shell {
             names: Vec::new(),
             mailbox,
             sender,
+            hub: Hub::start(),
             open: BTreeMap::new(),
             effects: Vec::new(),
             start: Instant::now(),
@@ -58,9 +60,9 @@ impl Shell {
     async fn carry(&mut self, effect: Effect<u32>) {
         match effect {
             Effect::Open { id, root } => {
-                let sender = self.sender.clone();
+                let (hub, sender) = (self.hub.clone(), self.sender.clone());
                 let opening =
-                    tokio::task::spawn_blocking(move || Watch::open(&root, id, sender)).await;
+                    tokio::task::spawn_blocking(move || hub.open(&root, id, sender)).await;
                 match opening.unwrap() {
                     Ok(watch) => {
                         self.open.insert(id, watch);

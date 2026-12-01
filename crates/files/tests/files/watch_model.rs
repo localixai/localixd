@@ -158,9 +158,15 @@ impl Model {
         }
     }
 
+    /// The watch that was up failed: what it would have seen is lost.
     fn failed(&mut self) {
         self.up = false;
         self.lost();
+        self.rearm();
+    }
+
+    /// Opening it again later; a refusal comes here alone (down already, nothing more lost).
+    fn rearm(&mut self) {
         if self.timers.has(Timer::Rearm) {
             return;
         }
@@ -175,7 +181,7 @@ impl Model {
             match timer {
                 Timer::Quiet | Timer::Most => self.flush(),
                 Timer::Fire => self.fire(),
-                Timer::Rearm if refuse => self.failed(),
+                Timer::Rearm if refuse => self.rearm(),
                 Timer::Rearm => {
                     self.up = true;
                     self.backoff = REARM_MS;

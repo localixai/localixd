@@ -21,7 +21,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
 use localixd_core::{Input, WatchCall, WatchEvent};
 use localixd_files::watch::{Effect, NamesKey, WatchId, Watches};
-use localixd_fs::watch::{Watch, Watched};
+use localixd_fs::watch::{Hub, Watch, Watched};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
@@ -90,6 +90,8 @@ impl WatchLink {
 struct Task {
     started: Instant,
     watches: Watches<Listener>,
+    /// The one machine watcher every folder is watched by.
+    hub: Hub,
     open: BTreeMap<WatchId, Watch>,
     followers: BTreeMap<NamesKey, Follower>,
     reports: mpsc::Sender<Watched<WatchId>>,
@@ -111,6 +113,7 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
     let mut task = Task {
         started: Instant::now(),
         watches: Watches::default(),
+        hub: Hub::start(),
         open: BTreeMap::new(),
         followers: BTreeMap::new(),
         reports,
@@ -163,7 +166,12 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
                 let now = task.now();
                 match report {
                     Watched::Seen { tag, path } => task.watches.seen(now, tag, path.as_deref()),
-                    Watched::Failed { tag } => task.watches.failed(now, tag, &mut out),
+                    Watched::Failed { tag } => {
+                        if let Some(watch) = task.open.remove(&tag) {
+                            watch.close();
+                        }
+                        task.watches.failed(now, tag, &mut out);
+                    }
                 }
             }
             () = sleep_until(task.started, due) => {
@@ -226,9 +234,9 @@ impl Task {
         while let Some(effect) = queue.pop_front() {
             match effect {
                 Effect::Open { id, root } => {
-                    let reports = self.reports.clone();
+                    let (hub, reports) = (self.hub.clone(), self.reports.clone());
                     let opened =
-                        tokio::task::spawn_blocking(move || Watch::open(&root, id, reports)).await;
+                        tokio::task::spawn_blocking(move || hub.open(&root, id, reports)).await;
                     let mut more = Vec::new();
                     match opened {
                         Ok(Ok(watch)) => {

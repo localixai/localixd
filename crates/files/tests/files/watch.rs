@@ -46,14 +46,19 @@ fn armed_again_after_a_failure_with_read_again_when_it_fails_and_when_it_is_back
     drive.fail("/root");
     assert_eq!(drive.heard_by(1), [change(None, true)]);
     drive.pass(REARM_MS);
-    // Refused again: "read again" once more, and armed for twice as long.
-    assert_eq!(drive.heard_by(1).len(), 2);
+    // Refused again: nothing more is said (nothing was seen since the failure was said; a folder
+    // that does not exist yet would read the machine again at every attempt), and it is armed
+    // for twice as long.
+    assert_eq!(drive.heard_by(1).len(), 1);
+    drive.pass(2 * REARM_MS);
+    assert_eq!(drive.heard_by(1).len(), 1);
     drive.refuse = false;
-    drive.pass(2 * REARM_MS - 1);
+    drive.pass(4 * REARM_MS - 1);
     assert_eq!(drive.opened, 1);
     drive.pass(1);
     assert_eq!(drive.opened, 2);
-    assert_eq!(drive.heard_by(1).len(), 3);
+    // Back: "read again", for what changed while it was down.
+    assert_eq!(drive.heard_by(1).len(), 2);
 }
 
 #[test]
