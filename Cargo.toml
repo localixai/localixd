@@ -49,12 +49,11 @@ futures = { version = "=0.3.34", default-features = false, features = ["std"] }
 serde_json = "=1.0.154"
 thiserror = "=2.0.21"
 # Noise handshakes only; frames are ours (transport mode caps a message at 65535 bytes,
-# snow-0.10.0/src/transportstate.rs:60, and ours carry up to 32 MiB). `use-chacha20poly1305` only
-# because snow 0.10.0 imports the `KeyInit` its AES-GCM needs under a ChaCha feature alone
-# (src/resolvers/default.rs:23-24): without it AES-GCM does not build.
-snow = { version = "=0.10.0", default-features = false, features = [
+# snow-0.10.3/src/constants.rs `MAXMSGLEN`, and ours carry up to 32 MiB). 0.10.3 for
+# RUSTSEC-2026-0626 (a handshake's error rollback left its cipher state changed); its AES-GCM
+# imports its own `KeyInit`, so no ChaCha feature is needed beside it as 0.10.0's was.
+snow = { version = "=0.10.3", default-features = false, features = [
   "use-aes-gcm",
-  "use-chacha20poly1305",
   "use-sha2",
   "use-curve25519",
   "use-getrandom",
@@ -92,20 +91,20 @@ toml_edit = { version = "=0.25.20", default-features = false, features = ["parse
 # Lost to sqlx (an async pool and macros for two tables) and redb/sled (another format: every
 # machine would lose its session ids at the cutover).
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
-# e2e's frames, pairing codes and fingerprints (plan section 5): the RustCrypto line snow 0.10.0
-# already links (aes-gcm 0.10, aes 0.8, digest 0.10 with sha2 0.10), so the binary holds one
-# AES-GCM and one SHA-256. Lost: the newer lines (aes-gcm 0.11, sha2 0.11, hkdf/hmac/pbkdf2 0.13),
-# which would put a second copy of every primitive beside snow's; ring (C and assembly, and snow's
-# `std` feature already keeps it out of the graph); snow's own transport (65535 bytes a message).
-aes = { version = "=0.8.4", default-features = false, features = ["zeroize"] }
-aes-gcm = { version = "=0.10.3", default-features = false, features = ["zeroize"] }
-sha2 = { version = "=0.10.9", default-features = false }
-hkdf = { version = "=0.12.4", default-features = false }
-pbkdf2 = { version = "=0.12.2", default-features = false, features = ["hmac"] }
+# e2e's frames, pairing codes and fingerprints (plan section 5): the RustCrypto line snow 0.10.3
+# already links (aes-gcm 0.11, aes 0.9, digest 0.11 with sha2 0.11, hkdf/hmac/pbkdf2 0.13), so the
+# binary holds one AES-GCM and one SHA-256. Lost: the older lines (aes-gcm 0.10, sha2 0.10), which
+# would put a second copy of every primitive beside snow's; ring (C and assembly, and snow's `std`
+# feature already keeps it out of the graph); snow's own transport (65535 bytes a message).
+aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["zeroize"] }
+sha2 = { version = "=0.11.3", default-features = false }
+hkdf = { version = "=0.13.0", default-features = false }
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 zeroize = { version = "=1.9.2", default-features = false }
-# X25519 for snow's handshakes, the copy snow links: our own `Dh` over it keeps the private key
+# X25519 for snow's handshakes, the copy snow 0.10.3 links: our own `Dh` over it keeps the private key
 # zeroized on drop and refuses an all-zero result as WebCrypto does (snow's own does neither).
-curve25519-dalek = { version = "=4.1.3", default-features = false, features = ["zeroize"] }
+curve25519-dalek = { version = "=5.1.0", default-features = false, features = ["zeroize"] }
 # deflate-raw for frame bodies: pure Rust with `forbid(unsafe_code)`, slices in and out. Lost:
 # flate2 (an io::Read/Write wrapper over this same crate, which a sans-IO codec does not need);
 # zlib-rs (faster, but unsafe throughout).

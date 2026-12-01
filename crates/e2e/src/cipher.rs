@@ -5,8 +5,7 @@
 
 use aes::Aes256;
 use aes_gcm::aead::consts::U12;
-use aes_gcm::aead::generic_array::GenericArray;
-use aes_gcm::{AeadInPlace, AesGcm, KeyInit, Nonce, Tag};
+use aes_gcm::{AeadInOut, AesGcm, Key, KeyInit, Nonce, Tag};
 use zeroize::Zeroizing;
 
 use crate::dh::KEY_BYTES;
@@ -20,6 +19,11 @@ const REKEY_NONCE: u64 = u64::MAX;
 
 /// AES-256-GCM with a 96-bit nonce; the key schedule is zeroized on drop (aes's `zeroize`).
 type Aead = AesGcm<Aes256, U12>;
+
+/// A 32-byte key as the AEAD takes it, borrowed: no copy of the key is made.
+fn key_of(key: &[u8; KEY_BYTES]) -> &Key<Aead> {
+    key.into()
+}
 
 /// AESGCM's nonce in Noise: 32 zero bits, then the counter, big-endian.
 fn nonce_of(n: u64) -> Nonce<U12> {
@@ -40,7 +44,7 @@ impl CipherState {
     #[must_use]
     pub fn new(key: &[u8; KEY_BYTES]) -> Self {
         Self {
-            aead: Aead::new(GenericArray::from_slice(key)),
+            aead: Aead::new(key_of(key)),
             next: 0,
         }
     }
@@ -59,7 +63,7 @@ impl CipherState {
         let nonce = nonce_of(self.take()?);
         let tag = self
             .aead
-            .encrypt_in_place_detached(&nonce, &[], buffer)
+            .encrypt_inout_detached(&nonce, &[], buffer.as_mut_slice().into())
             .map_err(|aes_gcm::Error| E2eError::TooLarge("a message is past AES-GCM's bound"))?;
         buffer.extend_from_slice(&tag);
         Ok(())
@@ -77,9 +81,10 @@ impl CipherState {
             .checked_sub(TAG_BYTES)
             .ok_or(E2eError::Malformed("a frame is shorter than its tag"))?;
         let (sealed, tag) = buffer.split_at_mut(body);
-        let tag: Tag = GenericArray::clone_from_slice(tag);
+        let tag =
+            Tag::try_from(&*tag).map_err(|_short| E2eError::Malformed("a tag is not 16 bytes"))?;
         self.aead
-            .decrypt_in_place_detached(&nonce, &[], sealed, &tag)
+            .decrypt_inout_detached(&nonce, &[], sealed.into(), &tag)
             .map_err(|aes_gcm::Error| E2eError::Decrypt)?;
         buffer.truncate(body);
         Ok(())
@@ -92,9 +97,9 @@ impl CipherState {
     pub fn rekey(&mut self) -> Result<(), E2eError> {
         let mut key = Zeroizing::new([0_u8; KEY_BYTES]);
         self.aead
-            .encrypt_in_place_detached(&nonce_of(REKEY_NONCE), &[], &mut key[..])
+            .encrypt_inout_detached(&nonce_of(REKEY_NONCE), &[], key.as_mut_slice().into())
             .map_err(|aes_gcm::Error| E2eError::TooLarge("a rekey is past AES-GCM's bound"))?;
-        self.aead = Aead::new(GenericArray::from_slice(&key[..]));
+        self.aead = Aead::new(key_of(&key));
         Ok(())
     }
 
@@ -132,8 +137,8 @@ mod tests {
     fn rekey_is_zeros_sealed_under_the_last_nonce_as_built_by_hand() {
         let key = [3; KEY_BYTES];
         let mut by_hand = Zeroizing::new([0_u8; KEY_BYTES]);
-        Aead::new(GenericArray::from_slice(&key))
-            .encrypt_in_place_detached(&nonce_of(u64::MAX), &[], &mut by_hand[..])
+        Aead::new(key_of(&key))
+            .encrypt_inout_detached(&nonce_of(u64::MAX), &[], by_hand.as_mut_slice().into())
             .unwrap();
         let mut rekeyed = CipherState::new(&key);
         rekeyed.rekey().unwrap();

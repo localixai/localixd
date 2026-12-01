@@ -73,6 +73,15 @@ Every change a person who runs localixd would notice. The format is
   events come faster than the daemon takes them, each listener is told everything may have
   changed, as the system says it when its own queue fills.
 
+### Security
+
+- snow 0.10.3 for the end-to-end link's Noise handshakes (RUSTSEC-2026-0626: a handshake's error
+  rollback left its cipher state changed, so tampered input could end the handshake and, in a
+  protocol that retried, disclose a sealed public key). The link's own cryptography moves to the
+  RustCrypto line snow 0.10.3 links (aes-gcm 0.11, sha2 0.11, hkdf and pbkdf2 0.13,
+  curve25519-dalek 5), so the daemon still holds one copy of each; the recorded Noise and frame
+  vectors are unchanged byte for byte.
+
 ### Fixed
 
 - Text of two sessions sent within the same moment is no longer merged into one update.
