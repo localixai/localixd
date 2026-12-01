@@ -6,8 +6,24 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 ### Added
 
+- `@localix-ai/localixd-sdk` (`sdk/`), the daemon's client for TypeScript, at the daemon's
+  version. Its types, method tables and decoders are generated from the two schemas the daemon is
+  held to, ACP v2's and `ai.localix.schema.json`, so a client keeps no copy of the contract, and
+  every message that arrives is checked against them before code sees it. `connect` sends
+  `initialize` with the extension advertised and checks the answer: `localix` holds the
+  `_ai.localix/*` methods, or is `null` for an ACP agent without the extension, and a daemon on
+  another extension number is refused with both numbers named (`ConnectError`). `readMeta` reads
+  an `ai.localix/*` key by the type that carries it, and `isKnown<Name>` narrows an open union to
+  the variants the SDK knows. What the daemon sends reaches code in the order it was sent, so a
+  `session/new` answer is handled before that session's first update. The core does no I/O and
+  takes the host's transport, which it never closes; `checkInitialize` is the handshake's check
+  on its own. For Node there are two transports: `localixd acp` on stdio (stopped in steps with
+  `close({ killAfterMs })`, or left running with `detach()`) and the `serve` socket. It is on npm
+  from this version, published with each release at the daemon's version.
 - A subagent's own work reaches the clients. When an agent starts a subagent in a session of its
   own (`subagent_update`), the daemon follows that session and passes its updates (its tool
   calls, its text, its messages) to everyone watching the session that started it, under the
@@ -31,16 +47,34 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- `ai.localix.schema.json` has the form of ACP's own schema, so a generator reads both files the
+  same way. `x-methods` lists each method under the side that handles it (`agent`: what a client
+  calls; `client`: what the daemon sends), each method's shapes name it back (`x-side`,
+  `x-method`), and each `_meta` key lists the types that carry it (`in` in `x-meta`). The session
+  of `_ai.localix/sessions/changed` is a named shape, `SessionEntry`. Nothing on the wire changed.
 - A new session enters the session list at its first turn, not when it is made. Until then it is
   not in `session/list`, not told in `_ai.localix/sessions/changed` and not given by
   `_ai.localix/sessions/since`; the client that made it uses it as before. When its first turn
   begins, every client that may list it hears `created`. A session made and left with no prompt
   (a chat tab opened and closed) no longer fills the list with empty, untitled chats, and one
   deleted before any turn is never told.
+- Every folder the daemon follows (its own, each `PATH` folder, each harness's sessions, each
+  root a client watches) is watched by one machine watcher, one `FSEvents` stream on macOS,
+  where it was one watcher and one thread each, and each of those threads woke twice a second.
+  At rest on macOS the daemon now spends 20 ms of CPU a minute in the bench, within its budget of
+  60 (`benches/results/2026-12-01T1525-localixd.md`), where it was over it. A folder under one
+  already watched is covered by it, so the machine never holds two watches of one tree. When
+  events come faster than the daemon takes them, each listener is told everything may have
+  changed, as the system says it when its own queue fills.
 
 ### Fixed
 
 - Text of two sessions sent within the same moment is no longer merged into one update.
+- A daemon at rest stays at rest when a folder of its `PATH` does not exist (macOS's own `PATH`
+  names some). Each attempt to follow such a folder again used to check every harness anew, at
+  1, 2, 4 seconds and on up to every minute, with a `_ai.localix/harnesses/preparing` report to
+  every client each time; now the folder is checked once when it is found missing and again
+  when it appears.
 
 ## [0.1.2] - 2026-11-30
 
