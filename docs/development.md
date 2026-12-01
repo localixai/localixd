@@ -126,26 +126,19 @@ test kit's fake agent and finds nothing.
 A release is made from the tag `v<version>`, which must be `Cargo.toml`'s `[workspace.package]`
 version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
 (`scripts/release-notes <version>` prints it). It has two halves: macOS on a Mac, the rest in CI.
-Push the tag's commit to main and let CI pass on it, push the tag, then on an Apple silicon Mac
-with the lab's secrets beside the checkout:
+Push the tag, then on an Apple silicon Mac with the lab's secrets beside the checkout:
 
 ```sh
-scripts/release-darwin <version>
+scripts/release-darwin <version>             # --dry-run: the workflow with publish false
 ```
 
-There is no dry run: a release runs once, for real, and proves nothing twice. The script refuses a
-commit that has not passed `ci.yml` (the whole gate, on Linux), then at once starts
-`.github/workflows/release.yml` from the tag, so the two Linux executables build on CI (each on
-its own runner, dependencies cached) while the Mac works. From a fresh worktree of the tag it runs
-macOS's part of the gate (`scripts/check --only clippy,test`: the code built for macOS and the
-tests that reach its system, FSEvents and `ps`), builds both macOS executables side by side, signs
-and notarizes them, installs them with `install.sh` from a `file://` mirror signed with the
-release key, and only then puts them on the draft GitHub release `v<version>`, where the workflow's
-`darwin` job waits for them. The workflow signs and installs, then publishes in four places; the
-script waits for it and installs the published release on the Mac from dl.localix.ai and from npm.
-If the Mac's half fails, it cancels the workflow and nothing is published. The tag alone starts
-nothing. About 15 minutes from start to published, most of it the fat LTO of the four builds and
-the notarization.
+From a fresh worktree of the tag it runs the whole gate on macOS, builds both macOS executables,
+signs and notarizes them, installs them with `install.sh` from a `file://` mirror signed with the
+release key, and only then puts them on the draft GitHub release `v<version>` and starts
+`.github/workflows/release.yml` from the tag. The workflow takes them from the draft, builds Linux,
+runs the gate on Linux, signs and installs, then publishes in four places; the script waits for it
+and installs the published release on the Mac from dl.localix.ai and from npm. The tag alone
+starts nothing.
 
 - https://dl.localix.ai (the R2 bucket `localixd-releases`): `localixd/<version>/` first, then
   `install.sh` at the root and `localixd/latest`. This is where `install.sh` reads from. A version
@@ -157,8 +150,7 @@ the notarization.
 - The GitHub release `v<version>`, the draft published, with the version's `CHANGELOG.md` section
   as its notes and the files of the table below and `install.sh` attached.
 
-- npm, once the bucket holds the version, beside the attestation and the GitHub release
-  (`.github/workflows/npm.yml`): the platform packages
+- npm, after the GitHub release (`.github/workflows/npm.yml`): the platform packages
   `@localix-ai/localixd-<os>-<arch>`, each holding one executable as it was signed, then
   `localixd`, the launcher that takes them as optional dependencies at the same version, then the
   client SDK `@localix-ai/localixd-sdk`, built from `sdk/` of the ref the run publishes from when
@@ -168,11 +160,11 @@ the notarization.
 GitHub attests in a private repository only on Enterprise Cloud, so while the repository is
 private the attestation is skipped and the release goes out signed but not attested.
 
-Run by hand with `publish` false, the workflow publishes nothing: every build, the signing and the
-install test run, the release is left in the run's `release` artifact for seven days, and the
-draft stays a draft. The upload, the attestation and the GitHub release are three jobs
-(`publish`, `attest`, `github`) that run only with `publish` true from the tag `v<version>`, each
-after the one before has passed; npm publishes once `publish` has. They are the only jobs given the Cloudflare secrets, the
+With `publish` false (`--dry-run`) the workflow publishes nothing: the gate, every build, the
+signing and the install test run, the release is left in the run's `release` artifact for seven
+days, and the draft stays a draft. The upload, the attestation and the GitHub release are three
+jobs (`publish`, `attest`, `github`) that run only with `publish` true from the tag `v<version>`,
+each after the one before has passed. They are the only jobs given the Cloudflare secrets, the
 right to attest and the right to publish the release; `darwin`, which reads the draft, may write
 releases too, since GitHub shows a draft to no token that may not. The `npm` job runs on a dry run
 too, but only packs the npm packages and installs them on Linux (`scripts/npm-pack`,
