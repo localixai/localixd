@@ -284,4 +284,7 @@ pub(crate) const FOOTER: &str = "
 Its folder is ~/.localixd (LOCALIXD_HOME moves it); harnesses.toml there adds your own agents,
 daemon.toml says where serve listens, access.toml what each device may do.
 LOCALIXD_REGISTRY_URL reads the registry from another address (https, or a file:// of yours);
-LOCALIXD_SERVICE is the service localixd link connects to, when --service names none.";
+LOCALIXD_SERVICE is the service localixd link connects to, when --service names none.
+
+localixd is free and made by a small lab without investors. If it saves you time, you can buy us a
+coffee: https://buymeacoffee.com/localix";

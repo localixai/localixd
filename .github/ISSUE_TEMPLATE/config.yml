@@ -1,0 +1,10 @@
+# The issue chooser: no blank issues, so every report arrives with what it takes to answer it; a
+# security report goes privately instead.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/localixai/localixd/security/advisories/new
+    about: Privately, never in a public issue (SECURITY.md).
+  - name: Read the docs
+    url: https://localixd.localix.ai/docs/quickstart
+    about: The guides answer most questions about using it.

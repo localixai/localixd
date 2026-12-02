@@ -1,0 +1,48 @@
+# A bug report as a form: the version, the platform, the steps and the output are asked for up
+# front, so a report can be reproduced without a round of questions.
+name: Bug report
+description: "localixd did something wrong, crashed, or would not install."
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting it. Remove keys, tokens and anything private from what you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The output of `localixd --version`."
+      placeholder: "localixd 0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The system and how it was installed.
+      placeholder: macOS 26 arm64, install script
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands or clicks, from the start.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or logs
+      description: "The output, with the log lines from when it happened (`daemon.log` in `~/.localixd`, or what `LOCALIXD_LOG_FILE` names; `LOCALIXD_LOG=debug` for more)."
+      render: text

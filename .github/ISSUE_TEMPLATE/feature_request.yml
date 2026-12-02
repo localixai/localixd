@@ -1,0 +1,26 @@
+# A feature request as a form: the problem and the outcome first, so a proposal is judged by what
+# it solves before how it is built.
+name: Feature request
+description: "Propose an improvement to localixd."
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard today, and for whom?
+      placeholder: When I …, I cannot … because …
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: The outcome you want
+      description: What you could do afterwards, without assuming how it is built.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do now instead
+      description: Workarounds, other tools, or a smaller change that might do.

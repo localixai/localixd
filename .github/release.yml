@@ -1,0 +1,14 @@
+# How GitHub groups a release's generated notes by the pull requests' labels. The release body
+# itself is the CHANGELOG section; these notes are the list of pull requests under it.
+changelog:
+  exclude:
+    labels: [chore, ci]
+  categories:
+    - title: Added
+      labels: [enhancement, feature]
+    - title: Fixed
+      labels: [bug]
+    - title: Security
+      labels: [security]
+    - title: Other changes
+      labels: ["*"]
