@@ -39,6 +39,9 @@ pub(crate) enum Kind {
     Info,
     /// `replay_complete`: the end of a replay.
     ReplayComplete,
+    /// `session_message`: what one of the harness's sessions sent another (a subagent's task or
+    /// report), naming both by the harness's own ids.
+    SessionMessage,
     /// Any other kind (usage, a notice, a plan removed, compaction, one to come): passed on.
     Other,
 }
@@ -68,6 +71,7 @@ impl Kind {
             Some("available_commands_update") => Self::Commands,
             Some("session_info_update") => Self::Info,
             Some("replay_complete") => Self::ReplayComplete,
+            Some("session_message") => Self::SessionMessage,
             Some(_) | None => Self::Other,
         }
     }

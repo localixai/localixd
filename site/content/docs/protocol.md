@@ -1176,7 +1176,9 @@ A subagent a harness runs in a session of its own is said by ACP's `subagent_upd
 session that started it, which names the subagent's `sessionId`. The daemon follows that session
 from then on: each `session/update` the harness sends in it goes to the watchers of the session
 that started it, as it came, under the subagent's own `sessionId` (the one the `subagent_update`
-named), in order with the parent's. Nothing in it is learnt as the parent's: its `state_update`
+named), in order with the parent's. A `session_message` between the two (the subagent's task
+and its report, sent in both sessions) names the parent by the session id the client knows, not
+the harness's own. Nothing in it is learnt as the parent's: its `state_update`
 does not end the parent's turn, and its `config_option_update` is not passed on. A client
 watching the parent stops a subagent's work with `session/cancel` on the subagent's `sessionId`
 (when its `capabilities` offer `cancel`); the daemon passes it to the harness and the parent

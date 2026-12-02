@@ -10,6 +10,12 @@ Every change a person who runs localixd would notice. The format is
 
 - `--help` ends with a line about who makes it and where to buy us a coffee.
 
+### Fixed
+
+- A `session_message` between a session and its subagent (the subagent's task and its report)
+  named the session by the agent's own id, which no client knows; it now names it by the
+  session id the client was given.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

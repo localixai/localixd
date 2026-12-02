@@ -38,7 +38,7 @@ impl Sessions {
         &mut self,
         world: &mut World,
         conn: HarnessConn,
-        update: Update,
+        mut update: Update,
         said: Option<&Meta>,
     ) {
         let Some(harness) = world.pool().harness_of(conn).cloned() else {
@@ -51,6 +51,9 @@ impl Sessions {
             return;
         };
         let kind = Kind::of(&update.update);
+        if kind == Kind::SessionMessage {
+            rename(&mut update.update, &update.session_id, &id);
+        }
         if let Some(child) = subagent_session(&update.update) {
             self.live.follow_subagent(&harness, child, &id);
         }
@@ -90,10 +93,18 @@ impl Sessions {
     /// under the subagent's id as the harness gave it (as its `subagent_update` named it). It is
     /// not learnt from: its turn is not the parent's, and its options are its own, not the
     /// person's picker, so they do not go on.
-    fn subagent_update(&mut self, world: &mut World, parent: &SessionId, update: Update) {
+    fn subagent_update(&mut self, world: &mut World, parent: &SessionId, mut update: Update) {
         let kind = Kind::of(&update.update);
         if kind == Kind::Options {
             return;
+        }
+        if kind == Kind::SessionMessage
+            && let Some(own) = self
+                .live
+                .get(parent)
+                .map(|live| live.harness_session.clone())
+        {
+            rename(&mut update.update, &own, parent);
         }
         let mut message = json!({ "sessionId": update.session_id, "update": update.update });
         if let Some(meta) = update.meta {
@@ -211,6 +222,7 @@ impl Sessions {
             | Kind::Plan
             | Kind::Info
             | Kind::ReplayComplete
+            | Kind::SessionMessage
             | Kind::Other => update,
         }
     }
@@ -256,6 +268,17 @@ impl Sessions {
             world.notify(to, super::feed::UPDATE, placed);
         }
         true
+    }
+}
+
+/// A `session_message` names its two ends by the harness's session ids; the one of a session a
+/// client knows is said by the client's id (`harness` → `client`). A subagent's id is the
+/// harness's on both sides already.
+fn rename(update: &mut Value, harness: &str, client: &SessionId) {
+    for key in ["senderSessionId", "recipientSessionId"] {
+        if update[key].as_str() == Some(harness) {
+            update[key] = Value::from(client.as_str());
+        }
     }
 }
 

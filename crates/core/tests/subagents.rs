@@ -206,3 +206,46 @@ fn a_watcher_of_the_parent_stops_a_subagent_s_work_and_nobody_else_does() {
     cancel(&mut rig, me, "sub-1");
     assert_eq!(cancels(&rig), ["sub-1"]);
 }
+
+#[test]
+fn the_messages_between_a_session_and_its_subagent_name_the_session_by_the_client_s_id() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let id = rig.new_session(me, "h-1");
+    rig.drain(me);
+    rig.update("h-1", &state("running"));
+    rig.update("h-1", &started("sub-1"));
+    let task = json!({ "sessionUpdate": "session_message", "messageId": "m1",
+        "senderSessionId": "h-1", "recipientSessionId": "sub-1",
+        "content": [{ "type": "text", "text": "Say hi" }] });
+    let report = json!({ "sessionUpdate": "session_message", "messageId": "m2",
+        "senderSessionId": "sub-1", "recipientSessionId": "h-1",
+        "content": [{ "type": "text", "text": "hi" }] });
+    rig.update("h-1", &task);
+    rig.update("sub-1", &task);
+    rig.update("sub-1", &report);
+    rig.update("h-1", &report);
+    let got = rig.drain(me);
+    let ends: Vec<(String, String, String)> = Rig::updates(&got)
+        .iter()
+        .filter(|note| note["update"]["sessionUpdate"] == "session_message")
+        .map(|note| {
+            let side = |key: &str| note["update"][key].as_str().unwrap_or_default().to_owned();
+            (
+                note["sessionId"].as_str().unwrap_or_default().to_owned(),
+                side("senderSessionId"),
+                side("recipientSessionId"),
+            )
+        })
+        .collect();
+    let (parent, child) = (id, "sub-1".to_owned());
+    assert_eq!(
+        ends,
+        vec![
+            (parent.clone(), parent.clone(), child.clone()),
+            (child.clone(), parent.clone(), child.clone()),
+            (child.clone(), child.clone(), parent.clone()),
+            (parent.clone(), child, parent),
+        ]
+    );
+}
