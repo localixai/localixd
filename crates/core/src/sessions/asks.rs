@@ -88,6 +88,23 @@ fn answers(world: &World, conn: ConnId, kind: &Kind) -> bool {
     })
 }
 
+/// Who a harness's question is from, as the daemon serves it.
+enum Asker {
+    /// One of the daemon's sessions.
+    Session(SessionId),
+    /// A subagent's own session, started in this session of the daemon's.
+    Subagent(SessionId),
+}
+
+impl Asker {
+    /// The session whose watchers answer it.
+    fn session(self) -> SessionId {
+        match self {
+            Self::Session(id) | Self::Subagent(id) => id,
+        }
+    }
+}
+
 impl Sessions {
     /// A harness asks permission: put to the session's watchers, or answered cancelled when the
     /// daemon serves no such session.
@@ -95,15 +112,25 @@ impl Sessions {
         self.ask(world, from, Kind::Permission, params);
     }
 
-    /// The daemon's session a harness's question names, by the harness's own id of it.
+    /// The daemon's session whose watchers answer a harness's question, by the harness's own id
+    /// of the session it names: that session, or, when it names a subagent's own session, the
+    /// session that started it.
     pub(super) fn asked_of(
         &self,
         world: &World,
         from: HarnessCaller,
         params: &Value,
     ) -> Option<SessionId> {
-        let harness: Option<HarnessId> = world.pool().harness_of(from.conn).cloned();
-        harness.and_then(|harness| self.live.of(&harness, params["sessionId"].as_str()?))
+        self.asker(world, from, params).map(Asker::session)
+    }
+
+    fn asker(&self, world: &World, from: HarnessCaller, params: &Value) -> Option<Asker> {
+        let harness: HarnessId = world.pool().harness_of(from.conn).cloned()?;
+        let named = params["sessionId"].as_str()?;
+        self.live
+            .of(&harness, named)
+            .map(Asker::Session)
+            .or_else(|| self.live.parent_of(&harness, named).map(Asker::Subagent))
     }
 
     /// A question of `kind`: put to the session's watchers who take it, or answered cancelled
@@ -115,12 +142,16 @@ impl Sessions {
         kind: Kind,
         mut params: Value,
     ) {
-        let Some(id) = self.asked_of(world, from, &params) else {
+        let Some(asker) = self.asker(world, from, &params) else {
             return world.answer_harness(from.conn, from.req, Ok(kind.cancelled()));
         };
+        // A subagent's question keeps its own id, the one its updates reach the watchers under.
+        if let Asker::Session(id) = &asker {
+            params["sessionId"] = id.as_str().into();
+        }
+        let id = asker.session();
         // What the agent said before asking reaches every watcher before the question.
         self.flush(world, &id);
-        params["sessionId"] = id.as_str().into();
         self.asks.next += 1;
         let number = self.asks.next;
         let open = Open {

@@ -343,7 +343,9 @@ prompt needs `sessions.prompt`. The `_meta` keys on each update are described
 When an agent asks permission (`session/request_permission`), the daemon puts the question to
 every client watching the session whose device may answer it (`sessions.approve` not denied).
 The first answer wins; the daemon withdraws the question from the others with `$/cancel_request`.
-A question asked while nobody watches waits and goes to whoever opens the session next.
+A question asked while nobody watches waits and goes to whoever opens the session next. A
+question a subagent asks in its own session goes the same way to the watchers of the session that
+started it, under the subagent's `sessionId`, and the parent's turn waits on it.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":41,"method":"session/request_permission","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","title":"Run ls","subject":{"type":"tool_call","toolCall":{"toolCallId":"call-1","title":"Run ls","kind":"execute","status":"pending"}},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"always","name":"Always allow","kind":"allow_always"},{"optionId":"deny","name":"Deny","kind":"reject_once"}]}}
@@ -1176,7 +1178,8 @@ A subagent a harness runs in a session of its own is said by ACP's `subagent_upd
 session that started it, which names the subagent's `sessionId`. The daemon follows that session
 from then on: each `session/update` the harness sends in it goes to the watchers of the session
 that started it, as it came, under the subagent's own `sessionId` (the one the `subagent_update`
-named), in order with the parent's. A `session_message` between the two (the subagent's task
+named), in order with the parent's; a subagent that subagent starts is followed the same way, and
+its questions are put to those watchers too. A `session_message` between the two (the subagent's task
 and its report, sent in both sessions) names the parent by the session id the client knows, not
 the harness's own. Nothing in it is learnt as the parent's: its `state_update`
 does not end the parent's turn, and its `config_option_update` is not passed on. A client

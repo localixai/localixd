@@ -46,6 +46,10 @@ impl Sessions {
         };
         let Some(id) = self.live.of(&harness, &update.session_id) else {
             if let Some(parent) = self.live.parent_of(&harness, &update.session_id) {
+                // A subagent its subagent starts is followed for the same watchers.
+                if let Some(child) = subagent_session(&update.update) {
+                    self.live.follow_subagent(&harness, child, &parent);
+                }
                 self.subagent_update(world, &parent, update);
             }
             return;

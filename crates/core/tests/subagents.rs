@@ -249,3 +249,28 @@ fn the_messages_between_a_session_and_its_subagent_name_the_session_by_the_clien
         ]
     );
 }
+
+#[test]
+fn a_subagent_a_subagent_starts_is_followed_too() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let id = rig.new_session(me, "h-1");
+    rig.update("h-1", &state("running"));
+    rig.update("h-1", &started("sub-1"));
+    rig.update("sub-1", &started("sub-2"));
+    rig.update("sub-2", &state("running"));
+    let got = rig.drain(me);
+    let told: Vec<(String, String)> = seen(&got)
+        .into_iter()
+        .filter(|(_, kind)| kind != "config_option_update")
+        .collect();
+    assert_eq!(
+        told,
+        vec![
+            (id.clone(), "state_update".to_owned()),
+            (id, "subagent_update".to_owned()),
+            ("sub-1".to_owned(), "subagent_update".to_owned()),
+            ("sub-2".to_owned(), "state_update".to_owned()),
+        ]
+    );
+}
