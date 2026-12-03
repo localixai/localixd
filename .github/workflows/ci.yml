@@ -1,7 +1,9 @@
 # localixd's gate (AGENTS.md "Checks") on Linux and macOS, where each runs what the other cannot:
 # inotify, /proc and the orphans test on Linux; FSEvents and `ps` on macOS. CI calls the one entry
 # point, `scripts/check`, and nothing of its own (LS-GATE-4); actions are pinned by commit and the
-# token reads only (LS-SEC-6).
+# token reads only (LS-SEC-6). Linux runs the whole gate; GitHub's Mac, the slowest runner here,
+# runs only what differs by system (`--only clippy,test,install`): what reads source, the
+# dependency tree or the SDK gives the same answer on both.
 name: ci
 
 on:
@@ -31,9 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    # macOS goes to the lab's own Mac while the organisation's variable MACOS_RUNNER names it
-    # (JSON, e.g. ["self-hosted","macOS","ARM64"]); without it, and for a fork, to GitHub's.
-    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || (matrix.os == 'macos-latest' && !github.event.pull_request.head.repo.fork && vars.MACOS_RUNNER) && fromJSON(vars.MACOS_RUNNER) || matrix.os }}
+    runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,10 +44,14 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
+      # Only main saves the cache: a pull request reads main's and leaves the cache to main.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # cargo-deny for `deny`, cargo-about for `notices`, shellcheck for `shell`, as prebuilt
       # binaries at the versions scripts/check and scripts/notices name.
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        if: runner.os == 'Linux'
         with:
           tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0
       # Node.js with npm for the registry tests (`harness add` of an npm agent): GitHub's images
@@ -59,6 +63,7 @@ jobs:
       # bun for the SDK's check (`sdk`: sdk/, AGENTS.md "Checks"), at sdk/package.json's
       # packageManager version; the lab's runners have none.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: runner.os == 'Linux'
         with:
           bun-version: 1.4.5
       # ssh-keygen for the install test (it signs a test release); the lab's runner image lacks
@@ -68,7 +73,7 @@ jobs:
         run: scripts/lab-packages ssh-keygen:openssh-client
       # shellcheck of install.sh and scripts/ comes first in the gate, the install test
       # (install.sh against signed releases in a local folder, no network) last.
-      - run: scripts/check
+      - run: scripts/check ${{ runner.os == 'macOS' && '--only clippy,test,install' || '' }}
 
   secrets:
     # LS-SEC-2: no secret in any commit, the whole history (a shallow clone would hide one).
