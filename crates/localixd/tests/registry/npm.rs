@@ -223,9 +223,16 @@ async fn harness_add_installs_an_npm_package_checked_runs_it_with_node_and_exten
         harness(&home, &env, "example-acp").await.is_none(),
         "unknown until added"
     );
-    let said = add(&home, "example-acp", false, &env, Limits::default())
-        .await
-        .unwrap();
+    let said = add(
+        &home,
+        "example-acp",
+        false,
+        &env,
+        Limits::default(),
+        &localixd::progress::Progress::none(),
+    )
+    .await
+    .unwrap();
     let script = home.join("agents/example-acp/2.12.1/package/dist/index.js");
     let script = script.to_string_lossy().into_owned();
     assert!(
@@ -265,9 +272,16 @@ async fn harness_add_installs_its_dependencies_with_npm_keeps_the_lockfile_and_i
     let server = serve_with(|base| npm_routes(base, &tarball, &tarball, Some(&pinned))).await;
     let path = format!("{}:/usr/bin:/bin", bin.display());
     let env = environment(folder.path(), &path, &server.base);
-    let said = add(&home, "example-acp", false, &env, Limits::default())
-        .await
-        .unwrap();
+    let said = add(
+        &home,
+        "example-acp",
+        false,
+        &env,
+        Limits::default(),
+        &localixd::progress::Progress::none(),
+    )
+    .await
+    .unwrap();
     assert!(said.starts_with(ADDED), "{said}");
     let package = home.join("agents/example-acp/2.12.1/package");
     let lock = std::fs::read_to_string(package.join("package-lock.json")).unwrap();
@@ -291,10 +305,17 @@ async fn a_dependency_whose_integrity_differs_is_refused_and_leaves_nothing() {
     let server = serve_with(|base| npm_routes(base, &tarball, &tarball, Some(&wrong))).await;
     let path = format!("{}:/usr/bin:/bin", bin.display());
     let env = environment(folder.path(), &path, &server.base);
-    let refused = add(&home, "example-acp", false, &env, Limits::default())
-        .await
-        .unwrap_err()
-        .to_string();
+    let refused = add(
+        &home,
+        "example-acp",
+        false,
+        &env,
+        Limits::default(),
+        &localixd::progress::Progress::none(),
+    )
+    .await
+    .unwrap_err()
+    .to_string();
     assert!(
         refused.starts_with("npm could not install its dependencies: "),
         "{refused}"

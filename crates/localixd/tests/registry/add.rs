@@ -43,11 +43,26 @@ async fn registry(folder: &Path, icon: &str) -> BTreeMap<String, String> {
     .into()
 }
 
+/// `add` with the default limits, watched by nobody.
+async fn adding(
+    home: &Path,
+    id: &str,
+    force: bool,
+    env: &BTreeMap<String, String>,
+) -> Result<String, localixd::added::AddError> {
+    add(
+        home,
+        id,
+        force,
+        env,
+        Limits::default(),
+        &localixd::progress::Progress::none(),
+    )
+    .await
+}
+
 async fn refused(home: &Path, id: &str, force: bool, env: &BTreeMap<String, String>) -> String {
-    add(home, id, force, env, Limits::default())
-        .await
-        .unwrap_err()
-        .to_string()
+    adding(home, id, force, env).await.unwrap_err().to_string()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -56,9 +71,7 @@ async fn adds_an_npm_agent_as_data_says_what_it_did_and_takes_it_away() {
     let home = folder.path().join("home");
     std::fs::create_dir(&home).unwrap();
     let env = registry(folder.path(), "http://i.example/a.svg").await;
-    let said = add(&home, "example-agent", false, &env, Limits::default())
-        .await
-        .unwrap();
+    let said = adding(&home, "example-agent", false, &env).await.unwrap();
     let script = home.join("agents/example-agent/2.12.1/package/dist/index.js");
     let script = script.to_string_lossy().into_owned();
     assert!(said.starts_with(&format!(
@@ -106,11 +119,7 @@ async fn adds_an_npm_agent_as_data_says_what_it_did_and_takes_it_away() {
         again,
         "example-agent is already added; --force installs it again"
     );
-    assert!(
-        add(&home, "example-agent", true, &env, Limits::default())
-            .await
-            .is_ok()
-    );
+    assert!(adding(&home, "example-agent", true, &env).await.is_ok());
 
     assert_eq!(
         remove(&home, "example-agent").unwrap(),

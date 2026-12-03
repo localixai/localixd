@@ -12,6 +12,8 @@ use std::time::Duration;
 use localixd_fs::builds::{self, Unpacked};
 use localixd_harness::definition::HarnessDefinition;
 use localixd_http::{Client, HttpError, Pinned};
+
+use crate::progress::Progress;
 use localixd_process::{Ended, Exit, Program, Run};
 use localixd_registry::archive::{
     ARCHIVE_MAX_BYTES, ArchiveError, ArchiveKind, UNPACKED_MAX_BYTES, UNPACKED_MAX_ENTRIES,
@@ -167,10 +169,10 @@ async fn unpack(
 async fn place(
     build: Build<'_>,
     client: &Client,
-    work: &Path,
-    out: &Path,
+    (work, out): (&Path, &Path),
     limits: Limits,
     path: &str,
+    progress: &Progress,
 ) -> Result<PathBuf, InstallError> {
     let Build {
         name,
@@ -192,15 +194,30 @@ async fn place(
                 source,
             })?;
         }
-        client
-            .download(&target.archive, &pinned, limits.download, &command)
+        let fetched = client.download_seen(
+            &target.archive,
+            &pinned,
+            limits.download,
+            &command,
+            progress.seen(),
+        );
+        progress
+            .download(format!("Downloading {name}"), fetched)
             .await?;
     } else {
         let file = work.join("download");
-        client
-            .download(&target.archive, &pinned, limits.download, &file)
+        let fetched = client.download_seen(
+            &target.archive,
+            &pinned,
+            limits.download,
+            &file,
+            progress.seen(),
+        );
+        progress
+            .download(format!("Downloading {name}"), fetched)
             .await?;
-        unpack(kind, &file, out, limits, path).await?;
+        let unpacked = unpack(kind, &file, out, limits, path);
+        progress.step("Unpacking it", unpacked).await?;
     }
     Ok(builds::command_in(out, &target.cmd)?)
 }
@@ -235,7 +252,17 @@ pub async fn install_build(
     let path = env.get("PATH").map_or("/usr/bin:/bin", String::as_str);
     let out = work.join("out");
     let placed = match std::fs::create_dir(&out) {
-        Ok(()) => place(build, client, &work, &out, limits, path).await,
+        Ok(()) => {
+            place(
+                build,
+                client,
+                (&work, &out),
+                limits,
+                path,
+                &Progress::none(),
+            )
+            .await
+        }
         Err(source) => Err(Unpacked::Io {
             path: out.clone(),
             source,
@@ -264,6 +291,7 @@ pub async fn install_binary(
     client: &Client,
     limits: Limits,
     env: &BTreeMap<String, String>,
+    progress: &Progress,
 ) -> Result<HarnessDefinition, InstallError> {
     let dir = PathBuf::from(&plan.dir);
     let parent = dir.parent().unwrap_or_else(|| Path::new("/")).to_owned();
@@ -277,7 +305,7 @@ pub async fn install_binary(
                 target: &plan.target,
                 digest: &plan.digest,
             };
-            place(build, client, &work, &out, limits, path).await
+            place(build, client, (&work, &out), limits, path, progress).await
         }
         Err(source) => Err(Unpacked::Io {
             path: out.clone(),
@@ -287,7 +315,10 @@ pub async fn install_binary(
     };
     let installed = match (placed, &plan.dependencies) {
         (Ok(_command), Some(dependencies)) => {
-            npm::install_dependencies(dependencies, &out, limits, env).await
+            let installed = npm::install_dependencies(dependencies, &out, limits, env);
+            progress
+                .step("Installing its npm dependencies", installed)
+                .await
         }
         (placed, _) => placed.map(|_command| ()),
     };

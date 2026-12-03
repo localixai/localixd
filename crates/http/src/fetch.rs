@@ -22,6 +22,9 @@ use crate::address::{Address, REDIRECTS_MAX};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pinned(Digest);
 
+/// What a download tells as it goes: the bytes so far and the size the server declared.
+pub type Seen = Arc<dyn Fn(u64, Option<u64>) + Send + Sync>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Digest {
     Sha256([u8; 32]),
@@ -182,10 +185,27 @@ impl Client {
         limit: u64,
         to: &Path,
     ) -> Result<u64, HttpError> {
+        self.download_seen(url, pinned, limit, to, Arc::new(|_seen, _total| {}))
+            .await
+    }
+
+    /// [`Client::download`], telling `seen` the bytes so far and the size the server declared
+    /// after each chunk, from the thread that reads them: what a person watching is shown.
+    ///
+    /// # Errors
+    /// What [`Client::download`] fails with.
+    pub async fn download_seen(
+        &self,
+        url: &str,
+        pinned: &Pinned,
+        limit: u64,
+        to: &Path,
+        seen: Seen,
+    ) -> Result<u64, HttpError> {
         let agent = self.agent.clone();
         let (url, pinned, to) = (url.to_owned(), pinned.clone(), to.to_owned());
         tokio::task::spawn_blocking(move || {
-            let written = download(&agent, &url, &pinned, limit, &to);
+            let written = download(&agent, &url, &pinned, limit, &to, &*seen);
             if written.is_err() {
                 // What is left of a refused download is removed; one never made needs nothing.
                 let _gone = std::fs::remove_file(&to);
@@ -202,8 +222,11 @@ fn download(
     pinned: &Pinned,
     limit: u64,
     to: &Path,
+    seen: &(dyn Fn(u64, Option<u64>) + Send + Sync),
 ) -> Result<u64, HttpError> {
     let (address, response) = open(agent, url)?;
+    let declared = declared_length(&response);
+    let mut so_far = 0u64;
     let failed = |source| HttpError::Write {
         path: to.to_owned(),
         source,
@@ -217,7 +240,10 @@ fn download(
     let mut hasher = pinned.hasher();
     let total = read_body(response, &address, limit, |chunk| {
         hasher.update(chunk);
-        file.write_all(chunk)
+        file.write_all(chunk)?;
+        so_far = so_far.saturating_add(chunk.len() as u64);
+        seen(so_far, declared);
+        Ok(())
     })
     .map_err(|failure| match failure {
         Failure::Sink(source) => failed(source),
@@ -292,6 +318,15 @@ impl Failure {
     }
 }
 
+/// The size the server declared for the body, if it did.
+fn declared_length(response: &Response<Body>) -> Option<u64> {
+    response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+}
+
 /// The body handed to `sink` chunk by chunk, cut off past `limit` (declared or as it comes).
 pub(crate) fn read_body(
     response: Response<Body>,
@@ -305,11 +340,7 @@ pub(crate) fn read_body(
             limit,
         })
     };
-    let declared = response
-        .headers()
-        .get("content-length")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok());
+    let declared = declared_length(&response);
     if declared.is_some_and(|declared| declared > limit) {
         return Err(too_large());
     }

@@ -20,6 +20,7 @@ use localixd_registry::definition::{InstallPlan, definition_for};
 
 use crate::install::{InstallError, Limits, install_binary};
 use crate::listing::failed;
+use crate::progress::Progress;
 use crate::registry::{RegistryError, Source, fetch_icon, refresh, this_platform};
 
 /// Why a command of the group failed.
@@ -83,7 +84,18 @@ pub fn run(command: &Added) -> ExitCode {
                 match command {
                     Added::Available => available(&home, &env).await,
                     Added::Add { id, force } => {
-                        add(&home, id, *force, &env, Limits::default()).await
+                        let watching = crate::progress::watch(&env);
+                        let added = add(
+                            &home,
+                            id,
+                            *force,
+                            &env,
+                            Limits::default(),
+                            watching.progress(),
+                        )
+                        .await;
+                        watching.finish().await;
+                        added
                     }
                     Added::Remove { id } => remove(&home, id),
                 }
@@ -214,8 +226,8 @@ fn report(kind: &str, definition: &HarnessDefinition, entry: &Entry, notes: &[St
     }
     let _ = write!(
         text,
-        "\nIt gets only PATH, HOME, the locale and proxies from your environment. To pass more (an API key\n\
-         it reads, say), add to harnesses.toml:\n\n  [[harness]]\n  id = \"{id}\"\n  extends = \"{id}\"\n  \
+        "\nIt gets only PATH, HOME, the locale and proxies from your environment.\n\
+         To pass more (an API key it reads, say), add to harnesses.toml:\n\n  [[harness]]\n  id = \"{id}\"\n  extends = \"{id}\"\n  \
          passEnv = [\"NAME_IT_READS\"]\n\nThen: localixd harness check {id}\n"
     );
     text
@@ -232,13 +244,16 @@ pub async fn add(
     force: bool,
     env: &BTreeMap<String, String>,
     limits: Limits,
+    progress: &Progress,
 ) -> Result<String, AddError> {
     let installed = read_installed(home)?;
     if let Some(refused) = refusal(id, &installed, force) {
         return Err(AddError::Refused(refused));
     }
     let source = Source::from_env(env);
-    let entries = entries(&source, home).await?;
+    let entries = progress
+        .step("Reading the ACP registry", entries(&source, home))
+        .await?;
     let root = agents(home);
     let entry = entries
         .into_iter()
@@ -256,12 +271,17 @@ pub async fn add(
     let build = match plan {
         InstallPlan::Binary(build) => *build,
         InstallPlan::Npm { package, .. } => {
-            npm::npm_build(&entry, &package, &source, env, &folder).await?
+            let found = npm::npm_build(&entry, &package, &source, env, &folder);
+            let label = format!("Finding {} {} on npm", entry.name, entry.version.as_str());
+            progress.step(label, found).await?
         }
     };
     notes.extend(build.notes.iter().cloned());
-    let mut definition = install_binary(&build, &source.client, limits, env).await?;
-    if let Some(icon) = icon_of(&source, &entry, &mut notes).await {
+    let mut definition = install_binary(&build, &source.client, limits, env, progress).await?;
+    let icon = progress.step("Fetching its icon", async {
+        Ok::<_, AddError>(icon_of(&source, &entry, &mut notes).await)
+    });
+    if let Some(icon) = icon.await? {
         definition.icon = Some(icon);
     }
     keep(home, &installed, definition.clone())?;

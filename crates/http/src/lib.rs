@@ -13,7 +13,7 @@ mod fetch;
 mod post;
 
 pub use address::{Address, REDIRECTS_MAX};
-pub use fetch::{Client, Pinned};
+pub use fetch::{Client, Pinned, Seen};
 
 use std::path::PathBuf;
 

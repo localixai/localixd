@@ -95,6 +95,7 @@ pub(crate) async fn install(plan: &BinaryPlan, limits: Limits) -> Result<Vec<Str
         &Client::new(std::time::Duration::from_secs(30)),
         limits,
         &env(),
+        &localixd::progress::Progress::none(),
     )
     .await
     .map_err(|error| error.to_string())?;

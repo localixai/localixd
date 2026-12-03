@@ -6,6 +6,13 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- `localixd harness add` shows what it is doing in a terminal: each step with a spinner while it
+  runs and the time it took once done, and a download's bar with its size and speed. Installing
+  an adapter's npm dependencies can take half a minute; it no longer looks like a hang. Nothing
+  is drawn when stderr is not a terminal, and `NO_COLOR` turns the colours off.
+
 ### Fixed
 
 - An agent found already installed gets its icon. The icons of found agents were never fetched,

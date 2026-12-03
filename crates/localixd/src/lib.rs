@@ -34,6 +34,7 @@ pub mod machine;
 pub mod node;
 pub mod pair;
 pub mod probes;
+pub mod progress;
 pub mod reads;
 pub mod registry;
 pub mod rules;

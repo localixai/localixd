@@ -4,7 +4,7 @@
 //! [`spec`]); what each command prints is its own module's.
 
 mod given;
-mod help;
+pub(crate) mod help;
 mod parse;
 mod spec;
 mod suggest;

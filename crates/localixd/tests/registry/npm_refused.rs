@@ -25,10 +25,17 @@ async fn harness_add_refuses_a_digest_that_differs_no_node_no_npm_or_only_pypi()
         let npm = server.base.clone();
         async move {
             let env = environment(&folder, &path.to_string_lossy(), &npm);
-            add(&home, id, false, &env, Limits::default())
-                .await
-                .unwrap_err()
-                .to_string()
+            add(
+                &home,
+                id,
+                false,
+                &env,
+                Limits::default(),
+                &localixd::progress::Progress::none(),
+            )
+            .await
+            .unwrap_err()
+            .to_string()
         }
     };
     let with = commands(&folder.path().join("with"), true, true);
