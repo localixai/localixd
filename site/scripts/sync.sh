@@ -13,7 +13,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-url=$(node -p "require('./package.json').sitekit.template")
 branch=$(node -p "require('./package.json').sitekit.branch")
 prefix=$(git rev-parse --show-prefix)
 
@@ -21,8 +20,13 @@ if [ -n "$(git status --porcelain -- .)" ]; then
   echo "sync: commit or stash this site's changes first" >&2
   exit 1
 fi
+# The template's address lives in this clone's git remote "template", not in a file the site
+# publishes: the template may be private while the site's repository is public.
 if ! git remote get-url template >/dev/null 2>&1; then
-  git remote add template "$url"
+  echo "sync: this clone has no git remote named template. Add the template's address once:" >&2
+  echo "      git remote add template <the template's git URL>" >&2
+  echo "      (in the template itself there is nothing to sync from)" >&2
+  exit 1
 fi
 if [ "$(git remote get-url origin 2>/dev/null || true)" = "$(git remote get-url template)" ]; then
   echo "sync: this is the template itself; there is nothing to sync from" >&2

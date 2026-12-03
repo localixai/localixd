@@ -1,7 +1,7 @@
 # The site
 
 [localixd.localix.ai](https://localixd.localix.ai): the landing page of localixd, as a folder of the daemon's
-repository. It was made from the [llx-sitekit](https://github.com/rsaryev/llx-sitekit) template
+repository. It was made from the llx-sitekit template
 (its commit `49bf15a`, `sitekit.synced` in `package.json`) and keeps the template's layout, so
 [AGENTS.md](AGENTS.md) here holds for every change in this folder.
 

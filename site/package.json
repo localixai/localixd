@@ -31,7 +31,6 @@
   },
   "description": "localixd's landing page, localixd.localix.ai, made from the llx-sitekit template.",
   "sitekit": {
-    "template": "https://github.com/rsaryev/llx-sitekit.git",
     "branch": "main",
     "synced": "87286d265d182d142d44e2c87902d65a136c510f"
   }
