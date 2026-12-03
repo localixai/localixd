@@ -6,6 +6,12 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent found already installed gets its icon. The icons of found agents were never fetched,
+  so only one added with `localixd harness add` had one; now the icons still missing are fetched
+  after each fetch of the registry and kept with it, and clients get them with the harness list.
+
 ## [0.2.1] - 2026-12-02
 
 ### Added

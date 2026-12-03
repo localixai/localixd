@@ -92,10 +92,18 @@ impl Machine {
     }
 
     fn list(&self, version: &str) {
-        let entry = json!({
+        self.list_with(version, &json!({}));
+    }
+
+    /// The registry listing the adapter at `version`, with `more` of its entry's fields.
+    fn list_with(&self, version: &str, more: &serde_json::Value) {
+        let mut entry = json!({
             "id": "example-acp", "name": "Example", "version": version, "description": "An adapter for the tests",
             "distribution": { "npx": { "package": format!("@example/agent@{version}") } },
         });
+        if let (Some(entry), Some(more)) = (entry.as_object_mut(), more.as_object()) {
+            entry.extend(more.clone());
+        }
         let listed = json!({ "version": "1.0.0", "agents": [entry] });
         std::fs::write(&self.registry, listed.to_string()).unwrap();
     }
@@ -262,4 +270,19 @@ async fn with_no_npm_a_nodejs_of_its_own_is_installed_first() {
     );
     assert!(machine.home.join("node/bin/npm").exists(), "linked");
     assert_eq!(machine.asked(), "@example/agent@1.2.3\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_icon_that_cannot_be_kept_costs_the_icon_not_the_agent() {
+    let root = tempfile::tempdir().unwrap();
+    let machine = Machine::new(root.path(), "1.2.3");
+    machine.list_with("1.2.3", &json!({ "icon": "http://127.0.0.1:9/icon.svg" }));
+    let reports = machine.warm(false, &mut Probes::default()).await;
+    assert_eq!(
+        reports.last().map(String::as_str),
+        Some("registry done, adapter done | done")
+    );
+    assert_eq!(machine.found().await, ["example-acp"]);
+    let cache = localixd::registry::read_cache(&machine.home).unwrap();
+    assert!(cache.icons.is_empty(), "an icon off https is not kept");
 }

@@ -14,11 +14,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
+use localixd_config::icon::check_icon;
 use localixd_contracts::ext::harnesses::PreparingKind;
 use localixd_contracts::ids::HarnessId;
 use localixd_core::{Level, Log};
 use localixd_registry::Entry;
 use localixd_registry::adapters::{self, Adapter, Here, Job};
+use localixd_registry::cache::CachedIcon;
 
 use crate::adapters::Mailbox;
 use crate::log::Logger;
@@ -56,21 +58,24 @@ pub async fn warm(given: Warm<'_>, network: bool, probes: &mut Probes) {
 /// [`warm`] with the adapters of `list`.
 pub async fn warm_with(given: Warm<'_>, network: bool, list: &[Adapter], probes: &mut Probes) {
     let mut report = Report::new(given.mailbox);
-    let entries = entries(given, network, &mut report).await;
+    let (entries, fetched) = entries(given, network, &mut report).await;
     if !entries.is_empty() && wanted_by_settings(given.home) {
         install(given, list, &entries, probes, &mut report).await;
+    }
+    if fetched {
+        icons(given).await;
     }
     report.finish().await;
 }
 
-/// The registry's entries, fetched when asked, never kept, or stale; a first fetch is a step
-/// of the report (a person waits on it), a later one is not.
-async fn entries(given: Warm<'_>, network: bool, report: &mut Report<'_>) -> Vec<Entry> {
+/// The registry's entries, fetched when asked, never kept, or stale, and whether this fetched
+/// them; a first fetch is a step of the report (a person waits on it), a later one is not.
+async fn entries(given: Warm<'_>, network: bool, report: &mut Report<'_>) -> (Vec<Entry>, bool) {
     let Warm { home, env, log, .. } = given;
     let cached = registry::read_cache(home);
     let first = cached.is_none();
     if !(network || first || stale(home)) {
-        return cached.map_or_else(Vec::new, |cache| cache.entries);
+        return (cached.map_or_else(Vec::new, |cache| cache.entries), false);
     }
     let step = first.then(|| report.add(PreparingKind::Registry, None, None, None));
     if let Some(step) = step {
@@ -85,8 +90,55 @@ async fn entries(given: Warm<'_>, network: bool, report: &mut Report<'_>) -> Vec
         report.end(step, ended).await;
     }
     match fetched {
-        Ok((cache, _refused)) => cache.entries,
-        Err(_failed) => cached.map_or_else(Vec::new, |cache| cache.entries),
+        Ok((cache, _refused)) => (cache.entries, true),
+        Err(_failed) => (cached.map_or_else(Vec::new, |cache| cache.entries), false),
+    }
+}
+
+/// The icons of the agents found here that the kept registry holds none for, fetched and kept
+/// with it, so detection gives each found agent its icon. Only after the registry was fetched:
+/// a machine without the network never waits on an icon. One that fails costs that icon, said
+/// in the log, never the harness; it is asked again at the next fetch.
+async fn icons(given: Warm<'_>) {
+    let Warm { home, env, log, .. } = given;
+    let Some(mut cache) = registry::read_cache(home) else {
+        return;
+    };
+    let found = registry::detect(&cache.entries, &registry::machine(home, env)).await;
+    let missing: Vec<Entry> = cache.icons_missing(&found).into_iter().cloned().collect();
+    if missing.is_empty() {
+        return;
+    }
+    let source = Source::from_env(env);
+    let fetched = futures::future::join_all(missing.iter().map(|entry| icon_of(&source, entry)));
+    for (entry, kept) in missing.iter().zip(fetched.await) {
+        match kept {
+            Ok(icon) => drop(cache.icons.insert(entry.id.clone(), icon)),
+            Err(why) => log.write(
+                &Log::new(Level::Warn, "registry.icon_not_kept")
+                    .with("harness", &entry.id)
+                    .with("error", &why),
+            ),
+        }
+    }
+    if let Err(error) = registry::write_cache(home, &cache) {
+        log.write(
+            &Log::new(Level::Warn, "registry.icons_not_written").with("error", error.to_string()),
+        );
+    }
+}
+
+/// `entry`'s icon fetched, kept only as a plain drawing (S5), or why not.
+async fn icon_of(source: &Source, entry: &Entry) -> Result<CachedIcon, String> {
+    let Some(from) = entry.icon.clone() else {
+        return Err("it has no icon".to_owned());
+    };
+    match registry::fetch_icon(source, entry).await {
+        (Some(svg), _) => match check_icon(&svg) {
+            Ok(()) => Ok(CachedIcon { from, svg }),
+            Err(problem) => Err(format!("its icon {problem}, so it is not kept")),
+        },
+        (None, note) => Err(note.unwrap_or_else(|| "its icon was not fetched".to_owned())),
     }
 }
 
