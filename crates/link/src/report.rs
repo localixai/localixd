@@ -141,7 +141,7 @@ mod tests {
     fn the_header_is_the_recorded_one_byte_for_byte() {
         let cases = [
             (
-                ["Studio Mac", "studio.local", "0.4.2", "/Users/ana"],
+                ["Workshop Mac", "workshop.local", "0.4.2", "/Users/ana"],
                 "eyJuYW1lIjoiU3R1ZGlvIE1hYyIsImhvc3RuYW1lIjoic3R1ZGlvLmxvY2FsIiwidmVyc2lvbiI6IjAuNC4yIiwiaG9tZSI6Ii9Vc2Vycy9hbmEifQ",
             ),
             (

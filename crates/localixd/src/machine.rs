@@ -201,9 +201,9 @@ mod tests {
         );
         assert_eq!(remember(&last, None), Some("Ana's Mac".into()));
         assert_eq!(
-            remember(&last, Some("Studio".into())),
-            Some("Studio".into())
+            remember(&last, Some("Workshop".into())),
+            Some("Workshop".into())
         );
-        assert_eq!(remember(&last, None), Some("Studio".into()));
+        assert_eq!(remember(&last, None), Some("Workshop".into()));
     }
 }
