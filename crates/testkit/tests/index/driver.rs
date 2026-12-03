@@ -169,7 +169,11 @@ impl Daemon {
             | Effect::Devices(..)
             // The index's cases call no files, git or machine and follow no root's files.
             | Effect::Git(..)
-            | Effect::Read(_, ReadCall::Files(_) | ReadCall::Machine | ReadCall::Harnesses { .. })
+            | Effect::Read(_, ReadCall::Files(_)
+                        | ReadCall::Machine
+                        | ReadCall::Harnesses { .. }
+                        | ReadCall::HarnessChange(_)
+                        | ReadCall::RegistryAgents)
             | Effect::Watch(
                 WatchCall::FollowFiles { .. }
                 | WatchCall::UnfollowFiles { .. }

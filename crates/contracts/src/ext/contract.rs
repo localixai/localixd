@@ -6,9 +6,11 @@
 use crate::access::{ACCESS_REFUSED, AccessRefusal, DeviceGrant};
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
+use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::sessions::SessionEntry;
+use crate::ext::sign_in::HarnessAuthMethod;
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
@@ -36,6 +38,8 @@ pub trait Visit {
 pub fn visit(visit: &mut impl Visit) {
     visit.shape::<HarnessSummary>("HarnessSummary");
     visit.shape::<HarnessDetail>("HarnessDetail");
+    visit.shape::<HarnessAuthMethod>("HarnessAuthMethod");
+    visit.shape::<RegistryAgent>("RegistryAgent");
     visit.shape::<DeviceGrant>("DeviceGrant");
     visit.shape::<AccessRefusal>("AccessRefusal");
     visit.shape::<GitRefusal>("GitRefusal");
@@ -47,6 +51,9 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<DaemonMeta>(MetaKey::Daemon, "DaemonMeta");
     visit.meta::<ProtocolMeta>(MetaKey::Protocol, "ProtocolMeta");
     visit.meta::<HarnessMeta>(MetaKey::Harness, "HarnessMeta");
+    visit.meta::<HarnessPick>(MetaKey::Harness, "HarnessPick");
+    // The harness a sign-in call is for, and the one an `auth/status_update` came from.
+    visit.meta::<HarnessPick>(MetaKey::Harness, "HarnessPick");
     visit.meta::<HarnessPick>(MetaKey::Harness, "HarnessPick");
     visit.meta::<SubagentMeta>(MetaKey::Subagent, "SubagentMeta");
     visit.meta::<Cursor>(MetaKey::Cursor, "Cursor");

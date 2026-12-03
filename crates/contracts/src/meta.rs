@@ -49,7 +49,8 @@ pub enum MetaKey {
     Daemon,
     /// [`ProtocolMeta`] under `capabilities._meta` of `initialize`, both ways ([`PROTOCOL`]).
     Protocol,
-    /// [`HarnessMeta`] on a session, [`HarnessPick`] on `session/new` and `session/options`.
+    /// [`HarnessMeta`] on a session, [`HarnessPick`] on `session/new` and `session/options`, on
+    /// a sign-in call passed through to a harness and on the `auth/status_update` it says.
     Harness,
     /// [`SubagentMeta`] on an update made by or launching a subagent.
     Subagent,

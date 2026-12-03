@@ -266,7 +266,10 @@ impl Sessions {
             machine::Event::Pool(
                 harnesses::Event::NotStarted(harness) | harnesses::Event::Unsupported(harness),
             ) => self.learn_gone(world, harness),
-            machine::Event::Sessions(_) | machine::Event::Access(_) | machine::Event::Peer(_) => {}
+            machine::Event::Pool(harnesses::Event::SignIn(_))
+            | machine::Event::Sessions(_)
+            | machine::Event::Access(_)
+            | machine::Event::Peer(_) => {}
         }
     }
 }

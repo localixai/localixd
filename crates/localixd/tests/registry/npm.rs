@@ -232,6 +232,7 @@ async fn harness_add_installs_an_npm_package_checked_runs_it_with_node_and_exten
         &localixd::progress::Progress::none(),
     )
     .await
+    .map(|added| added.report)
     .unwrap();
     let script = home.join("agents/example-acp/2.12.1/package/dist/index.js");
     let script = script.to_string_lossy().into_owned();
@@ -281,6 +282,7 @@ async fn harness_add_installs_its_dependencies_with_npm_keeps_the_lockfile_and_i
         &localixd::progress::Progress::none(),
     )
     .await
+    .map(|added| added.report)
     .unwrap();
     assert!(said.starts_with(ADDED), "{said}");
     let package = home.join("agents/example-acp/2.12.1/package");

@@ -95,7 +95,7 @@ pub fn run(command: &Added) -> ExitCode {
                         )
                         .await;
                         watching.finish().await;
-                        added
+                        added.map(|added| added.report)
                     }
                     Added::Remove { id } => remove(&home, id),
                 }
@@ -155,7 +155,7 @@ fn write_installed(home: &Path, definitions: Vec<HarnessDefinition>) -> Result<(
 mod available;
 mod npm;
 
-pub use available::available;
+pub use available::{available, registry_agents};
 
 /// The registry's agents, fetched now and kept as the cache, so the daemon finds the agents
 /// already installed here from it at its next start.
@@ -233,6 +233,15 @@ fn report(kind: &str, definition: &HarnessDefinition, entry: &Entry, notes: &[St
     text
 }
 
+/// What `add` did: the report for the person, and the notes in it, one each.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedAgent {
+    /// What to tell the person, in full.
+    pub report: String,
+    /// What they should know of it.
+    pub notes: Vec<String>,
+}
+
 /// Installs the registry's agent `id` as a harness of this daemon.
 ///
 /// # Errors
@@ -245,7 +254,7 @@ pub async fn add(
     env: &BTreeMap<String, String>,
     limits: Limits,
     progress: &Progress,
-) -> Result<String, AddError> {
+) -> Result<AddedAgent, AddError> {
     let installed = read_installed(home)?;
     if let Some(refused) = refusal(id, &installed, force) {
         return Err(AddError::Refused(refused));
@@ -289,7 +298,8 @@ pub async fn add(
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
     prune_builds(&root, id, version.as_deref());
-    Ok(report(kind, &definition, &entry, &notes))
+    let report = report(kind, &definition, &entry, &notes);
+    Ok(AddedAgent { report, notes })
 }
 
 /// `definition` written into the installed file in place of any of its id.

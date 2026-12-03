@@ -19,11 +19,13 @@ pub mod git;
 mod git_change;
 pub mod harnesses;
 pub mod machine;
+pub mod manage;
 pub mod methods;
 pub mod notifications;
 mod paths;
 mod search;
 pub mod sessions;
+pub mod sign_in;
 pub mod usage;
 
 /// Params that carry nothing but ACP's `_meta`, and results that answer nothing else.

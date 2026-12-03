@@ -20,6 +20,7 @@ use crate::machine::{self, Caller, Machine, Reply};
 use crate::{ConnId, HarnessConn, World};
 
 mod installs;
+mod manage;
 mod preparing;
 
 fn entry(name: &str, state: HarnessStateKind, found: &str) -> HarnessEntry {

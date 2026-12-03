@@ -11,6 +11,7 @@ use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
+use crate::auth::Auth;
 use crate::files::Files;
 use crate::git::Git;
 use crate::host::Host;
@@ -38,6 +39,7 @@ pub struct Core {
     files: Files,
     git: Git,
     host: Host,
+    auth: Auth,
     usage: Usage,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
@@ -64,6 +66,7 @@ impl Core {
             files: Files::default(),
             git: Git,
             host: Host::new(boot.access.home.clone()),
+            auth: Auth,
             usage: Usage::new(boot.limits),
             held: BTreeMap::new(),
             retiring: false,
@@ -265,6 +268,7 @@ impl Core {
             Call::Git(call) => self.git.call(&mut self.world, from, call),
             Call::Host(call) => self.host.call(&mut self.world, from, call),
             Call::Usage(call) => self.usage.call(&mut self.world, from, call),
+            Call::Auth(call) => self.auth.call(&mut self.world, from, call),
         }
     }
 
@@ -286,6 +290,7 @@ impl Core {
             Waiting::Files(waiting) => self.files.answered(&mut self.world, waiting, reply),
             Waiting::Git(waiting) => self.git.answered(&mut self.world, waiting, reply),
             Waiting::Host(waiting) => self.host.answered(&mut self.world, waiting, reply),
+            Waiting::Auth(waiting) => self.auth.answered(&mut self.world, waiting, reply),
         }
     }
 

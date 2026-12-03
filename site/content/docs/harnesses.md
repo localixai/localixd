@@ -105,6 +105,14 @@ base set until the person passes it more (below).
 Most adapters drive a CLI the person installed and signed in to; it is found on the PATH of the
 shell `serve` was started from.
 
+A client does the same over ACP, so a person never has to open a terminal for it:
+`_ai.localix/harnesses/available` lists the registry's agents, `harnesses/add` installs one (its
+step told to every client as it runs) and `harnesses/remove` takes one away, each with
+`daemon.update`. A harness signs in through the daemon too: its `authMethods` are in the list
+once it has been started, and a client calls ACP's `auth/login`, `auth/status` and `providers/*`
+naming it, with `agents.login` ([the protocol](protocol.md#signing-a-harness-in)). The daemon
+keeps no credential: the harness keeps its own sign-in, as it does when it runs alone.
+
 ## `harnesses.toml`
 
 The file is the person's own. An entry is one of three things: a whole definition of an agent, a

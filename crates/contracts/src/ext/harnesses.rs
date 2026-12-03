@@ -116,6 +116,15 @@ pub struct HarnessDetail {
         skip_serializing_if = "Option::is_none"
     )]
     pub url: Option<String>,
+    /// How it signs in, as its `initialize` said since the daemon started it; absent before
+    /// it was started, or when it named none.
+    #[serde(
+        rename = "authMethods",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auth_methods: Option<Vec<crate::ext::sign_in::HarnessAuthMethod>>,
 }
 
 /// What a step of making the harnesses ready does.
@@ -128,6 +137,8 @@ pub enum PreparingKind {
     Runtime,
     /// An adapter of an agent on PATH installed, or upgraded to the registry's version.
     Adapter,
+    /// An agent a client asked to add (`harnesses/add`), installed from the registry.
+    Install,
 }
 
 /// Where a step stands.

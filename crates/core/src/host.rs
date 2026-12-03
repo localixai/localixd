@@ -11,6 +11,7 @@
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::harnesses::{HarnessDetail, HarnessesChanged, HarnessesListResult};
 use localixd_contracts::ext::machine::{DaemonInfo, MachineInfoResult};
+use localixd_contracts::ext::manage::{HarnessesAddParams, HarnessesRemoveParams};
 use localixd_contracts::ext::notifications::{HarnessesChangedNote, Notify};
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Count;
@@ -18,13 +19,14 @@ use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
 use crate::files::given;
-use crate::io::{ReadAnswer, ReadCall};
+use crate::io::{HarnessChange, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, World, harnesses};
 
 mod check;
 mod installs;
+mod manage;
 mod preparing;
 
 #[cfg(test)]
@@ -39,6 +41,12 @@ pub enum Call {
     HarnessesList(Bare),
     /// `_ai.localix/harnesses/refresh`.
     HarnessesRefresh(Bare),
+    /// `_ai.localix/harnesses/available`.
+    HarnessesAvailable(Bare),
+    /// `_ai.localix/harnesses/add`.
+    HarnessesAdd(HarnessesAddParams),
+    /// `_ai.localix/harnesses/remove`.
+    HarnessesRemove(HarnessesRemoveParams),
 }
 
 impl Family for Call {
@@ -48,6 +56,9 @@ impl Family for Call {
             "_ai.localix/machine/info" => params(given).map(Self::MachineInfo),
             "_ai.localix/harnesses/list" => params(given).map(Self::HarnessesList),
             "_ai.localix/harnesses/refresh" => params(given).map(Self::HarnessesRefresh),
+            "_ai.localix/harnesses/available" => params(given).map(Self::HarnessesAvailable),
+            "_ai.localix/harnesses/add" => params(given).map(Self::HarnessesAdd),
+            "_ai.localix/harnesses/remove" => params(given).map(Self::HarnessesRemove),
             _ => return Parsed::Other(given),
         })
     }
@@ -57,17 +68,24 @@ impl Family for Call {
             Self::MachineInfo(_) => "_ai.localix/machine/info",
             Self::HarnessesList(_) => "_ai.localix/harnesses/list",
             Self::HarnessesRefresh(_) => "_ai.localix/harnesses/refresh",
+            Self::HarnessesAvailable(_) => "_ai.localix/harnesses/available",
+            Self::HarnessesAdd(_) => "_ai.localix/harnesses/add",
+            Self::HarnessesRemove(_) => "_ai.localix/harnesses/remove",
         }
     }
 }
 
-/// None names anything the gate reads (a refresh needs `sessions.start` of the device alone).
+/// None names anything the gate reads: a refresh needs `sessions.start` of the device alone, a
+/// change and the registry's agents `daemon.update`.
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         match self {
-            Self::MachineInfo(_) | Self::HarnessesList(_) | Self::HarnessesRefresh(_) => {
-                Touched::NOTHING
-            }
+            Self::MachineInfo(_)
+            | Self::HarnessesList(_)
+            | Self::HarnessesRefresh(_)
+            | Self::HarnessesAvailable(_)
+            | Self::HarnessesAdd(_)
+            | Self::HarnessesRemove(_) => Touched::NOTHING,
         }
     }
 }
@@ -79,6 +97,10 @@ pub enum Waiting {
     Info(Caller),
     /// The harnesses checked again, for the refreshes of the check in flight.
     Refresh,
+    /// The registry's agents, for a caller.
+    Available(Caller),
+    /// The change in flight made, or not.
+    Change,
 }
 
 /// The host family's machine: the checks of the harnesses (asked by a client, or by a change
@@ -99,6 +121,10 @@ pub struct Host {
     /// Where the shell's warm-up stands (`preparing`): while it runs, and after it while a step
     /// failed.
     preparing: Option<localixd_contracts::ext::harnesses::HarnessesPreparing>,
+    /// The changes clients asked for, each waiting its turn among the checks (`manage`).
+    changes: std::collections::VecDeque<(Caller, HarnessChange)>,
+    /// The change in flight; `None` while none runs.
+    changing: Option<(Caller, HarnessChange)>,
 }
 
 impl Host {
@@ -114,11 +140,13 @@ impl Host {
 
 /// Every harness with what decided its state, in the order `initialize` lists them.
 fn details(world: &World) -> Vec<HarnessDetail> {
-    world
-        .pool()
-        .entries()
-        .iter()
-        .map(harnesses::HarnessEntry::detail)
+    let pool = world.pool();
+    (pool.entries().iter())
+        .map(|entry| {
+            let mut detail = entry.detail();
+            detail.auth_methods = pool.auth_methods(&entry.summary.id).map(<[_]>::to_vec);
+            detail
+        })
         .collect()
 }
 
@@ -196,6 +224,17 @@ impl Machine for Host {
                 );
             }
             Call::HarnessesRefresh(_) => self.refresh(from),
+            Call::HarnessesAvailable(_) => Self::available(world, from),
+            Call::HarnessesAdd(asked) => self.ask_change(
+                from,
+                HarnessChange::Add {
+                    id: asked.id,
+                    force: asked.force,
+                },
+            ),
+            Call::HarnessesRemove(asked) => {
+                self.ask_change(from, HarnessChange::Remove { id: asked.id });
+            }
             Call::HarnessesList(_) => {
                 let preparing = self.preparing_for(world, from.conn);
                 let result = HarnessesListResult {
@@ -221,13 +260,18 @@ impl Machine for Host {
                 world.answer(from.conn, from.req, answer);
             }
             Waiting::Refresh => self.checked(world, reply),
+            Waiting::Available(from) => manage::listed(world, from, reply),
+            Waiting::Change => self.changed(world, reply),
         }
     }
 
     fn due(&mut self, _world: &mut World, _due: machine::Unfilled) {}
 
     fn event(&mut self, world: &mut World, event: &machine::Event) {
-        if let machine::Event::Pool(harnesses::Event::Unsupported(harness)) = event {
+        if let machine::Event::Pool(
+            harnesses::Event::Unsupported(harness) | harnesses::Event::SignIn(harness),
+        ) = event
+        {
             tell(world, std::slice::from_ref(harness));
         } else if let machine::Event::Pool(harnesses::Event::NotStarted(_)) = event {
             // It may have been uninstalled or broken: the machine is checked again, as for a change

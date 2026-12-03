@@ -28,7 +28,7 @@ use crate::probes::Probes;
 use crate::registry::{self, Source};
 
 mod npm;
-mod report;
+pub(crate) mod report;
 
 use report::Report;
 

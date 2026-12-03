@@ -36,8 +36,11 @@ agent-client-protocol = { git = "https://github.com/agentclientprotocol/rust-sdk
 ] }
 # The schema crate that revision pins exactly (=1.22.0), so Cargo.lock holds one copy. Of the
 # draft's unstable pieces, exactly those `contracts/src/protocol/` calls done: `session/options`
-# and initial `configOptions` (`unstable_session_options`, advertised at `initialize`).
+# and initial `configOptions` (`unstable_session_options`, advertised at `initialize`), and the
+# sign-in calls passed through to a harness (`auth/status` and its updates, `providers/*`).
 agent-client-protocol-schema = { version = "=1.22.0", default-features = false, features = [
+  "unstable_auth_status",
+  "unstable_llm_providers",
   "unstable_protocol_v2",
   "unstable_session_options",
 ] }

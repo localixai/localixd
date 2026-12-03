@@ -65,6 +65,9 @@ localixd harness available        # every agent the ACP registry lists
 localixd harness add claude-acp   # one of them
 ```
 
+A client can do the same, and sign a harness in, without a terminal: see the
+[protocol](site/content/docs/protocol.md#signing-a-harness-in).
+
 Each adapter drives the CLI you already installed and signed in to (`claude`, `codex`).
 `localixd harness check claude-acp` starts it once and makes a session to show it works.
 

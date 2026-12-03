@@ -1,6 +1,6 @@
 //! The harnesses checked against this machine again (`_ai.localix/harnesses/refresh`): each entry
-//! found takes its new state, one no longer found is `missing` (never forgotten: a client may hold
-//! its id), and one found speaking another ACP version stays so while it is started the same way.
+//! found takes its new state, one no longer found is `missing` (not forgotten, as a client may hold
+//! its id, unless the person took it away and none of its processes runs: `forget`), and one found speaking another ACP version stays so while it is started the same way.
 //! A version its `initialize` said, where its command printed none, is kept while it is started
 //! the same way. What changed is each harness's state and the version found.
 
@@ -63,6 +63,28 @@ impl Pool {
             })
             .map(|entry| entry.summary.id.clone())
             .collect()
+    }
+
+    /// Forgets `id` when a check no longer finds it (`missing`) and no process of it runs: the
+    /// person took it away (`harnesses/remove`), so it is not kept as one gone. Whether it was.
+    pub(crate) fn forget(&mut self, id: &HarnessId) -> bool {
+        let gone = (self.entries.iter()).any(|entry| {
+            entry.summary.id == *id && entry.summary.state == HarnessStateKind::Missing
+        });
+        let runs = self.running.contains_key(id) || self.by_conn.values().any(|of| of == id);
+        if !gone || runs {
+            return false;
+        }
+        self.entries.retain(|entry| entry.summary.id != *id);
+        self.unsupported.remove(id);
+        self.capabilities.remove(id);
+        self.said.remove(id);
+        self.auth.remove(id);
+        self.exits.remove(id);
+        if self.default.as_ref() == Some(id) {
+            self.default = None;
+        }
+        true
     }
 
     /// `entry` as checked, still `unsupported` when it was found so and is started the same way,

@@ -4,8 +4,8 @@
 
 use super::{MethodAccess, Target};
 use crate::access::Capability::{
-    AgentsLogin, DevicesManage, FilesRead, FilesWrite, GitWrite, SessionsCancel, SessionsConfigure,
-    SessionsDelete, SessionsPrompt, SessionsRead, SessionsStart, UsageRead,
+    AgentsLogin, DaemonUpdate, DevicesManage, FilesRead, FilesWrite, GitWrite, SessionsCancel,
+    SessionsConfigure, SessionsDelete, SessionsPrompt, SessionsRead, SessionsStart, UsageRead,
 };
 
 const fn needs(capability: crate::access::Capability, target: Target) -> MethodAccess {
@@ -20,8 +20,8 @@ pub const AGENT_ACCESS_V2: &[(&str, MethodAccess)] = &[
         "initialize",
         MethodAccess::Free("says who the daemon is and what this connection may do"),
     ),
-    ("auth/login", needs(AgentsLogin, Target::Nothing)),
-    ("auth/logout", needs(AgentsLogin, Target::Nothing)),
+    ("auth/login", needs(AgentsLogin, Target::Harness)),
+    ("auth/logout", needs(AgentsLogin, Target::Harness)),
     ("session/new", needs(SessionsStart, Target::New)),
     (
         "session/set_config_option",
@@ -43,10 +43,10 @@ pub const AGENT_ACCESS_V2: &[(&str, MethodAccess)] = &[
     ("session/unarchive", needs(SessionsDelete, Target::Session)),
     ("session/status", needs(SessionsRead, Target::Session)),
     ("session/set_title", needs(SessionsPrompt, Target::Session)),
-    ("auth/status", needs(AgentsLogin, Target::Nothing)),
-    ("providers/list", needs(AgentsLogin, Target::Nothing)),
-    ("providers/set", needs(AgentsLogin, Target::Nothing)),
-    ("providers/disable", needs(AgentsLogin, Target::Nothing)),
+    ("auth/status", needs(AgentsLogin, Target::Harness)),
+    ("providers/list", needs(AgentsLogin, Target::Harness)),
+    ("providers/set", needs(AgentsLogin, Target::Harness)),
+    ("providers/disable", needs(AgentsLogin, Target::Harness)),
     ("mcp/message", needs(SessionsPrompt, Target::Session)),
 ];
 
@@ -59,6 +59,18 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     (
         "_ai.localix/harnesses/refresh",
         needs(SessionsStart, Target::Nothing),
+    ),
+    (
+        "_ai.localix/harnesses/available",
+        needs(DaemonUpdate, Target::Nothing),
+    ),
+    (
+        "_ai.localix/harnesses/add",
+        needs(DaemonUpdate, Target::Nothing),
+    ),
+    (
+        "_ai.localix/harnesses/remove",
+        needs(DaemonUpdate, Target::Nothing),
     ),
     ("_ai.localix/files/list", needs(FilesRead, Target::Root)),
     ("_ai.localix/files/read", needs(FilesRead, Target::Root)),

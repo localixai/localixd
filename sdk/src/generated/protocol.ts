@@ -295,6 +295,18 @@ export interface AgentRequests {
    */
   "_ai.localix/harnesses/refresh": { params?: T.HarnessesRefreshParams; result: T.HarnessesRefreshResult };
   /**
+   * Every agent the ACP registry lists, fetched now, and how each would be installed on this machine: what a client offers to add.
+   */
+  "_ai.localix/harnesses/available": { params?: T.HarnessesAvailableParams; result: T.HarnessesAvailableResult };
+  /**
+   * Adds one of the registry's agents, as `localixd harness add` does, then checks every harness again. It waits its turn among the checks; its step is told as `_ai.localix/harnesses/preparing` (`install`).
+   */
+  "_ai.localix/harnesses/add": { params: T.HarnessesAddParams; result: T.HarnessesAddResult };
+  /**
+   * Takes away an agent added from the registry, its builds with it, then checks every harness again.
+   */
+  "_ai.localix/harnesses/remove": { params: T.HarnessesRemoveParams; result: T.HarnessesRemoveResult };
+  /**
    * The entries of one folder inside a root, folders first, each by name.
    */
   "_ai.localix/files/list": { params: T.FilesListParams; result: T.FilesListResult };
@@ -641,7 +653,7 @@ export interface MetaKeys {
    */
   "ai.localix/protocol": T.ProtocolMeta;
   /**
-   * On a session (session/new, session/resume results), each session/list entry, the session of _ai.localix/sessions/changed and each config option group of a session's options; session/new and session/options params.
+   * On a session (session/new, session/resume results), each session/list entry, the session of _ai.localix/sessions/changed and each config option group of a session's options; session/new and session/options params; the params of a sign-in call passed through to a harness (auth/login, auth/logout, auth/status, providers/list, providers/set, providers/disable): the harness it is for, else the default; an auth/status_update the daemon tells a client: the harness that said it.
    */
   "ai.localix/harness": T.HarnessMeta | T.HarnessPick;
   /**
@@ -702,6 +714,13 @@ export interface MetaCarriers {
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
   "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick };
   "SessionOptionsRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "LoginAuthRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "LogoutAuthRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "AuthStatusRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "ListProvidersRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "SetProviderRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "DisableProviderRequest": { "ai.localix/harness"?: T.HarnessPick };
+  "AuthStatusUpdateNotification": { "ai.localix/harness"?: T.HarnessPick };
   "ContentChunk": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/prompt"?: T.PromptMeta; "ai.localix/place"?: T.PlaceMeta };
   "UserMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/prompt"?: T.PromptMeta; "ai.localix/place"?: T.PlaceMeta };
   "AgentMessage": { "ai.localix/subagent"?: T.SubagentMeta; "ai.localix/place"?: T.PlaceMeta };
@@ -734,7 +753,7 @@ export interface MetaCarriers {
 }
 
 /** The types this module's side receives whose own `_meta` carries keys: each with those keys. */
-export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption">;
+export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption">;
 
 /** The error codes the protocol defines: each with the type of its `data`. */
 export interface ProtocolErrorData {

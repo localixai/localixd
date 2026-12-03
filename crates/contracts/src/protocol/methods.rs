@@ -116,6 +116,18 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         done("checked again on the ask, never on a timer"),
     ),
     (
+        "_ai.localix/harnesses/available",
+        done("the registry fetched, each agent as this machine would take it"),
+    ),
+    (
+        "_ai.localix/harnesses/add",
+        done("in the queue of checks; its step told as `harnesses/preparing`"),
+    ),
+    (
+        "_ai.localix/harnesses/remove",
+        done("in the queue of checks; only what was added from the registry"),
+    ),
+    (
         "_ai.localix/files/list",
         done("folders first; at most `LIST_ENTRIES`"),
     ),

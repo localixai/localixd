@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, files, git, harnesses, host, index, sessions, usage,
+    ConnId, HarnessConn, World, access, auth, files, git, harnesses, host, index, sessions, usage,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -112,6 +112,8 @@ pub enum Waiting {
     Git(git::Waiting),
     /// The host family's (the machine's facts).
     Host(host::Waiting),
+    /// The sign-in family's (a harness's answer to a client's call).
+    Auth(auth::Waiting),
 }
 
 /// What is due, by family. `Copy` while every family's due is; a family whose due holds an

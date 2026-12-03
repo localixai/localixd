@@ -31,6 +31,7 @@ pub mod listing;
 pub mod log;
 pub mod login_path;
 pub mod machine;
+pub mod manage;
 pub mod node;
 pub mod pair;
 pub mod probes;

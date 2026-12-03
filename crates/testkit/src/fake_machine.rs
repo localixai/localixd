@@ -77,3 +77,17 @@ pub(crate) fn harnesses(ask: AskId) -> Input {
     }
     Input::Read(ask, ReadAnswer::Harnesses(Ok(found)))
 }
+
+/// A change of the harnesses on the simulation's machine: it reaches no registry, so the change
+/// fails as an offline one does.
+pub(crate) fn change(ask: AskId) -> Input {
+    let failed =
+        localixd_core::ChangeFailure::Failed("the simulation reaches no registry".to_owned());
+    Input::Read(ask, ReadAnswer::HarnessChanged(Err(failed)))
+}
+
+/// The registry's agents on the simulation's machine: it reaches no registry.
+pub(crate) fn registry(ask: AskId) -> Input {
+    let why = "the simulation reaches no registry".to_owned();
+    Input::Read(ask, ReadAnswer::RegistryAgents(Err(why)))
+}

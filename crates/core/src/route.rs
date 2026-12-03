@@ -11,7 +11,7 @@ use localixd_contracts::acp::Error;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{access, files, git, host, index, protocol, sessions, usage};
+use crate::{access, auth, files, git, host, index, protocol, sessions, usage};
 
 /// A family's reading of a frame: its own (parsed, or the error it is answered with), or not
 /// its own, the params handed back for the next family.
@@ -106,6 +106,8 @@ families!(
         Host(host::Call),
         /// Each harness's usage: `_ai.localix/usage/*`.
         Usage(usage::Call),
+        /// A harness signed in, passed through: `auth/*`, `providers/*`.
+        Auth(auth::Call),
     }
 );
 
@@ -141,6 +143,8 @@ families!(
 pub enum HarnessNote {
     /// The sessions'.
     Sessions(sessions::HarnessNote),
+    /// Its sign-in's (`auth/status_update`).
+    Auth(auth::HarnessNote),
 }
 
 impl HarnessNote {
@@ -148,8 +152,12 @@ impl HarnessNote {
     /// none when no family takes it, and it is ignored as JSON-RPC has it.
     #[must_use]
     pub fn parse(method: &str, params: Value) -> Option<Result<Self, Error>> {
-        match sessions::HarnessNote::parse(method, params) {
-            Parsed::Mine(parsed) => Some(parsed.map(Self::Sessions)),
+        let params = match sessions::HarnessNote::parse(method, params) {
+            Parsed::Mine(parsed) => return Some(parsed.map(Self::Sessions)),
+            Parsed::Other(params) => params,
+        };
+        match auth::HarnessNote::parse(method, params) {
+            Parsed::Mine(parsed) => Some(parsed.map(Self::Auth)),
             Parsed::Other(_) => None,
         }
     }

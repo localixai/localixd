@@ -99,6 +99,15 @@ impl<'a> Touched<'a> {
         }
     }
 
+    /// A call passed through to the harness its `_meta` asks for (else the default).
+    #[must_use]
+    pub const fn harness(meta: Option<&'a Meta>) -> Self {
+        Self {
+            meta,
+            ..Self::NOTHING
+        }
+    }
+
     /// A call on a folder's files (`root`).
     #[must_use]
     pub fn root(root: &'a str) -> Self {
@@ -143,6 +152,7 @@ impl Touches for Call {
             Self::Git(call) => call.touches(),
             Self::Host(call) => call.touches(),
             Self::Usage(call) => call.touches(),
+            Self::Auth(call) => call.touches(),
         }
     }
 }

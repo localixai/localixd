@@ -14,6 +14,21 @@
         "result": "#/$defs/HarnessesRefreshResult",
         "description": "Checks every harness on this machine again now (commands on PATH, their versions) and answers the new list, with the ids whose state changed. Asked by a client, never on a timer."
       },
+      "_ai.localix/harnesses/available": {
+        "request": "#/$defs/HarnessesAvailableParams",
+        "result": "#/$defs/HarnessesAvailableResult",
+        "description": "Every agent the ACP registry lists, fetched now, and how each would be installed on this machine: what a client offers to add."
+      },
+      "_ai.localix/harnesses/add": {
+        "request": "#/$defs/HarnessesAddParams",
+        "result": "#/$defs/HarnessesAddResult",
+        "description": "Adds one of the registry's agents, as `localixd harness add` does, then checks every harness again. It waits its turn among the checks; its step is told as `_ai.localix/harnesses/preparing` (`install`)."
+      },
+      "_ai.localix/harnesses/remove": {
+        "request": "#/$defs/HarnessesRemoveParams",
+        "result": "#/$defs/HarnessesRemoveResult",
+        "description": "Takes away an agent added from the registry, its builds with it, then checks every harness again."
+      },
       "_ai.localix/files/list": {
         "request": "#/$defs/FilesListParams",
         "result": "#/$defs/FilesListResult",
@@ -247,6 +262,27 @@
           "$ref": "#/$defs/HarnessPick"
         },
         "in": ["NewSessionRequest", "SessionOptionsRequest"]
+      },
+      {
+        "on": "the params of a sign-in call passed through to a harness (auth/login, auth/logout, auth/status, providers/list, providers/set, providers/disable): the harness it is for, else the default",
+        "schema": {
+          "$ref": "#/$defs/HarnessPick"
+        },
+        "in": [
+          "LoginAuthRequest",
+          "LogoutAuthRequest",
+          "AuthStatusRequest",
+          "ListProvidersRequest",
+          "SetProviderRequest",
+          "DisableProviderRequest"
+        ]
+      },
+      {
+        "on": "an auth/status_update the daemon tells a client: the harness that said it",
+        "schema": {
+          "$ref": "#/$defs/HarnessPick"
+        },
+        "in": ["AuthStatusUpdateNotification"]
       }
     ],
     "ai.localix/subagent": [
@@ -1857,6 +1893,12 @@
         },
         "url": {
           "type": "string"
+        },
+        "authMethods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessAuthMethod"
+          }
         }
       },
       "required": ["id", "name", "state"]
@@ -1871,7 +1913,7 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": ["registry", "runtime", "adapter"]
+                "enum": ["registry", "runtime", "adapter", "install"]
               },
               "harness": {
                 "type": "string",
@@ -2003,6 +2045,181 @@
       "x-side": "agent",
       "x-method": "_ai.localix/harnesses/refresh"
     },
+    "HarnessesAvailableParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/available"
+    },
+    "HarnessesAvailableResult": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RegistryAgent"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["agents"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/available"
+    },
+    "RegistryAgent": {
+      "type": "object",
+      "description": "One agent the ACP registry lists, as this machine would take it.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "A standalone SVG, drawn as an image; only when the daemon keeps one."
+        },
+        "install": {
+          "type": "string",
+          "description": "How it would be installed here, in words; absent when it cannot be."
+        },
+        "unavailable": {
+          "type": "string",
+          "description": "Why it cannot be installed here; absent when it can."
+        },
+        "added": {
+          "type": "boolean",
+          "description": "Whether it was added from the registry."
+        }
+      },
+      "required": ["id", "name", "version", "added"]
+    },
+    "HarnessesAddParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "force": {
+          "default": false,
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/add"
+    },
+    "HarnessesAddResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["harnesses", "changed", "notes"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/add"
+    },
+    "HarnessesRemoveParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/remove"
+    },
+    "HarnessesRemoveResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["harnesses", "changed"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/remove"
+    },
     "HarnessMeta": {
       "type": "object",
       "properties": {
@@ -2025,6 +2242,26 @@
         }
       },
       "required": ["id"]
+    },
+    "HarnessAuthMethod": {
+      "description": "One way a harness signs in, as its initialize advertised it: a client signs it in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"].",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["agent", "terminal", "other"]
+        }
+      },
+      "required": ["id", "name", "kind"]
     },
     "HarnessSummary": {
       "type": "object",

@@ -315,7 +315,11 @@ impl Machine for Index {
                 self.not_started(world, harness);
             }
             machine::Event::Pool(harnesses::Event::Ready(harness)) => self.started(harness),
-            machine::Event::Pool(harnesses::Event::Ended(_) | harnesses::Event::Unsupported(_))
+            machine::Event::Pool(
+                harnesses::Event::Ended(_)
+                | harnesses::Event::Unsupported(_)
+                | harnesses::Event::SignIn(_),
+            )
             | machine::Event::Index(_)
             | machine::Event::Access(_) => {}
         }

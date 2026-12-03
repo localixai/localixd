@@ -8,6 +8,17 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- Clients manage the harnesses: `_ai.localix/harnesses/available` lists the ACP registry's
+  agents with how each would be installed here and whether it is added, `harnesses/add` installs
+  one as `localixd harness add` does (its step told to every client as `harnesses/preparing`,
+  kind `install`) and `harnesses/remove` takes one away; each needs `daemon.update`, and one
+  change runs at a time between the checks. A harness a client removed leaves the list once none
+  of its processes runs; one gone by itself still reads `missing`.
+- A harness signs in through the daemon: its `authMethods` from its own `initialize` are in its
+  detail, and ACP's `auth/login`, `auth/logout`, `auth/status` and `providers/*` are passed to the
+  harness a client names in `_meta["ai.localix/harness"]` (else the default), with `agents.login`
+  on that harness; its `auth/status_update` reaches every client whose device may sign it in. The
+  daemon reads no credential and keeps nothing of what crosses.
 - `localixd harness add` shows what it is doing in a terminal: each step with a spinner while it
   runs and the time it took once done, and a download's bar with its size and speed. Installing
   an adapter's npm dependencies can take half a minute; it no longer looks like a hang. Nothing

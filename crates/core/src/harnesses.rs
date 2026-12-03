@@ -23,6 +23,7 @@ use crate::HarnessConn;
 mod end;
 mod idle;
 mod refresh;
+mod sign_in;
 mod start;
 mod states;
 #[cfg(test)]
@@ -93,6 +94,7 @@ impl HarnessEntry {
             install: checked.install.clone(),
             upgrade: checked.upgrade.clone(),
             url: checked.url.clone(),
+            auth_methods: None,
         }
     }
 }
@@ -137,6 +139,9 @@ pub enum Event {
     /// A harness did not start (its process failed, ended before it was ready, or refused
     /// `initialize`): it may have been uninstalled or broken, so the machine is checked again.
     NotStarted(HarnessId),
+    /// A harness said how it signs in, other than the daemon knew: every client is told
+    /// (`_ai.localix/harnesses/changed`).
+    SignIn(HarnessId),
 }
 
 /// A frame asked of a harness before it was ready, sent in order once it is.
@@ -198,6 +203,8 @@ pub struct Pool {
     /// it while it is started the same way (`refresh`), so the version is not lost, nor told
     /// changed, each time the machine is checked.
     said: BTreeMap<HarnessId, (Vec<String>, String)>,
+    /// How each harness signs in, as its last `initialize` of this run said (`sign_in`).
+    auth: BTreeMap<HarnessId, Vec<localixd_contracts::ext::sign_in::HarnessAuthMethod>>,
 }
 
 impl Pool {

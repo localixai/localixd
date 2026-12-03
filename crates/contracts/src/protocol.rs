@@ -80,6 +80,8 @@ pub enum Target {
     Option,
     /// `root`, a folder whose files the call reads or writes.
     Root,
+    /// The harness asked for in `_meta` (else the default): a call passed through to it.
+    Harness,
 }
 
 /// Who may call a method: the capability it needs and what the call touches.

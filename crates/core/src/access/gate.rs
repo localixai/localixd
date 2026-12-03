@@ -90,7 +90,7 @@ impl Reach {
         let folder = match target {
             Target::New | Target::Open => self.cwd.as_deref(),
             Target::Root => self.root.as_deref(),
-            Target::Nothing | Target::Session | Target::Option => None,
+            Target::Nothing | Target::Session | Target::Option | Target::Harness => None,
         };
         folder.filter(|folder| !self.real && folder.starts_with('/'))
     }
@@ -103,7 +103,7 @@ impl Reach {
         match target {
             Target::New | Target::Open => self.cwd = Some(real),
             Target::Root => self.root = Some(real),
-            Target::Nothing | Target::Session | Target::Option => {}
+            Target::Nothing | Target::Session | Target::Option | Target::Harness => {}
         }
     }
 }
@@ -120,6 +120,13 @@ impl Reach {
     #[must_use]
     pub fn with_root(mut self, root: &str) -> Self {
         self.root = Some(root.to_owned());
+        self
+    }
+
+    /// The same, naming `harness` as the one a call is passed through to.
+    #[must_use]
+    pub fn with_harness(mut self, harness: Option<HarnessId>) -> Self {
+        self.picked = harness;
         self
     }
 }
@@ -168,6 +175,8 @@ pub fn needs_of(
     };
     Ok(match target {
         Target::Nothing => vec![need(AskTarget::default())],
+        // A device's harnesses bound it: one not among them is refused (`decision_for`).
+        Target::Harness => vec![need(at(None, reach.picked.clone()))],
         Target::Session => vec![need(session())],
         Target::Option => {
             let known = session();

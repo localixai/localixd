@@ -31,6 +31,9 @@ impl Core {
                         self.sessions
                             .harness_update(&mut self.world, conn, note, said);
                     }
+                    Ok(HarnessNote::Auth(note)) => {
+                        self.auth.harness_note(&mut self.world, conn, note);
+                    }
                     Err(error) => self.unparsed("harness", &error),
                 }
                 self.said(conn, said.as_deref());

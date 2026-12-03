@@ -145,9 +145,9 @@ way.
 The daemon offers no file system and no terminal to an agent, whatever the client says it has.
 It offers every harness forms and links (`elicitation.form`, `elicitation.url`), and puts them
 only to clients whose own `capabilities.elicitation` names that mode ([Forms and
-links](#forms-and-links)). `authMethods` is empty: no harness's sign-in is offered through the
-daemon, so, as ACP has it, a client asks neither `auth/login` nor `auth/logout`; the daemon
-answers either `-32601`.
+links](#forms-and-links)). `authMethods` is empty: the daemon itself asks no sign-in. A harness's
+sign-in passes through it: its methods are in its detail, and a client calls ACP's sign-in methods
+naming the harness ([Signing a harness in](#signing-a-harness-in)).
 
 ### The extension
 
@@ -610,7 +610,10 @@ daemon never runs them). Free.
 `state` is `ready`, `outdated` (older than tested; it still runs), `missing` (its command is not
 found) or `unsupported` (it speaks neither ACP v1 nor v2). `source` is `installed` (from the
 registry), `config` (`harnesses.toml`) or `detected` (found on PATH). An `icon` is a standalone
-SVG to draw as an image.
+SVG to draw as an image. `authMethods`, once the daemon has started the harness, are the ways it
+signs in, as its own `initialize` said: each an `id` for `auth/login`, a `name`, and a `kind`
+(`agent`: the harness signs the person in itself when asked; `terminal`: the person runs its
+command in a terminal; `other`).
 `preparing`, when the daemon is making harnesses ready, is where that stands, as
 `harnesses/preparing` (below) last told it.
 
@@ -622,6 +625,62 @@ the ids whose state changed. Asked by a client, never run on a timer. Needs `ses
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":11,"method":"_ai.localix/harnesses/refresh","params":{}}
 {"jsonrpc":"2.0","id":11,"result":{"harnesses":[{"id":"claude-acp","name":"Claude Code","state":"ready","source":"installed"},{"id":"my-agent","name":"My agent","state":"ready","source":"config","command":"my-agent","found":"1.4.0","tested":"1.4.0"}],"changed":["my-agent"]}}
+```
+
+### `_ai.localix/harnesses/available`
+
+Every agent the ACP registry lists, fetched now: how each would be installed on this machine
+(`install`), or why it cannot be (`unavailable`), and whether it is `added`. An `icon` is there
+when the daemon keeps one. Needs `daemon.update`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":13,"method":"_ai.localix/harnesses/available","params":{}}
+{"jsonrpc":"2.0","id":13,"result":{"agents":[{"id":"example-agent","name":"Example Agent","version":"2.12.1","description":"An agent","install":"npm package, SHA-512 checked, run with node","added":false}]}}
+```
+
+### `_ai.localix/harnesses/add`
+
+Installs one of the registry's agents as a harness, as `localixd harness add` does, then checks
+the harnesses again and answers the new list with the ids whose state changed, and `notes` the
+person should know. Its step is told to every client as `harnesses/preparing` (`kind`
+`install`). `force` installs it again when it is added already. One change runs at a time,
+between the checks. `-32602` when it may not be added as asked (an id the registry does not list,
+one added already, one this machine cannot run); `-32603` when the registry or its build could
+not be fetched or checked. Needs `daemon.update`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":14,"method":"_ai.localix/harnesses/add","params":{"id":"example-agent"}}
+{"jsonrpc":"2.0","id":14,"result":{"harnesses":[{"id":"example-agent","name":"Example Agent","state":"ready","source":"installed"}],"changed":["example-agent"],"notes":[]}}
+```
+
+### `_ai.localix/harnesses/remove`
+
+Takes away a harness added from the registry, with its builds, and answers the list checked
+again: one no process of which runs is gone from it, its id among `changed`. `-32602` for one
+that was not added. Needs `daemon.update`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":15,"method":"_ai.localix/harnesses/remove","params":{"id":"example-agent"}}
+{"jsonrpc":"2.0","id":15,"result":{"harnesses":[],"changed":["example-agent"]}}
+```
+
+### Signing a harness in
+
+ACP's sign-in methods are passed through to the harness a client names in
+`_meta["ai.localix/harness"]` (else the default harness), started for it when it is not running:
+`auth/login` (with one of the harness's `authMethods`), `auth/logout`, `auth/status`,
+`providers/list`, `providers/set` and `providers/disable`. The harness's answer comes back as it
+said it, its error too. Each needs `agents.login` on that harness. What a harness says of its
+sign-in unasked, `auth/status_update`, is told to every client whose device may sign it in, with
+the harness's id in `_meta["ai.localix/harness"]`. The daemon reads no credential and keeps
+nothing of what crosses.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":16,"method":"auth/status","params":{"_meta":{"ai.localix/harness":{"id":"example-agent"}}}}
+{"jsonrpc":"2.0","id":16,"result":{"state":"unauthenticated"}}
+{"jsonrpc":"2.0","id":17,"method":"auth/login","params":{"methodId":"browser","_meta":{"ai.localix/harness":{"id":"example-agent"}}}}
+{"jsonrpc":"2.0","method":"auth/status_update","params":{"state":"authenticated","_meta":{"ai.localix/harness":{"id":"example-agent"}}}}
+{"jsonrpc":"2.0","id":17,"result":{}}
 ```
 
 ### `_ai.localix/files/list`
@@ -927,7 +986,8 @@ changed.
 `_ai.localix/harnesses/preparing`: the daemon is making harnesses ready
 ([harnesses](harnesses.md#adapters-installed-on-their-own)), sent whole each time a step moves.
 A step's `kind` is `registry` (the registry's first fetch), `runtime` (a Node.js of the daemon's
-own) or `adapter` (one adapter installed or upgraded, with its `harness`, `name` and `version`);
+own), `adapter` (one adapter installed or upgraded, with its `harness`, `name` and `version`) or
+`install` (an agent a client asked to add, with its `harness`);
 its `state` is `waiting`, `running`, `done` or `failed`, with an `error` when it failed. `done` is
 true once every step has ended; `harnesses/changed` follows. Steps of a harness the device may
 not use are left out.
@@ -1293,10 +1353,8 @@ Every method, notification and `_meta` key of `ai.localix.schema.json`, and ever
 `crates/contracts/src/protocol/` marks done, is what the core serves. What ACP leaves to an agent
 and the daemon does not take up yet:
 
-- `auth/login` and `auth/logout`: `initialize` offers no `authMethods`, so, as ACP has it, a client
-  asks neither; the daemon answers either `-32601`.
 - `elicitation/create` tied to a request (`requestId`) rather than a session: `-32602` to the
   harness ([Forms and links](#forms-and-links)).
 - The unstable methods and capabilities the tables call unstable (`session/fork`,
-  `session/archive`, `session/status`, `auth/status`, `providers/*` and the like): `-32601`,
+  `session/archive`, `session/status` and the like): `-32601`,
   never advertised.

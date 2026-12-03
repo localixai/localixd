@@ -22,6 +22,10 @@ use crate::ext::git::{
 };
 use crate::ext::harnesses::{HarnessesListResult, HarnessesRefreshResult};
 use crate::ext::machine::MachineInfoResult;
+use crate::ext::manage::{
+    HarnessesAddParams, HarnessesAddResult, HarnessesAvailableResult, HarnessesRemoveParams,
+    HarnessesRemoveResult,
+};
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
@@ -159,6 +163,12 @@ methods! {
     HarnessesList = "_ai.localix/harnesses/list": Bare => HarnessesListResult;
     /// Checks every harness again now, answering the new list with the ids that changed.
     HarnessesRefresh = "_ai.localix/harnesses/refresh": Bare => HarnessesRefreshResult;
+    /// Every agent the ACP registry lists, and how each would be installed here.
+    HarnessesAvailable = "_ai.localix/harnesses/available": Bare => HarnessesAvailableResult;
+    /// Adds one of the registry's agents, then checks every harness again.
+    HarnessesAdd = "_ai.localix/harnesses/add": HarnessesAddParams => HarnessesAddResult;
+    /// Takes an added agent away, then checks every harness again.
+    HarnessesRemove = "_ai.localix/harnesses/remove": HarnessesRemoveParams => HarnessesRemoveResult;
     /// The entries of one folder inside a root, folders first, each by name.
     FilesList = "_ai.localix/files/list": FilesListParams => FilesListResult;
     /// One file: its text when it is text and small enough, and always its size and hash.

@@ -7,16 +7,19 @@
 
 use localixd_contracts::ext::harnesses::HarnessesRefreshResult;
 
+use super::manage::{Made, answer_made, forget_removed};
 use super::{Host, Waiting, details, tell};
 use crate::io::{ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, Reply};
 use crate::{World, harnesses};
 
-/// A check of the harnesses: the clients it answers, and whether it fetches the registry.
+/// A check of the harnesses: the clients it answers, whether it fetches the registry, and the
+/// changes made before it, whose callers it answers too.
 #[derive(Debug, Default)]
 pub(super) struct Check {
     callers: Vec<Caller>,
     network: bool,
+    pub(super) made: Vec<Made>,
 }
 
 impl Host {
@@ -52,9 +55,10 @@ impl Host {
         self.next.get_or_insert_with(Check::default);
     }
 
-    /// Starts the check due, when none runs.
+    /// Starts what is due when nothing runs: a client's change first (`manage`), else the check
+    /// due.
     pub(super) fn start_due(&mut self, world: &mut World) {
-        if self.checking.is_some() {
+        if self.checking.is_some() || self.changing.is_some() || self.start_change(world) {
             return;
         }
         let Some(check) = self.next.take() else {
@@ -72,7 +76,11 @@ impl Host {
     /// (first, before the refresh is answered), and its callers are answered. The next check starts
     /// at the step's end.
     pub(super) fn checked(&mut self, world: &mut World, reply: Reply) {
-        let Check { callers, network } = self.checking.take().unwrap_or_default();
+        let Check {
+            callers,
+            network,
+            made,
+        } = self.checking.take().unwrap_or_default();
         let found = match reply {
             Reply::Read(ReadAnswer::Harnesses(found)) => found,
             Reply::Rpc(_) | Reply::Read(_) | Reply::Store(_) | Reply::Git(_) => {
@@ -81,7 +89,8 @@ impl Host {
         };
         let answer = match found {
             Ok(found) => {
-                let changed = world.pool.update(found);
+                let mut changed = world.pool.update(found);
+                forget_removed(world, &made, &mut changed);
                 world.log(
                     crate::Log::new(crate::Level::Info, "harnesses.refreshed")
                         .with("changed", changed.len())
@@ -89,6 +98,7 @@ impl Host {
                 );
                 world.emit(machine::Event::Pool(harnesses::Event::Checked));
                 tell(world, &changed);
+                answer_made(world, made, Ok(&changed));
                 let result = HarnessesRefreshResult {
                     harnesses: details(world),
                     changed,
@@ -100,7 +110,9 @@ impl Host {
                 world.log(
                     crate::Log::new(crate::Level::Warn, "harnesses.check").with("error", &why),
                 );
-                Err(localixd_contracts::acp::Error::internal_error().data(why))
+                let error = localixd_contracts::acp::Error::internal_error().data(why);
+                answer_made(world, made, Err(&error));
+                Err(error)
             }
         };
         for from in callers {

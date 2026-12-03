@@ -176,6 +176,9 @@ impl World {
                 self.pool
                     .capabilities
                     .insert(harness.clone(), answer["capabilities"].clone());
+                let signs_in = self
+                    .pool
+                    .signs_in(&harness, super::sign_in::methods(&answer));
                 let said = serde_json::from_value::<Implementation>(answer["info"].clone());
                 let learned = self.pool.said.contains_key(&harness);
                 if let (Ok(said), Some(entry)) = (said, self.pool.entry_mut(&harness))
@@ -188,6 +191,9 @@ impl World {
                 }
                 for frame in queue {
                     self.send_harness(conn, sent(frame));
+                }
+                if signs_in {
+                    self.emit(machine::Event::Pool(Event::SignIn(harness.clone())));
                 }
                 self.emit(machine::Event::Pool(Event::Ready(harness)));
             }

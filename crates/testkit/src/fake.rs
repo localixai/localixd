@@ -138,6 +138,14 @@ impl FakeWorld {
             Effect::Read(ask, ReadCall::Harnesses { .. }) => {
                 self.pending.push(crate::fake_machine::harnesses(ask));
             }
+            // The simulation's machine reaches no registry: a change fails as an offline one
+            // would, and the registry cannot be read.
+            Effect::Read(ask, ReadCall::HarnessChange(_)) => {
+                self.pending.push(crate::fake_machine::change(ask));
+            }
+            Effect::Read(ask, ReadCall::RegistryAgents) => {
+                self.pending.push(crate::fake_machine::registry(ask));
+            }
             Effect::Git(ask, _) => self.pending.push(crate::fake_machine::git(ask)),
             // The simulation runs no keeper of devices, as `acp --embedded` runs none.
             Effect::Devices(ask, _) => {

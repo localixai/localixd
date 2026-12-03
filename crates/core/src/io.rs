@@ -8,6 +8,7 @@ mod devices;
 mod files;
 mod files_call;
 mod git;
+mod harness_change;
 mod machine_facts;
 mod watch;
 
@@ -15,5 +16,6 @@ pub use devices::{DevicesAnswer, DevicesAsk};
 pub use files::{FolderRead, Print, ReadAnswer, ReadCall};
 pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};
 pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
+pub use harness_change::{ChangeFailure, HarnessChange};
 pub use machine_facts::MachineFacts;
 pub use watch::{WatchCall, WatchEvent};

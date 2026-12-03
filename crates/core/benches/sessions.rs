@@ -134,7 +134,11 @@ impl Rig {
                 | Effect::Stop(_)
                 | Effect::Read(
                     _,
-                    ReadCall::Files(_) | ReadCall::Machine | ReadCall::Harnesses { .. },
+                    ReadCall::Files(_)
+                    | ReadCall::Machine
+                    | ReadCall::Harnesses { .. }
+                    | ReadCall::HarnessChange(_)
+                    | ReadCall::RegistryAgents,
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)

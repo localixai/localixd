@@ -47,6 +47,18 @@ impl Catalog {
             probes: Mutex::new(probes),
         })
     }
+
+    /// The daemon's folder.
+    #[must_use]
+    pub fn home(&self) -> &std::path::Path {
+        &self.home
+    }
+
+    /// The environment the daemon was started with.
+    #[must_use]
+    pub const fn env(&self) -> &BTreeMap<String, String> {
+        &self.env
+    }
 }
 
 /// Every harness checked now, as the core keeps them; or why the check could not be made. The

@@ -58,6 +58,12 @@ pub async fn read(
         ReadCall::Harnesses { network } => {
             ReadAnswer::Harnesses(crate::catalog::check(catalog, network, &mailbox).await)
         }
+        ReadCall::HarnessChange(change) => {
+            ReadAnswer::HarnessChanged(crate::manage::change(catalog, change, &mailbox).await)
+        }
+        ReadCall::RegistryAgents => {
+            ReadAnswer::RegistryAgents(crate::manage::agents(catalog).await)
+        }
     };
     drop(mailbox.send(Mail::Input(Input::Read(ask, answer))).await);
 }

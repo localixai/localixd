@@ -14,7 +14,7 @@ use super::server::serve_with;
 
 /// The registry file with one agent, an npm package an npm registry on this machine serves, and
 /// a fake `node` on PATH.
-async fn registry(folder: &Path, icon: &str) -> BTreeMap<String, String> {
+pub(crate) async fn registry(folder: &Path, icon: &str) -> BTreeMap<String, String> {
     let entry = json!({
         "id": "example-agent", "name": "Example Agent", "version": "2.12.1", "description": "An agent for the tests",
         "icon": icon,
@@ -59,6 +59,7 @@ async fn adding(
         &localixd::progress::Progress::none(),
     )
     .await
+    .map(|added| added.report)
 }
 
 async fn refused(home: &Path, id: &str, force: bool, env: &BTreeMap<String, String>) -> String {

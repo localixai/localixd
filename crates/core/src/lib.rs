@@ -24,6 +24,7 @@ mod peers;
 mod world;
 
 pub mod access;
+pub mod auth;
 pub mod files;
 pub mod git;
 pub mod harnesses;
@@ -39,7 +40,7 @@ pub use core::Core;
 pub use effect::{Effect, Level, Log, SessionKey, Spawn, StoreCall};
 pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
-pub use io::{DevicesAnswer, DevicesAsk};
+pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
 pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
     GitFailure, GitOp, MachineFacts, Print, ReadAnswer, ReadCall, WatchCall, WatchEvent,

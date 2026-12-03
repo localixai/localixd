@@ -224,13 +224,6 @@ impl Rig {
                     self.harness_answers.insert(req, result);
                 }
                 Effect::Stop(_) => self.stops += 1,
-                Effect::CloseClient(_)
-                | Effect::Log(_)
-                | Effect::Devices(..)
-                | Effect::Watch(_)
-                // The sessions' rig reads no files, git or machine: nothing answers.
-                | Effect::Read(_, ReadCall::Files(_) | ReadCall::Machine | ReadCall::Harnesses { .. })
-                | Effect::Git(..) => {}
                 // The rig's folders are folders, by the path they were named by.
                 Effect::Read(ask, ReadCall::Folder(path)) => {
                     let answer = ReadAnswer::Folder(FolderRead::Real(path));
@@ -241,6 +234,13 @@ impl Rig {
                     self.printed.push(path);
                     stored.push(Input::Read(ask, ReadAnswer::Print(print)));
                 }
+                // The sessions' rig reads no other files, git or machine: nothing answers.
+                Effect::CloseClient(_)
+                | Effect::Log(_)
+                | Effect::Devices(..)
+                | Effect::Watch(_)
+                | Effect::Read(..)
+                | Effect::Git(..) => {}
             }
         }
         for input in stored {

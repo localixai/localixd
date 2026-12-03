@@ -12,14 +12,14 @@ use crate::adapters::Mailbox;
 use crate::shell::Mail;
 
 /// The steps of one warm-up, and where they go.
-pub(super) struct Report<'a> {
+pub(crate) struct Report<'a> {
     mailbox: Option<&'a Mailbox>,
     steps: Vec<PreparingStep>,
     sent: bool,
 }
 
 impl<'a> Report<'a> {
-    pub(super) const fn new(mailbox: Option<&'a Mailbox>) -> Self {
+    pub(crate) const fn new(mailbox: Option<&'a Mailbox>) -> Self {
         Self {
             mailbox,
             steps: Vec::new(),
@@ -28,7 +28,7 @@ impl<'a> Report<'a> {
     }
 
     /// A step added, waiting; its place.
-    pub(super) fn add(
+    pub(crate) fn add(
         &mut self,
         kind: PreparingKind,
         harness: Option<HarnessId>,
@@ -47,12 +47,12 @@ impl<'a> Report<'a> {
     }
 
     /// Step `at` runs now.
-    pub(super) async fn run(&mut self, at: usize) {
+    pub(crate) async fn run(&mut self, at: usize) {
         self.set(at, PreparingState::Running, None).await;
     }
 
     /// Step `at` ended, well or with why not.
-    pub(super) async fn end(&mut self, at: usize, ended: Result<(), String>) {
+    pub(crate) async fn end(&mut self, at: usize, ended: Result<(), String>) {
         match ended {
             Ok(()) => self.set(at, PreparingState::Done, None).await,
             Err(why) => self.set(at, PreparingState::Failed, Some(why)).await,
@@ -60,7 +60,7 @@ impl<'a> Report<'a> {
     }
 
     /// Every step still waiting fails with `why`.
-    pub(super) fn fail_waiting(&mut self, why: &str) {
+    pub(crate) fn fail_waiting(&mut self, why: &str) {
         for step in &mut self.steps {
             if step.state == PreparingState::Waiting {
                 step.state = PreparingState::Failed;
@@ -70,7 +70,7 @@ impl<'a> Report<'a> {
     }
 
     /// The steps sent once more, ended, when any was sent.
-    pub(super) async fn finish(&mut self) {
+    pub(crate) async fn finish(&mut self) {
         if self.sent {
             self.send(true).await;
         }

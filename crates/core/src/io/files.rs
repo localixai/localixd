@@ -1,7 +1,10 @@
 //! Bounded reads the core asks for and their answers: a session's folder, a session file's print,
 //! and the files family's calls; `localixd-fs` reads and `localixd-files` decides.
 
+use localixd_contracts::ext::manage::RegistryAgent;
+
 use super::files_call::{FilesCall, FilesDone, FilesFailure};
+use super::harness_change::{ChangeFailure, HarnessChange};
 use super::machine_facts::MachineFacts;
 
 /// A read the core asks for.
@@ -27,6 +30,12 @@ pub enum ReadCall {
         /// Whether the registry is fetched again.
         network: bool,
     },
+    /// A client's change of the harnesses (`_ai.localix/harnesses/add`, `harnesses/remove`),
+    /// made before the check that follows it; its step is reported as the warm-up's are.
+    HarnessChange(HarnessChange),
+    /// Every agent the ACP registry lists, fetched now, as this machine would take each
+    /// (`_ai.localix/harnesses/available`).
+    RegistryAgents,
 }
 
 /// A read's answer.
@@ -44,6 +53,11 @@ pub enum ReadAnswer {
     /// What a [`ReadCall::Harnesses`] found, every harness as at boot; or why the check could
     /// not be made (a `harnesses.toml` that no longer reads).
     Harnesses(Result<Vec<crate::harnesses::HarnessEntry>, String>),
+    /// What a [`ReadCall::HarnessChange`] did: what the person should know of it, a line each;
+    /// or why it was not made.
+    HarnessChanged(Result<Vec<String>, ChangeFailure>),
+    /// What a [`ReadCall::RegistryAgents`] found, or why the registry could not be read.
+    RegistryAgents(Result<Vec<RegistryAgent>, String>),
 }
 
 /// Which file a path is and how it ends: two prints differ when the file was replaced (another

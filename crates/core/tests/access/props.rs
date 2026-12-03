@@ -47,6 +47,12 @@ proptest! {
                 let needs = needs_of(capability, target, &reach, Some(&place), None).unwrap();
                 prop_assert_eq!(verdict(&grant, &needs, allowed), model(&grant, capability, &place, allowed), "{}", method);
             }
+            Target::Harness => {
+                let at = AskTarget { folder: None, harness: place.harness.clone() };
+                let reach = Reach::default().with_harness(place.harness);
+                let needs = needs_of(capability, target, &reach, None, None).unwrap();
+                prop_assert_eq!(verdict(&grant, &needs, allowed), model(&grant, capability, &at, allowed), "{}", method);
+            }
             Target::New => {
                 let reach = Reach::default();
                 let needs = needs_of(capability, target, &reach, None, None).unwrap();

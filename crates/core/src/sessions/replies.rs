@@ -52,6 +52,8 @@ fn kind(reply: &Reply) -> &'static str {
         Reply::Read(ReadAnswer::Files(_)) => "files",
         Reply::Read(ReadAnswer::Machine(_)) => "machine",
         Reply::Read(ReadAnswer::Harnesses(_)) => "harnesses",
+        Reply::Read(ReadAnswer::HarnessChanged(_)) => "harness-changed",
+        Reply::Read(ReadAnswer::RegistryAgents(_)) => "registry-agents",
         Reply::Git(_) => "git",
     }
 }

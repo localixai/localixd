@@ -8273,12 +8273,13 @@ export type HarnessDetail = {
   install?: string;
   upgrade?: string;
   url?: string;
+  authMethods?: HarnessAuthMethod[];
   [key: string]: unknown;
 };
 
 export type HarnessesPreparingNotification = {
   steps: {
-    kind: "registry" | "runtime" | "adapter";
+    kind: "registry" | "runtime" | "adapter" | "install";
     harness?: string;
     name?: string;
     version?: string;
@@ -8328,6 +8329,76 @@ export type HarnessesRefreshResult = {
   [key: string]: unknown;
 };
 
+export type HarnessesAvailableParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type HarnessesAvailableResult = {
+  agents: RegistryAgent[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * One agent the ACP registry lists, as this machine would take it.
+ */
+export type RegistryAgent = {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  /** A standalone SVG, drawn as an image; only when the daemon keeps one. */
+  icon?: string;
+  /** How it would be installed here, in words; absent when it cannot be. */
+  install?: string;
+  /** Why it cannot be installed here; absent when it can. */
+  unavailable?: string;
+  /** Whether it was added from the registry. */
+  added: boolean;
+  [key: string]: unknown;
+};
+
+export type HarnessesAddParams = {
+  id: string;
+  force?: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type HarnessesAddResult = {
+  harnesses: HarnessDetail[];
+  changed: string[];
+  notes: string[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type HarnessesRemoveParams = {
+  id: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type HarnessesRemoveResult = {
+  harnesses: HarnessDetail[];
+  changed: string[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type HarnessMeta = {
   id: string;
   name: string;
@@ -8336,6 +8407,17 @@ export type HarnessMeta = {
 
 export type HarnessPick = {
   id: string;
+  [key: string]: unknown;
+};
+
+/**
+ * One way a harness signs in, as its initialize advertised it: a client signs it in with auth/login and this id, naming the harness in _meta["ai.localix/harness"].
+ */
+export type HarnessAuthMethod = {
+  id: string;
+  name: string;
+  description?: string;
+  kind: "agent" | "terminal" | "other";
   [key: string]: unknown;
 };
 
