@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - Clients manage the harnesses: `_ai.localix/harnesses/available` lists the ACP registry's

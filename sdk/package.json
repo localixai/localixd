@@ -1,6 +1,6 @@
 {
   "name": "@localix-ai/localixd-sdk",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "TypeScript client for localixd: ACP v2 and the daemon's _ai.localix/* extension, typed and checked from the daemon's own schemas, over stdio, its socket or a transport you pass.",
   "keywords": [
     "acp",
