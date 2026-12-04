@@ -70,17 +70,20 @@ fn daemon(
 }
 
 /// Reads the log until a line names `event`.
-async fn logged(log: &mut tokio::io::Lines<BufReader<tokio::process::ChildStderr>>, event: &str) {
+async fn logged(
+    log: &mut tokio::io::Lines<BufReader<tokio::process::ChildStderr>>,
+    event: &str,
+) -> serde_json::Value {
     let named = format!("\"{event}\"");
     let seen = tokio::time::timeout(WITHIN, async {
         while let Some(line) = log.next_line().await.unwrap() {
             if line.contains(&named) {
-                return;
+                return serde_json::from_str(&line).unwrap();
             }
         }
         panic!("the daemon ended before it logged {event}");
     });
-    seen.await.unwrap();
+    seen.await.unwrap()
 }
 
 /// A dead daemon's file naming a group whose id is now an unrelated process's: the unrelated
@@ -106,8 +109,7 @@ fn plant_unrelated(home: &Home, reaper: &mut Reaper) -> (std::process::Child, st
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_next_daemon_stops_what_a_killed_one_left_and_nothing_else() {
     let home = Home::new();
-    let leader = home.path().join("orphan.pid");
-    let script = format!("echo $$ > '{}'; sleep 300 & wait", leader.display());
+    let script = "sleep 300 & wait";
     let harnesses = format!(
         "default = \"orphan\"\n\n\
          [[harness]]\nid = \"orphan\"\nname = \"Orphan\"\nargv = [\"sh\", \"-c\", {}]\n",
@@ -135,12 +137,14 @@ async fn the_next_daemon_stops_what_a_killed_one_left_and_nothing_else() {
         .write_all(format!("{new}\n").as_bytes())
         .await
         .unwrap();
-    logged(&mut log, "harness.group_kept").await;
-    let group: u32 = std::fs::read_to_string(&leader)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
+    // The group the daemon kept, as it logged it: its leader is the harness, which may not have
+    // run a line of its own yet.
+    let kept = logged(&mut log, "harness.group_kept").await;
+    let group: u32 = kept["group"]
+        .as_u64()
+        .map(|group| u32::try_from(group).unwrap())
+        .or_else(|| kept["group"].as_str().map(|group| group.parse().unwrap()))
+        .unwrap_or_else(|| panic!("harness.group_kept names no group: {kept}"));
     reaper.0.push(group);
     let first_pid = first.id().unwrap();
     first.start_kill().unwrap();
