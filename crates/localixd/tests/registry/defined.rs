@@ -100,3 +100,54 @@ async fn a_client_adds_an_agent_by_its_command_and_removes_it() {
     );
     assert_eq!(std::fs::read_to_string(&file).unwrap(), PERSON);
 }
+
+/// `localixd harness remove` takes an agent a client added by its command out of `harnesses.toml`
+/// as `harnesses/remove` does (one path, `defined::remove`), and says what it cannot take.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_command_line_removes_an_agent_added_by_its_command() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = folder.path().join("home");
+    std::fs::create_dir(&home).unwrap();
+    std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    let file = home.join("harnesses.toml");
+    std::fs::write(&file, PERSON).unwrap();
+    let env = registry(folder.path(), "http://i.example/a.svg").await;
+    let mut client = Client::start(&home, &env).await;
+    let command = json!({ "name": "Other", "argv": ["other-agent", "--acp"] });
+    let add = json!({ "id": "other", "command": command });
+    client.call("_ai.localix/harnesses/add", add).await;
+    assert!(
+        std::fs::read_to_string(&file)
+            .unwrap()
+            .contains("id = \"other\"")
+    );
+
+    let run = |id: &str| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_localixd"))
+            .args(["harness", "remove", id])
+            .env("LOCALIXD_HOME", &home)
+            .envs(&env)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (ok, said, error) = run("other");
+    assert!(ok, "stdout {said} stderr {error}");
+    assert!(said.contains("removed other"), "{said}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), PERSON);
+    drop(client);
+    let mut fresh = Client::start(&home, &env).await;
+    let listed = fresh.call("_ai.localix/harnesses/list", json!({})).await;
+    assert!(
+        !ids(&listed["result"]["harnesses"]).contains(&"other".to_owned()),
+        "{listed}"
+    );
+
+    let (ok, _said, error) = run("mine-fast");
+    assert!(!ok && error.contains("extends"), "{error}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), PERSON);
+}

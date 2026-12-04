@@ -32,6 +32,9 @@ pub enum AddError {
     /// The daemon's folder or a runtime could not be had.
     #[error(transparent)]
     Boot(#[from] crate::boot::BootError),
+    /// A change tried and failed on the person's files (`harnesses.toml`).
+    #[error("{0}")]
+    Failed(String),
     /// The registry could not be read.
     #[error(transparent)]
     Registry(#[from] RegistryError),
@@ -64,7 +67,8 @@ pub enum Added {
         /// Install it again.
         force: bool,
     },
-    /// An added one taken away, with its download.
+    /// An added one taken away: a whole entry of `harnesses.toml`, or an agent of the registry with
+    /// its download (`defined::remove`, the path `harnesses/remove` takes).
     Remove {
         /// Its id.
         id: String,
@@ -97,7 +101,7 @@ pub fn run(command: &Added) -> ExitCode {
                         watching.finish().await;
                         added.map(|added| added.report)
                     }
-                    Added::Remove { id } => remove(&home, id),
+                    Added::Remove { id } => crate::defined::remove_named(&home, id),
                 }
             })
         });

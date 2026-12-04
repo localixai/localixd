@@ -16,7 +16,7 @@ use localixd_core::ChangeFailure;
 use localixd_harness::definition::HarnessDefinition;
 use serde_json::json;
 
-use crate::added;
+use crate::added::{self, AddError};
 
 fn config_path(home: &Path) -> PathBuf {
     home.join("harnesses.toml")
@@ -146,4 +146,20 @@ pub fn remove(home: &Path, id: &HarnessId) -> Result<(), ChangeFailure> {
             .map(|_said| ())
             .map_err(crate::manage::failure),
     }
+}
+
+/// `localixd harness remove`: [`remove`], the one path `harnesses/remove` takes too, said to the
+/// person as the command line does.
+///
+/// # Errors
+/// [`AddError::Refused`] for what [`remove`] refuses or an `id` that is none; [`AddError::Failed`]
+/// when the files cannot be read or written.
+pub fn remove_named(home: &Path, id: &str) -> Result<String, AddError> {
+    let parsed = HarnessId::try_from(id.to_owned())
+        .map_err(|_invalid| AddError::Refused(format!("{id} is not an agent id")))?;
+    remove(home, &parsed).map_err(|failure| match failure {
+        ChangeFailure::Refused(why) => AddError::Refused(why),
+        ChangeFailure::Failed(why) => AddError::Failed(why),
+    })?;
+    Ok(format!("removed {id}\n"))
 }

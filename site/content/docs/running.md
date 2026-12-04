@@ -160,7 +160,7 @@ localixd harnesses [--json]          # the harnesses it knows and whether each c
 localixd harness check <id>          # start one, make a session, close it; how it went
 localixd harness available           # the agents the ACP registry lists
 localixd harness add <id> [--force]  # an agent of the registry, checked against its digest
-localixd harness remove <id>         # an added harness, with its download
+localixd harness remove <id>         # an added harness, with its download; a client's entry of harnesses.toml
 localixd link <code> [--service <url>] [--name <name>] | link --status
 localixd unlink
 localixd identity

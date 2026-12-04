@@ -6,6 +6,13 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- `localixd harness remove <id>` takes out an agent a client added by its command: the whole entry
+  of `harnesses.toml`, with the person's comments and other entries kept, as `harnesses/remove`
+  does (one path for both). Before, it answered "was not added" for such an agent and left the
+  file as it was; an `extends` or `disabled` entry is refused as it is over ACP.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

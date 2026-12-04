@@ -75,7 +75,7 @@ localixd harness available            # every agent the registry lists, and how 
 localixd harness add claude-acp       # one agent, checked against its digest
 localixd harness check claude-acp     # start it once, make a session, close it
 localixd harness add claude-acp --force   # take the registry's newer version
-localixd harness remove claude-acp    # the harness and its download
+localixd harness remove claude-acp    # the harness and its download, or a client's whole entry of harnesses.toml
 localixd harnesses --json             # every harness and whether it can run here
 ```
 

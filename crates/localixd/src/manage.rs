@@ -77,6 +77,7 @@ pub async fn agents(catalog: Option<Arc<Catalog>>) -> Result<Vec<RegistryAgent>,
 pub(crate) fn failure(error: AddError) -> ChangeFailure {
     match error {
         AddError::Refused(why) => ChangeFailure::Refused(why),
+        AddError::Failed(why) => ChangeFailure::Failed(why),
         error @ (AddError::Boot(_)
         | AddError::Registry(_)
         | AddError::Install(_)
