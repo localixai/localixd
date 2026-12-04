@@ -108,7 +108,10 @@ shell `serve` was started from.
 A client does the same over ACP, so a person never has to open a terminal for it:
 `_ai.localix/harnesses/available` lists the registry's agents, `harnesses/add` installs one (its
 step told to every client as it runs) and `harnesses/remove` takes one away, each with
-`daemon.update`. A harness signs in through the daemon too: its `authMethods` are in the list
+`daemon.update`. A client adds an agent the registry does not list the same way, by its command
+(`harnesses/add` with `command`): the daemon writes it into `harnesses.toml` as a whole entry
+(below), and `harnesses/remove` takes such an entry out again. The list marks what
+`harnesses/remove` may take away (`removable`). A harness signs in through the daemon too: its `authMethods` are in the list
 once it has been started, and a client calls ACP's `auth/login`, `auth/status` and `providers/*`
 naming it, with `agents.login` ([the protocol](protocol.md#signing-a-harness-in)). The daemon
 keeps no credential: the harness keeps its own sign-in, as it does when it runs alone.
@@ -118,6 +121,24 @@ keeps no credential: the harness keeps its own sign-in, as it does when it runs 
 The file is the person's own. An entry is one of three things: a whole definition of an agent, a
 change to a harness from another source (`extends`), or `disabled = true`. Unknown keys are
 errors, so a typo is reported, and one id has at most one entry.
+
+A client may write a whole definition here too, when the person adds an agent by its command
+from it (`_ai.localix/harnesses/add` with `command`, in the [protocol](protocol.md)), and take one
+out (`harnesses/remove`). The daemon edits the file in place: the new entry goes after the others,
+a removed one takes only its own comments, and every other byte stays as the person wrote it. An
+edit that could not keep the text is refused rather than the file written afresh. Its entry names
+the command as the one it `requires`, so a command not found on PATH reads `missing`:
+
+```toml harnesses
+[[harness]]
+id = "my-agent"
+name = "My agent"
+argv = ["my-agent", "--acp"]
+env = { MY_AGENT_MODE = "acp" }
+requires = [{ command = "my-agent" }]
+```
+
+An `extends` or `disabled` entry is never the daemon's to write or remove.
 
 ```toml harnesses
 default = "claude-acp" # where a session starts when the client names no harness

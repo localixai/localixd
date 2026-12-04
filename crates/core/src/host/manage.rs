@@ -1,5 +1,6 @@
 //! The harnesses a client changes: the registry's agents read for it (`harnesses/available`), and
-//! one added or taken away (`harnesses/add`, `harnesses/remove`). A change waits its turn among
+//! one added (from the registry or by its command) or taken away (`harnesses/add`,
+//! `harnesses/remove`). A change waits its turn among
 //! the checks, one thing at a time, so the warm-up's steps and its own never mix; once the shell
 //! made it, the check that follows reads the machine again, and its caller is answered with that
 //! check's list. The core names a harness by id alone (D1).
@@ -123,12 +124,14 @@ pub(super) fn answer_made(
                 let harnesses = details(world);
                 let changed = changed.to_vec();
                 match change {
-                    HarnessChange::Add { .. } => world.serialized(&HarnessesAddResult {
-                        harnesses,
-                        changed,
-                        notes,
-                        meta: None,
-                    }),
+                    HarnessChange::Add { .. } | HarnessChange::Define { .. } => {
+                        world.serialized(&HarnessesAddResult {
+                            harnesses,
+                            changed,
+                            notes,
+                            meta: None,
+                        })
+                    }
                     HarnessChange::Remove { .. } => world.serialized(&HarnessesRemoveResult {
                         harnesses,
                         changed,

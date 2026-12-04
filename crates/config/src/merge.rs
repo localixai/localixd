@@ -17,6 +17,10 @@ pub struct Sourced {
     pub definition: HarnessDefinition,
     /// Where it came from (an `extends` keeps its base's).
     pub source: HarnessSource,
+    /// Whether `_ai.localix/harnesses/remove` takes it away: one added from the registry (an
+    /// `extends` of its own id keeps that), or a whole definition of `harnesses.toml`. A found
+    /// agent, or a change under an id of its own, is not.
+    pub removable: bool,
 }
 
 /// The three sources, in the order they give way: a found agent never replaces an installed one.
@@ -99,6 +103,7 @@ pub fn merge_sourced(sources: Sources<'_>) -> Result<Vec<Sourced>, MergeError> {
         by_id.set(Sourced {
             definition: definition.clone(),
             source: HarnessSource::Installed,
+            removable: true,
         });
     }
     // A found agent an installed harness already stands for is that harness.
@@ -112,6 +117,7 @@ pub fn merge_sourced(sources: Sources<'_>) -> Result<Vec<Sourced>, MergeError> {
             by_id.set(Sourced {
                 definition: safe_icon(definition.clone()),
                 source: HarnessSource::Detected,
+                removable: false,
             });
         }
     }
@@ -133,6 +139,7 @@ fn apply(by_id: &mut ById, entry: &Entry) -> Result<(), MergeError> {
             by_id.set(Sourced {
                 definition: (**definition).clone(),
                 source: HarnessSource::Config,
+                removable: true,
             });
         }
         Entry::Change(change) => {
@@ -150,6 +157,7 @@ fn apply(by_id: &mut ById, entry: &Entry) -> Result<(), MergeError> {
             let sourced = Sourced {
                 definition: change.applied_to(&base.definition),
                 source: base.source,
+                removable: base.removable && change.id == change.extends,
             };
             by_id.set(sourced);
         }

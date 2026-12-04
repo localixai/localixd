@@ -138,6 +138,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         argv: definition.argv.clone(),
         env,
         source: None,
+        removable: false,
         subagents: definition.subagents.clone(),
         limits: definition.limits.clone(),
         unguarded_modes: definition
@@ -191,6 +192,7 @@ pub fn resolve_harnesses(
         .into_iter()
         .map(|sourced| ResolvedHarness {
             source: Some(sourced.source),
+            removable: sourced.removable,
             ..resolve_harness(&sourced.definition, machine)
         })
         .collect())

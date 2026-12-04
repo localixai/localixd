@@ -101,6 +101,10 @@ pub struct ResolvedHarness {
     /// Where it comes from; absent when the caller does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<HarnessSource>,
+    /// Whether `_ai.localix/harnesses/remove` takes it away (`merge::Sourced`); the daemon's to
+    /// tell a client, not part of `localixd harnesses --json`.
+    #[serde(skip)]
+    pub removable: bool,
     /// How it marks its subagents' work.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subagents: Option<SubagentRules>,

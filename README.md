@@ -66,7 +66,9 @@ localixd harness add claude-acp   # one of them
 ```
 
 A client can do the same, and sign a harness in, without a terminal: see the
-[protocol](site/content/docs/protocol.md#signing-a-harness-in).
+[protocol](site/content/docs/protocol.md#signing-a-harness-in). It can also add any ACP agent by
+its command, one the registry does not list, which the daemon writes into your
+`~/.localixd/harnesses.toml` with your comments kept, and take it away again.
 
 Each adapter drives the CLI you already installed and signed in to (`claude`, `codex`).
 `localixd harness check claude-acp` starts it once and makes a session to show it works.

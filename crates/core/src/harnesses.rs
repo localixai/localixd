@@ -60,7 +60,8 @@ pub struct HarnessEntry {
     pub checked: Checked,
 }
 
-/// What a check of the machine found of a harness's command.
+/// What a check of the machine found of a harness beyond its summary: its command, and whether
+/// `harnesses/remove` takes it away.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Checked {
     /// The command, as found (a found agent's absolute path); a client is told its name alone.
@@ -75,6 +76,9 @@ pub struct Checked {
     pub upgrade: Option<String>,
     /// Where to read about it.
     pub url: Option<String>,
+    /// Whether `_ai.localix/harnesses/remove` takes it away: added from the registry, or a whole
+    /// entry of `harnesses.toml`.
+    pub removable: bool,
 }
 
 impl HarnessEntry {
@@ -95,6 +99,7 @@ impl HarnessEntry {
             upgrade: checked.upgrade.clone(),
             url: checked.url.clone(),
             auth_methods: None,
+            removable: checked.removable.then_some(true),
         }
     }
 }

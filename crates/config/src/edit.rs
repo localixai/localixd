@@ -10,6 +10,8 @@
 
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value};
 
+mod entries;
+
 /// A value as `toml` reads and writes it, turned into one `toml_edit` writes in place.
 fn value_of(value: &toml::Value) -> Value {
     match value {
@@ -125,23 +127,7 @@ impl Doc {
         let Some(table) = self.table_mut(path).and_then(Item::as_table_like_mut) else {
             return false;
         };
-        for (key, now) in after {
-            let was = before.and_then(|fields| {
-                fields
-                    .iter()
-                    .find_map(|(name, value)| (name == key).then_some(value.as_ref()))
-                    .flatten()
-            });
-            if was == now.as_ref() {
-                continue;
-            }
-            match now {
-                None => {
-                    table.remove(key);
-                }
-                Some(value) => set(table, key, value_of(value)),
-            }
-        }
+        apply(table, before, after);
         true
     }
 
@@ -237,6 +223,28 @@ fn positions(table: &Table, path: &mut Vec<String>, found: &mut Vec<(isize, Vec<
             }
             positions(inner, path, found);
             path.pop();
+        }
+    }
+}
+
+/// Makes `table` say `after` where it said `before`: only the keys whose value changed are
+/// touched, each keeping its place and comment.
+fn apply(table: &mut dyn toml_edit::TableLike, before: Option<&Fields>, after: &Fields) {
+    for (key, now) in after {
+        let was = before.and_then(|fields| {
+            fields
+                .iter()
+                .find_map(|(name, value)| (name == key).then_some(value.as_ref()))
+                .flatten()
+        });
+        if was == now.as_ref() {
+            continue;
+        }
+        match now {
+            None => {
+                table.remove(key);
+            }
+            Some(value) => set(table, key, value_of(value)),
         }
     }
 }

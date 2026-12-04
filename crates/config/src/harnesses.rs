@@ -1,7 +1,8 @@
 //! The person's own harnesses, `harnesses.toml` in the daemon's home. An entry is a whole
 //! definition, or `extends` a harness to change some of it, or `disabled` hides one. Unknown keys
 //! are errors, so a typo is said, not ignored (serde-deny-unknown-fields), and one id has at most
-//! one entry.
+//! one entry. A whole definition is also written and taken out by the daemon when a client asks
+//! (`defined`), the rest of the file as the person wrote it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,6 +16,10 @@ use localixd_harness::text::present;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ConfigError;
+
+mod defined;
+
+pub use defined::EntryEditError;
 
 /// A change to a harness another source gives: every field of a definition optional, beside the
 /// id it makes and the id it `extends` (the same id changes that harness in place).
@@ -199,6 +204,16 @@ impl Entry {
         }
     }
 
+    /// Which of the three it is.
+    #[must_use]
+    pub const fn kind(&self) -> EntryKind {
+        match self {
+            Self::Disabled(_) => EntryKind::Disabled,
+            Self::Change(_) => EntryKind::Change,
+            Self::Define(_) => EntryKind::Define,
+        }
+    }
+
     /// Reads one entry: `disabled` makes it a hiding, `extends` a change, anything else a whole
     /// definition, each held to its own keys (the zod union's members, which no table can be two
     /// of).
@@ -212,6 +227,29 @@ impl Entry {
             (true, _) => Self::Disabled(value.try_into::<Disabled>()?.id),
             (false, true) => Self::Change(Box::new(value.try_into()?)),
             (false, false) => Self::Define(Box::new(value.try_into()?)),
+        })
+    }
+}
+
+/// Which of the three an entry is: the daemon writes and removes only a whole definition (a
+/// client's `harnesses/add` with a command, `harnesses/remove`); a change or a hiding is the
+/// person's alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    /// `disabled = true`.
+    Disabled,
+    /// `extends`.
+    Change,
+    /// A whole definition.
+    Define,
+}
+
+impl std::fmt::Display for EntryKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Disabled => "a `disabled` entry",
+            Self::Change => "an `extends` entry",
+            Self::Define => "a whole definition",
         })
     }
 }
@@ -243,6 +281,12 @@ impl UserConfig {
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    /// The entry of `id`, when the file has one.
+    #[must_use]
+    pub fn entry(&self, id: &HarnessId) -> Option<&Entry> {
+        self.entries.iter().find(|entry| entry.id() == id)
     }
 
     /// Reads `harnesses.toml`; an absent file is the empty text, which says nothing.

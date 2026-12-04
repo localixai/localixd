@@ -1,6 +1,7 @@
 //! A client's change of the harnesses: one thing at a time among the checks, the machine checked
 //! again after a change made, its caller answered with that check's list; a change refused is
-//! answered `-32602` at once; the registry's agents are read beside any check.
+//! answered `-32602` at once; the registry's agents are read beside any check. A harness added by
+//! its command is in `defined`.
 
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::frame::{ReqId, ToClient};
@@ -14,6 +15,8 @@ use crate::io::{ChangeFailure, HarnessChange, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, Parsed};
 use crate::{ConnId, World};
+
+mod defined;
 
 fn caller(conn: u64, req: u64) -> Caller {
     Caller {

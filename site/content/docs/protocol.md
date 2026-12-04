@@ -610,7 +610,10 @@ daemon never runs them). Free.
 `state` is `ready`, `outdated` (older than tested; it still runs), `missing` (its command is not
 found) or `unsupported` (it speaks neither ACP v1 nor v2). `source` is `installed` (from the
 registry), `config` (`harnesses.toml`) or `detected` (found on PATH). An `icon` is a standalone
-SVG to draw as an image. `authMethods`, once the daemon has started the harness, are the ways it
+SVG to draw as an image. `removable` is `true` for a harness `harnesses/remove` takes away (one
+added from the registry, or a whole entry of `harnesses.toml`) and absent for any other (one
+found on PATH, or an `extends` entry under an id of its own): a client offers to remove only
+those. `authMethods`, once the daemon has started the harness, are the ways it
 signs in, as its own `initialize` said: each an `id` for `auth/login`, a `name`, and a `kind`
 (`agent`: the harness signs the person in itself when asked; `terminal`: the person runs its
 command in a terminal; `other`).
@@ -650,14 +653,36 @@ not be fetched or checked. Needs `daemon.update`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":14,"method":"_ai.localix/harnesses/add","params":{"id":"example-agent"}}
-{"jsonrpc":"2.0","id":14,"result":{"harnesses":[{"id":"example-agent","name":"Example Agent","state":"ready","source":"installed"}],"changed":["example-agent"],"notes":[]}}
+{"jsonrpc":"2.0","id":14,"result":{"harnesses":[{"id":"example-agent","name":"Example Agent","state":"ready","source":"installed","removable":true}],"changed":["example-agent"],"notes":[]}}
+```
+
+With `command`, it adds any ACP agent by its command, one the registry need not list, and the
+registry is not read: `id` is the new harness's (lowercase letters, digits and dashes, starting
+with a letter), `command.name` what to call it (1 to 80 characters), `command.argv` its literal
+argv, never a shell (the command first: an absolute path or a bare name looked up on PATH, never
+a relative path), and `command.env` the variables set for it (names `[A-Z_][A-Z0-9_]*`). It is
+written into the person's `harnesses.toml` as a whole entry, after their other entries and with
+every comment kept, its command as the one it `requires`; the answer is the same as for a registry
+agent. A command not found on PATH is written all the same: the harness reads `missing` until it
+is installed, and `notes` says so. `-32602` for an id another source or entry already gives
+(`force` replaces only a whole entry of `harnesses.toml` with that id, never an `extends` or
+`disabled` one, an agent added from the registry or one found on PATH) and for a command the
+contract refuses; `-32603` when `harnesses.toml` cannot be read, does not parse or cannot be
+edited in place.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":16,"method":"_ai.localix/harnesses/add","params":{"id":"my-agent","command":{"name":"My agent","argv":["my-agent","--acp"],"env":{"MY_AGENT_MODE":"acp"}}}}
+{"jsonrpc":"2.0","id":16,"result":{"harnesses":[{"id":"my-agent","name":"My agent","state":"missing","source":"config","command":"my-agent","removable":true}],"changed":["my-agent"],"notes":["my-agent is not found here, so my-agent reads missing until it is installed"]}}
 ```
 
 ### `_ai.localix/harnesses/remove`
 
-Takes away a harness added from the registry, with its builds, and answers the list checked
-again: one no process of which runs is gone from it, its id among `changed`. `-32602` for one
-that was not added. Needs `daemon.update`.
+Takes away a harness whose `removable` is `true`, and answers the list checked again: one no
+process of which runs is gone from it, its id among `changed`. A whole entry of `harnesses.toml`
+is taken out of the file with its own comments, the rest of the file as the person wrote it; an
+agent added from the registry goes with its builds. `-32602` for any other: an `extends` or
+`disabled` entry (only the person edits those, in the file), one found on PATH, one unknown.
+Needs `daemon.update`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":15,"method":"_ai.localix/harnesses/remove","params":{"id":"example-agent"}}

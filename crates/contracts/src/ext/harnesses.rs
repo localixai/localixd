@@ -125,6 +125,16 @@ pub struct HarnessDetail {
         skip_serializing_if = "Option::is_none"
     )]
     pub auth_methods: Option<Vec<crate::ext::sign_in::HarnessAuthMethod>>,
+    /// `true` when `_ai.localix/harnesses/remove` takes it away: one added from the registry, or a
+    /// whole entry of the person's `harnesses.toml` (a client's `harnesses/add` with a command
+    /// writes one); absent otherwise (one found on the machine, or an `extends` entry of an id of
+    /// its own).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub removable: Option<bool>,
 }
 
 /// What a step of making the harnesses ready does.

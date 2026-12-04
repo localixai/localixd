@@ -4611,6 +4611,10 @@ function HarnessDetail$(v: unknown): unknown {
     const r14 = HarnessDetail$13(x13)
     if (r14 instanceof Fail) return r14.at("authMethods")
   }
+  const x15 = v["removable"]
+  if (x15 !== undefined) {
+    if (!(typeof x15 === 'boolean')) return new Fail("/removable", "expected boolean")
+  }
   return v
 }
 

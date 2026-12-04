@@ -225,13 +225,20 @@ impl Machine for Host {
             }
             Call::HarnessesRefresh(_) => self.refresh(from),
             Call::HarnessesAvailable(_) => Self::available(world, from),
-            Call::HarnessesAdd(asked) => self.ask_change(
-                from,
-                HarnessChange::Add {
-                    id: asked.id,
-                    force: asked.force,
-                },
-            ),
+            Call::HarnessesAdd(asked) => {
+                let change = match asked.command {
+                    Some(command) => HarnessChange::Define {
+                        id: asked.id,
+                        command,
+                        force: asked.force,
+                    },
+                    None => HarnessChange::Add {
+                        id: asked.id,
+                        force: asked.force,
+                    },
+                };
+                self.ask_change(from, change);
+            }
             Call::HarnessesRemove(asked) => {
                 self.ask_change(from, HarnessChange::Remove { id: asked.id });
             }

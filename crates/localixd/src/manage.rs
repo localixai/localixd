@@ -1,7 +1,8 @@
 //! A client's change of the harnesses (`_ai.localix/harnesses/add`, `harnesses/remove`) and the
-//! registry's agents (`harnesses/available`), made as `localixd harness` makes them (`added`). An
-//! add's step is told to every client as the warm-up's are (`harnesses/preparing`); the core then
-//! checks the machine again, which finds what was added or taken away.
+//! registry's agents (`harnesses/available`), made as `localixd harness` makes them (`added`), or
+//! in `harnesses.toml` for a harness added by its command (`defined`). A registry add's step is
+//! told to every client as the warm-up's are (`harnesses/preparing`); the core then checks the
+//! machine again, which finds what was added or taken away.
 
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use localixd_core::{ChangeFailure, HarnessChange};
 use crate::adapters::Mailbox;
 use crate::added::{self, AddError};
 use crate::catalog::Catalog;
+use crate::defined;
 use crate::install::Limits;
 use crate::progress::Progress;
 use crate::warm::report::Report;
@@ -44,12 +46,14 @@ pub async fn change(
             report.finish().await;
             added.map(|added| added.notes).map_err(failure)
         }
+        HarnessChange::Define { id, command, force } => {
+            defined::define(catalog.home(), catalog.env(), &id, &command, force).await
+        }
         HarnessChange::Remove { id } => {
             let home = catalog.home().to_owned();
-            let removed =
-                tokio::task::spawn_blocking(move || added::remove(&home, id.as_str())).await;
+            let removed = tokio::task::spawn_blocking(move || defined::remove(&home, &id)).await;
             match removed {
-                Ok(removed) => removed.map(|_| Vec::new()).map_err(failure),
+                Ok(removed) => removed.map(|()| Vec::new()),
                 Err(panicked) => Err(ChangeFailure::Failed(panicked.to_string())),
             }
         }
@@ -70,7 +74,7 @@ pub async fn agents(catalog: Option<Arc<Catalog>>) -> Result<Vec<RegistryAgent>,
 }
 
 /// An add or a remove that failed, as the core reads it: refused as asked, or failed trying.
-fn failure(error: AddError) -> ChangeFailure {
+pub(crate) fn failure(error: AddError) -> ChangeFailure {
     match error {
         AddError::Refused(why) => ChangeFailure::Refused(why),
         error @ (AddError::Boot(_)

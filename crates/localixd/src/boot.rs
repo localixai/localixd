@@ -304,10 +304,15 @@ pub(crate) fn entry(resolved: &ResolvedHarness) -> HarnessEntry {
     }
 }
 
-/// What decided the harness's state, as `_ai.localix/harnesses/list` tells it.
+/// What decided the harness's state, and whether `harnesses/remove` takes it away, as
+/// `_ai.localix/harnesses/list` tells it.
 fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
+    let removable = resolved.removable;
     let Some(checked) = &resolved.checked else {
-        return localixd_core::Checked::default();
+        return localixd_core::Checked {
+            removable,
+            ..localixd_core::Checked::default()
+        };
     };
     localixd_core::Checked {
         command: Some(checked.command.clone()),
@@ -316,6 +321,7 @@ fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
         install: checked.install.clone().map(String::from),
         upgrade: checked.upgrade.clone().map(String::from),
         url: checked.url.clone().map(String::from),
+        removable,
     }
 }
 

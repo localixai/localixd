@@ -14,6 +14,7 @@ pub mod bridge;
 pub mod catalog;
 pub mod check;
 pub mod cli;
+pub mod defined;
 pub mod devices;
 pub mod devices_command;
 pub mod files;

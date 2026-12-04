@@ -93,6 +93,14 @@ fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
         "^[a-z0-9][a-z0-9_-]{0,63}$" => id(rng, b"abc0_-"),
         "^[a-z][a-z0-9-]*$" => id(rng, b"abc0-"),
         "^[a-z][a-z0-9_]*$" => id(rng, b"abc0_"),
+        "^[A-Z_][A-Z0-9_]*$" => {
+            let length = rng.between(0, 12);
+            format!(
+                "{}{}",
+                char::from(*rng.pick(b"AZ_")),
+                text(rng, b"AZ09_", length)
+            )
+        }
         _ if node.get("format").and_then(Value::as_str) == Some("date-time") => timestamp(rng),
         _ if node.get("format").and_then(Value::as_str) == Some("date") => {
             timestamp(rng).chars().take(10).collect()
@@ -274,10 +282,21 @@ fn object_value(doc: &Value, node: &Value, rng: &mut Rng) -> Value {
         {
             out.insert((*name).to_owned(), valid(doc, extra, rng));
         }
-        // An open record (`_meta`, an update): a key or two of its own.
+        // An open record (`_meta`, an update, a harness's variables): a key or two of its own,
+        // each one its `propertyNames` takes.
         if required.is_empty() && properties.is_empty() {
             for n in 0..rng.between(0, 2) {
-                out.insert(format!("key{n}"), valid(doc, extra, rng));
+                let key = match node
+                    .get("propertyNames")
+                    .and_then(|names| names.get("pattern"))
+                {
+                    Some(_) => valid(doc, &node["propertyNames"], rng)
+                        .as_str()
+                        .unwrap()
+                        .to_owned(),
+                    None => format!("key{n}"),
+                };
+                out.insert(key, valid(doc, extra, rng));
             }
         }
     }

@@ -299,11 +299,11 @@ export interface AgentRequests {
    */
   "_ai.localix/harnesses/available": { params?: T.HarnessesAvailableParams; result: T.HarnessesAvailableResult };
   /**
-   * Adds one of the registry's agents, as `localixd harness add` does, then checks every harness again. It waits its turn among the checks; its step is told as `_ai.localix/harnesses/preparing` (`install`).
+   * Adds one of the registry's agents, as `localixd harness add` does, or, with `command`, any ACP agent by its command, written into the person's `harnesses.toml` as a whole entry; then checks every harness again. It waits its turn among the checks; a registry agent's step is told as `_ai.localix/harnesses/preparing` (`install`).
    */
   "_ai.localix/harnesses/add": { params: T.HarnessesAddParams; result: T.HarnessesAddResult };
   /**
-   * Takes away an agent added from the registry, its builds with it, then checks every harness again.
+   * Takes away a harness whose `removable` is true: a whole entry of `harnesses.toml` is taken out of the file, an agent added from the registry with its builds; then checks every harness again.
    */
   "_ai.localix/harnesses/remove": { params: T.HarnessesRemoveParams; result: T.HarnessesRemoveResult };
   /**

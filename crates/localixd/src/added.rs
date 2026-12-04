@@ -119,7 +119,11 @@ fn agents(home: &Path) -> PathBuf {
     home.join("agents")
 }
 
-fn read_installed(home: &Path) -> Result<Installed, AddError> {
+/// `harnesses.installed.json`, the agents added from the registry; none when it is absent.
+///
+/// # Errors
+/// [`AddError::Installed`] when it cannot be read or does not parse.
+pub(crate) fn read_installed(home: &Path) -> Result<Installed, AddError> {
     let path = installed_path(home);
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,

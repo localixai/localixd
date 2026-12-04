@@ -3,4 +3,4 @@
 {"dir":"to-daemon","msg":{"id":2,"jsonrpc":"2.0","method":"_ai.localix/machine/info","params":{}}}
 {"dir":"from-daemon","msg":{"id":2,"jsonrpc":"2.0","result":{"arch":"<noise>","cpus":"<noise>","daemon":{"startedAt":"<noise>","uptimeSeconds":"<noise>","version":"0.4.0"},"hostname":"<noise>","kernel":"<noise>","memory":"<noise>","name":"<noise>","os":"<noise>","osName":"<noise>"}}}
 {"dir":"to-daemon","msg":{"id":3,"jsonrpc":"2.0","method":"_ai.localix/harnesses/list","params":{}}}
-{"dir":"from-daemon","msg":{"id":3,"jsonrpc":"2.0","result":{"harnesses":[{"id":"fake","name":"Fake","source":"config","state":"ready"}]}}}
+{"dir":"from-daemon","msg":{"id":3,"jsonrpc":"2.0","result":{"harnesses":[{"id":"fake","name":"Fake","removable":true,"source":"config","state":"ready"}]}}}

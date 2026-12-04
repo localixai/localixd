@@ -6,6 +6,19 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- A client adds any ACP agent by its command, even one the registry does not list:
+  `_ai.localix/harnesses/add` takes an optional `command` (`name`, `argv`, `env`), with `id` the
+  new harness's. The daemon writes it into `harnesses.toml` as a whole entry, after the person's
+  other entries and with every comment kept, its command as the one it `requires`, so one not on
+  PATH reads `missing` (and `notes` says so). An id another source or entry gives is refused
+  (`-32602`); `force` replaces only a whole entry of `harnesses.toml`. `harnesses/remove` takes
+  such an entry out of the file again; an `extends` or `disabled` entry is refused.
+- `removable` in a harness's detail (`harnesses/list`, `refresh`, `changed`, the answers of
+  `add` and `remove`): `true` for one `harnesses/remove` takes away (added from the registry, or
+  a whole entry of `harnesses.toml`), absent otherwise.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

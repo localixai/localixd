@@ -15,7 +15,7 @@ use super::add::registry;
 /// Far longer than an answer takes: a failure is a missing answer, never a slow machine.
 const WITHIN: Duration = Duration::from_secs(60);
 
-struct Client {
+pub(super) struct Client {
     _daemon: Child,
     input: ChildStdin,
     output: Lines<BufReader<ChildStdout>>,
@@ -24,7 +24,10 @@ struct Client {
 }
 
 impl Client {
-    async fn start(home: &Path, env: &std::collections::BTreeMap<String, String>) -> Self {
+    pub(super) async fn start(
+        home: &Path,
+        env: &std::collections::BTreeMap<String, String>,
+    ) -> Self {
         let mut daemon = Command::new(env!("CARGO_BIN_EXE_localixd"));
         daemon
             .args(["acp", "--embedded"])
@@ -49,7 +52,7 @@ impl Client {
     }
 
     /// `method`'s answer, whole: its `result` or its `error`.
-    async fn call(&mut self, method: &str, params: Value) -> Value {
+    pub(super) async fn call(&mut self, method: &str, params: Value) -> Value {
         self.next += 1;
         let id = self.next;
         let request = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
@@ -93,7 +96,7 @@ impl Client {
     }
 }
 
-fn ids(harnesses: &Value) -> Vec<String> {
+pub(super) fn ids(harnesses: &Value) -> Vec<String> {
     (harnesses.as_array().unwrap().iter())
         .map(|harness| harness["id"].as_str().unwrap().to_owned())
         .collect()

@@ -8274,6 +8274,8 @@ export type HarnessDetail = {
   upgrade?: string;
   url?: string;
   authMethods?: HarnessAuthMethod[];
+  /** `true` when `_ai.localix/harnesses/remove` takes it away: one added from the registry, or a whole entry of `harnesses.toml`; absent otherwise. */
+  removable?: boolean;
   [key: string]: unknown;
 };
 
@@ -8364,8 +8366,22 @@ export type RegistryAgent = {
 };
 
 export type HarnessesAddParams = {
+  /** The agent's id in the registry; with `command`, the new harness's id. */
   id: string;
+  /** Installs it again when it is added already; with `command`, replaces the whole entry of `harnesses.toml` with this id. */
   force?: boolean;
+  /** A harness of the client's own, run by its command: written into `harnesses.toml` as a whole entry; the registry is not read. */
+  command?: {
+    /** What to call it. */
+    name: string;
+    /** Its literal argv, never a shell: the command first, an absolute path or a bare name looked up on `PATH`, never a relative path. */
+    argv: [string, ...string[]];
+    /** Variables set for it, beside the base set every harness gets. */
+    env?: {
+      [key: string]: string;
+    };
+    [key: string]: unknown;
+  };
   _meta?: {
     [key: string]: unknown;
   };
