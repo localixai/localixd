@@ -87,7 +87,10 @@ for arg in "$@"; do
   esac
 done
 
-[ "$(id -u)" != 0 ] || fail "run this as yourself, not as root"
+# Root installs for root, not for the person who typed sudo, so it is refused; except on Android,
+# where a Linux distribution runs under proot as a root that is only the app's own user.
+android() { [ -n "${ANDROID_ROOT:-}" ] || [ -e /system/build.prop ]; }
+[ "$(id -u)" != 0 ] || android || fail "run this as yourself, not as root"
 [ -n "${HOME:-}" ] || fail "HOME is not set"
 command -v ssh-keygen >/dev/null 2>&1 || fail "ssh-keygen (OpenSSH) is needed to check the release"
 command -v gzip >/dev/null 2>&1 || fail "gzip is needed to unpack the release"

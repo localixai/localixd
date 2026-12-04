@@ -110,6 +110,20 @@ fn a_plain_word_needs_its_makers_folder_a_folder_of_the_bare_word_is_not_one() {
 }
 
 #[test]
+fn an_entry_of_the_daemons_own_list_is_found_by_its_name_alone() {
+    let own = localixd_registry::extra::built_in();
+    let id = own[0].id.clone();
+    let spec = || vec![("/home/me/.local/bin/llx".to_owned(), text("build"))];
+    assert_eq!(
+        found(&own, spec(), "/home/me/.local/bin"),
+        vec![(argv(&["/home/me/.local/bin/llx", "acp"]), How::Binary)],
+        "{id}: a short, plain name in a shared folder"
+    );
+    let stranger = build("./llx", "someone-elses");
+    assert_eq!(found(&[stranger], spec(), "/home/me/.local/bin"), vec![]);
+}
+
+#[test]
 fn two_entries_that_would_run_the_same_argv_are_one_the_first_id_kept() {
     let mut tree = Tree::new(
         vec![("/opt/bin/example-agent".to_owned(), text("build"))],

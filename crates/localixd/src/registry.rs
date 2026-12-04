@@ -129,7 +129,7 @@ async fn registry_bytes(source: &Source) -> Result<Vec<u8>, RegistryError> {
     Ok(bytes)
 }
 
-/// The registry's entries, fetched now.
+/// The registry's entries, fetched now, with the built-in ones it does not list yet.
 ///
 /// # Errors
 /// [`RegistryError`] when it cannot be fetched or read.
@@ -137,7 +137,9 @@ pub async fn fetch(source: &Source) -> Result<localixd_registry::Parsed, Registr
     let bytes = registry_bytes(source).await?;
     let json: serde_json::Value = serde_json::from_slice(&bytes)
         .map_err(|_bad| RegistryError::NotJson(source.url.clone()))?;
-    Ok(localixd_registry::parse_registry(&json)?)
+    let parsed = localixd_registry::parse_registry(&json)?;
+    let extra = localixd_registry::extra::built_in();
+    Ok(localixd_registry::extra::enriched(parsed, extra))
 }
 
 /// The cache in `home`, or none when there is none, it is damaged or oversized.

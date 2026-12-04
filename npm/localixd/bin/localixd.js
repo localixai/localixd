@@ -22,9 +22,14 @@ function fail(message) {
   process.exit(1)
 }
 
-const system = `${process.platform}-${process.arch}`
+// Android runs the Linux executable: it is static, so it needs nothing of the system's own C
+// library. Node names Android `android` (Termux's node, also when a distribution under proot
+// runs it), and the Linux packages list it in `os` so npm installs them there.
+const platform = process.platform === 'android' ? 'linux' : process.platform
+const system = `${platform}-${process.arch}`
 if (!BUILT.includes(system)) {
-  fail(`${system} is not supported: macOS and Linux on arm64 or x64 are`)
+  const named = `${process.platform}-${process.arch}`
+  fail(`${named} is not supported: macOS, Linux and Android on arm64 or x64 are`)
 }
 
 const name = `@localix-ai/localixd-${system}`

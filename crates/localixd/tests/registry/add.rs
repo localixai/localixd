@@ -2,6 +2,7 @@
 //! (`LOCALIXD_REGISTRY_URL=file://…`), as the Bun daemon's `harness-registry.ts` says them.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
@@ -107,10 +108,21 @@ async fn adds_an_npm_agent_as_data_says_what_it_did_and_takes_it_away() {
         (0o600, 0o600)
     );
     let listed = available(&home, &env).await.unwrap();
+    // The built-in entries the registry does not list follow its own.
+    let mut extra = String::new();
+    for entry in localixd_registry::extra::built_in() {
+        let (id, name, version) = (entry.id, entry.name, entry.version);
+        let version = version.as_str();
+        writeln!(
+            extra,
+            "{id:24} {name:24} {version:12} build, SHA-256 checked"
+        )
+        .unwrap();
+    }
     assert_eq!(
         listed,
         format!(
-            "{:24} {:24} {:12} npm package, SHA-512 checked, run with node (added)\n",
+            "{:24} {:24} {:12} npm package, SHA-512 checked, run with node (added)\n{extra}",
             "example-agent", "Example Agent", "2.12.1"
         )
     );

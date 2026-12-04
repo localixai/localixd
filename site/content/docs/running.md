@@ -13,15 +13,18 @@ tmux new -d -s localixd localixd serve
 ```
 
 To build it yourself instead, see the [README](https://github.com/localixai/localixd/blob/main/README.md#building-from-source). The daemon is one static executable for macOS and
-Linux, arm64 and x86_64, on glibc or musl.
+Linux, arm64 and x86_64, on glibc or musl; Android runs the Linux one, in Termux or in a Linux
+distribution under proot.
 
 With Node 18 or newer, `npx localixd <command>` runs it and `npm i -g localixd` installs it.
 The package `localixd` is a small launcher; npm adds the one platform package that fits
 (`@localix-ai/localixd-<os>-<arch>`), which holds the release's signed executable, and runs no
-install script.
+install script. On Android, where Node names the system `android` (Termux's Node, also when a
+distribution under proot runs it), the Linux package fits and the launcher runs it.
 
 `install.sh` is POSIX sh with no sudo; it needs `curl` or `wget`, `gzip` and `ssh-keygen`. It
-reads `https://dl.localix.ai/localixd/latest` for the version (or takes `--version=<version>`,
+installs for the user who runs it, so it refuses root, except on Android: a distribution under
+proot runs as a root that is only the app's own user. It reads `https://dl.localix.ai/localixd/latest` for the version (or takes `--version=<version>`,
 `LOCALIXD_VERSION`), downloads that version's `SHA256SUMS` and `SHA256SUMS.sig` and checks the
 signature against the release key written in the script (`ssh-keygen -Y verify`, namespace
 `localixd-release`). It then downloads this system's `localixd-<version>-<os>-<arch>.gz`, checks

@@ -18,6 +18,15 @@ see a harness only as an id, a name and an icon
 | this machine | a registry agent already on PATH, found at start from `registry.cache.json`, with no download and no network; an adapter the daemon installed for an agent on PATH (below) is found so | `detected`           |
 | the person   | an entry of `harnesses.toml`                                                                                 | `config`             |
 
+The registry the daemon reads also holds a few entries of its own, in the registry's form
+(`crates/registry/data/extra.json`): agents submitted to the registry and not listed by it yet
+(today `localix-cli`). Each is added after the registry's entries when the fetched registry has
+no entry of its id, so it is listed, added and checked against its SHA-256 like any other, and
+the registry's own entry replaces it once the registry takes it. A build of one of these ids
+already on PATH is found by its command's name alone: elsewhere a name under four characters, or
+one plain word outside its maker's folder, is not taken as an agent, since it could be any
+program's (the daemon starts what it finds, to learn what it offers).
+
 The three are merged by id in that order: an installed harness, then one detected, then the
 person's entry, each later one over the earlier. A harness that is none of these is unknown, and a
 client that asks for it is refused (`-32602`, `no such harness`).
@@ -38,6 +47,13 @@ knows which from one list of data (`crates/registry/data/adapters.json`: today `
    another version than the registry's (an upgrade). Where npm's global folder cannot be written,
    it installs into `~/.localixd/npm`;
 3. checks the harnesses and tells every client what changed (`_ai.localix/harnesses/changed`).
+
+An adapter runs the agent the person installed and signed in to. The list gives each adapter
+`bind`, the variable that names the agent's command as found on PATH (`CLAUDE_CODE_EXECUTABLE`
+for `claude-acp`, `CODEX_PATH` for `codex-acp`), as its `bind` (below) unless its definition
+binds its own; without the agent on PATH the harness reads `missing`. Left to itself, an adapter
+would run its own copy of its agent, a build per platform npm installs beside it: npm on Android
+installs none (Node names the system `android`), so there it would have nothing to start.
 
 npm is the person's own; with none on PATH, the daemon downloads the newest long-term-support
 Node.js from `https://nodejs.org/dist` (or `LOCALIXD_NODE_DIST`), checks it against the release's

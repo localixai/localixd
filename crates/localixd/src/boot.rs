@@ -219,8 +219,9 @@ pub async fn harnesses_with(
     // Found already installed here, from the registry's cache and with no network, each with
     // the registry's icon.
     let detected = crate::registry::detected_at_start(home, env).await;
-    // Each known adapter's `limits` and `subagents`, from the built-in data (D1), where its
-    // definition has none; the person's entries come after and may change them.
+    // Each known adapter's `limits`, `subagents` and the agent it runs (`bind`), from the built-in
+    // data (D1), where its definition has none; the person's entries come after and may change
+    // them.
     let adapters = localixd_registry::adapters::built_in();
     let installed = localixd_registry::adapters::ruled(&adapters, installed.definitions());
     let detected = localixd_registry::adapters::ruled(&adapters, &detected);

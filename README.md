@@ -39,7 +39,7 @@
 
 ## Quick start
 
-**1. Install** on macOS or Linux:
+**1. Install** on macOS, Linux or Android (Termux, or a distribution under proot):
 
 ```sh
 curl -fsSL https://dl.localix.ai/install.sh | sh

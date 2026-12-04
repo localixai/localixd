@@ -37,17 +37,19 @@ pub(crate) fn makers_folder(word: &str, folders: &[&str]) -> bool {
 }
 
 /// The first command on PATH that is the build whose command is `cmd`: an executable file of
-/// that name, outside the daemon's home, its name enough or its folders the maker's. The
-/// commands of the name are asked in order: an earlier one not answered yet holds back the
-/// answer, as the first match must win.
+/// that name, outside the daemon's home, its name enough or its folders the maker's. A `vouched`
+/// entry (the daemon's own list, [`crate::extra`]) is its name alone: its makers are known, so a
+/// short or plain name in any folder is theirs. The commands of the name are asked in order: an
+/// earlier one not answered yet holds back the answer, as the first match must win.
 pub(crate) fn binary_command<'c>(
     cmd: &str,
+    vouched: bool,
     names: &BTreeMap<&str, Vec<&'c PathCommand>>,
     excluded: &[String],
     look: &mut Look<'_>,
 ) -> Result<Option<&'c PathCommand>, Pending> {
     let name = basename(cmd);
-    if js_length(name) < SHORTEST_NAME {
+    if !vouched && js_length(name) < SHORTEST_NAME {
         return Ok(None);
     }
     for command in names.get(name).into_iter().flatten() {
@@ -62,7 +64,7 @@ pub(crate) fn binary_command<'c>(
         {
             continue;
         }
-        if plain_word(name) && !makers_folder(name, &[&command.dir, dirname(real)]) {
+        if !vouched && plain_word(name) && !makers_folder(name, &[&command.dir, dirname(real)]) {
             continue;
         }
         return Ok(Some(command));

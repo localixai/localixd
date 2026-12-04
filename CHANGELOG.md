@@ -6,6 +6,27 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- Android, in Termux or in a Linux distribution under proot. `npm i -g localixd` installs there
+  and runs the Linux executable (the Linux platform packages list `android` in `os`, and the
+  launcher takes Node's `android` for Linux). `install.sh` installs as root there, where proot's
+  root is only the app's own user; elsewhere it still refuses root.
+
+- Localix CLI (`localix-cli`, the command `llx`) in the registry the daemon reads, until the ACP
+  registry lists it: `localixd harness add localix-cli` and `_ai.localix/harnesses/add` install
+  its release build checked against its SHA-256, as for any registry agent, and an `llx` already
+  on PATH is found as it (its short name is taken for the daemon's own entries alone). The
+  registry's own entry replaces it once the registry has one.
+
+### Changed
+
+- An adapter runs the agent the person installed and signed in to, on every system: `claude-acp`
+  is given `CLAUDE_CODE_EXECUTABLE` (the path of `claude` on PATH) and `codex-acp` `CODEX_PATH`
+  (of `codex`), unless the person's `harnesses.toml` binds its own. Before, each ran its own copy
+  of the agent, which npm does not install on Android, so there Claude's adapter answered every
+  new session `-32603 Internal error`. Without the agent on PATH the adapter now reads `missing`.
+
 ### Fixed
 
 - `localixd harness remove <id>` takes out an agent a client added by its command: the whole entry

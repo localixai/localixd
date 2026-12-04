@@ -14,7 +14,7 @@
     "directory": "npm/platform"
   },
   "os": [
-    "@OS@"
+    @OSES@
   ],
   "cpu": [
     "@CPU@"

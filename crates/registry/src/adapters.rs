@@ -11,10 +11,15 @@
 //! registry does not say either: its `limits` (where it says its plan's usage, S8) and its
 //! `subagents`. [`ruled`] gives them to the installed or found definition of that id when the
 //! definition has none of its own; a person's `harnesses.toml` still changes or replaces them.
+//!
+//! It also gives an adapter's `bind`: the variable that points the adapter at the agent the person
+//! installed and signed in to, which the adapter runs in place of its own copy. That copy is a
+//! build per platform npm installs beside it, and on Android npm installs none (Node names the
+//! system `android`, which no build names), so an adapter left to it has nothing to start there.
 
 use std::collections::BTreeMap;
 
-use localixd_harness::definition::HarnessDefinition;
+use localixd_harness::definition::{EnvName, Filled, HarnessDefinition};
 use localixd_harness::rules::{LimitRules, SubagentRules};
 use serde::Deserialize;
 
@@ -39,10 +44,14 @@ pub struct Adapter {
     /// How it marks its subagents' work, when it runs them in its session.
     #[serde(default)]
     pub subagents: Option<SubagentRules>,
+    /// The variables that get the path of a command on PATH: the agent the person installed,
+    /// which the adapter runs in place of its own copy.
+    #[serde(default)]
+    pub bind: Option<BTreeMap<EnvName, Filled>>,
 }
 
-/// `definitions`, each given the `limits` and `subagents` of the adapter of its id in `adapters`
-/// where it has none of its own.
+/// `definitions`, each given the `limits`, `subagents` and `bind` of the adapter of its id in
+/// `adapters` where it has none of its own.
 #[must_use]
 pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<HarnessDefinition> {
     definitions
@@ -56,6 +65,9 @@ pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<Har
                 }
                 if definition.subagents.is_none() {
                     definition.subagents.clone_from(&adapter.subagents);
+                }
+                if definition.bind.is_none() {
+                    definition.bind.clone_from(&adapter.bind);
                 }
             }
             definition
@@ -181,6 +193,9 @@ mod tests {
             list.iter().filter(|a| a.subagents.is_some()).count(),
             marked
         );
+        let bound = BUILT_IN.matches("\"bind\"").count();
+        assert_ne!(bound, 0);
+        assert_eq!(list.iter().filter(|a| a.bind.is_some()).count(), bound);
     }
 
     #[test]
@@ -208,6 +223,30 @@ mod tests {
             ruled[1].subagents.is_some(),
             "what it does not say is given"
         );
+        assert_eq!(ruled[2], given[2]);
+    }
+
+    #[test]
+    fn an_adapter_is_bound_to_the_persons_agent_unless_its_definition_binds() {
+        let definition = |id: &str, bind: Option<serde_json::Value>| {
+            let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });
+            if let Some(bind) = bind {
+                value["bind"] = bind;
+            }
+            serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
+        };
+        let given = [
+            definition("claude-acp", None),
+            definition("claude-acp", Some(serde_json::json!({ "OWN": "own" }))),
+            definition("someone-else", None),
+        ];
+        let ruled = super::ruled(&built_in(), &given);
+        let bound = serde_json::to_value(&ruled[0].bind).unwrap();
+        assert_eq!(
+            bound,
+            serde_json::json!({ "CLAUDE_CODE_EXECUTABLE": "claude" })
+        );
+        assert_eq!(ruled[1].bind, given[1].bind, "its own are kept");
         assert_eq!(ruled[2], given[2]);
     }
 

@@ -77,6 +77,8 @@ struct Index<'c> {
     commands: &'c [PathCommand],
     packages: BTreeMap<String, Vec<PackageCommand<'c>>>,
     names: BTreeMap<&'c str, Vec<&'c PathCommand>>,
+    /// The ids of the daemon's own entries, whose builds are found by name alone.
+    vouched: Vec<String>,
 }
 
 /// The definition of a found agent: the command where it was found (a link stays a link, so an
@@ -126,7 +128,10 @@ fn detect_one(
     let Some(target) = entry.binary_for(machine.platform) else {
         return Ok(None);
     };
-    let Some(command) = binary_command(&target.cmd, &index.names, &machine.excluded, look)? else {
+    let vouched = index.vouched.contains(&entry.id);
+    let names = &index.names;
+    let Some(command) = binary_command(&target.cmd, vouched, names, &machine.excluded, look)?
+    else {
         return Ok(None);
     };
     Ok(found(
@@ -185,6 +190,10 @@ pub fn detect(entries: &[Entry], machine: &DetectMachine, snapshot: &Snapshot) -
         commands: &commands,
         packages,
         names: by_name(&commands),
+        vouched: crate::extra::built_in()
+            .into_iter()
+            .map(|entry| entry.id)
+            .collect(),
     };
     let mut found = Vec::new();
     for entry in entries {

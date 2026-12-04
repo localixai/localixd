@@ -67,14 +67,21 @@ for system in $systems; do
   verified "localixd-$version-$system.gz"
 done
 
-# A package folder from its template: the placeholders filled in, nothing of them left.
+# A package folder from its template: the placeholders filled in, nothing of them left. The
+# systems npm installs a package on (`os`) are its own, and for Linux Android as well: the Linux
+# executable is static and runs there, where Node names the system `android`.
 from_template() {
   template=$1 stage=$2 os=$3 cpu=$4
+  case "$os" in
+    linux) oses='"linux", "android"' ;;
+    *) oses="\"$os\"" ;;
+  esac
   mkdir -p "$stage"
   for file in package.json README.md; do
-    sed -e "s/@VERSION@/$version/g" -e "s/@OS@/$os/g" -e "s/@CPU@/$cpu/g" \
+    sed -e "s/@VERSION@/$version/g" -e "s/@OSES@/$oses/g" -e "s/@OS@/$os/g" -e "s/@CPU@/$cpu/g" \
       "$root/npm/$template/$file" >"$stage/$file"
-    ! grep -q '@VERSION@\|@OS@\|@CPU@' "$stage/$file" || fail "$template/$file keeps a placeholder"
+    ! grep -q '@VERSION@\|@OSES@\|@OS@\|@CPU@' "$stage/$file" ||
+      fail "$template/$file keeps a placeholder"
   done
   cp "$root/LICENSE" "$stage/LICENSE"
 }

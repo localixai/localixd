@@ -3,6 +3,7 @@
     "harness": "claude-acp",
     "command": "claude",
     "package": "@agentclientprotocol/claude-agent-acp",
+    "bind": { "CLAUDE_CODE_EXECUTABLE": "claude" },
     "limits": {
       "at": ["_meta", "_claude/rateLimit"],
       "each": ["unifiedWindows"],
@@ -30,6 +31,7 @@
     "harness": "codex-acp",
     "command": "codex",
     "package": "@agentclientprotocol/codex-acp",
+    "bind": { "CODEX_PATH": "codex" },
     "limits": {
       "at": ["result"],
       "each": ["rateLimits"],
