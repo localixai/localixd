@@ -6,7 +6,7 @@ use localixd_contracts::ext::usage::{
     HarnessUsage, UsageChanged, UsageReason, UsageState, UsageWindow,
 };
 use localixd_contracts::ids::HarnessId;
-use localixd_contracts::time::{Now, Timestamp};
+use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::Count;
 
 use super::Usage;
@@ -23,7 +23,7 @@ pub(super) fn may_see(grant: &DeviceGrant, harness: &HarnessId) -> bool {
 }
 
 /// Whether a window has reset by `wall_ms`: its figure says nothing any more.
-fn past_reset(windows: &[UsageWindow], wall_ms: u64) -> bool {
+pub(super) fn past_reset(windows: &[UsageWindow], wall_ms: u64) -> bool {
     windows.iter().any(|window| {
         window
             .resets_at
@@ -33,34 +33,29 @@ fn past_reset(windows: &[UsageWindow], wall_ms: u64) -> bool {
     })
 }
 
-/// The wall clock's milliseconds at the core's moment `at`.
-fn wall_ms_at(world: &World, at: Now) -> u64 {
-    let zero = world.wall_millis().saturating_sub(world.now().as_millis());
-    zero.saturating_add(at.as_millis())
-}
-
 impl Usage {
     /// The harness's figure as sent now: `ok` with what it last said (no window before it says
     /// one), or `unavailable`, `not-supported` without `limits`; none past the year 9999, which
     /// the wire cannot write.
     pub(super) fn view(&self, world: &World, harness: &HarnessId) -> Option<HarnessUsage> {
-        let now = world.now();
+        let wall = world.wall_millis();
         let entry = self.entry(harness);
-        let checked = entry.and_then(|entry| entry.said).unwrap_or(now);
+        let checked = entry.and_then(|entry| entry.said).unwrap_or(wall);
         let windows = entry.map_or_else(Vec::new, |entry| entry.windows.clone());
         let (state, reason) = if self.covers(harness) {
             (UsageState::Ok, None)
         } else {
             (UsageState::Unavailable, Some(UsageReason::NotSupported))
         };
-        let age = now.as_millis().saturating_sub(checked.as_millis());
+        // A figure kept by an earlier run is as old as it is; one from a clock set back, none.
+        let age = wall.saturating_sub(checked);
         Some(HarnessUsage {
             harness: harness.clone(),
             state,
             reason,
-            stale: past_reset(&windows, world.wall_millis()),
+            stale: past_reset(&windows, wall),
             windows,
-            checked_at: Timestamp::from_unix_millis(wall_ms_at(world, checked))?,
+            checked_at: Timestamp::from_unix_millis(checked)?,
             age_ms: Count::new(age).ok()?,
         })
     }

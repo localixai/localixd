@@ -6,6 +6,24 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- Usage out of the box: the adapters of Claude Code and Codex have their `limits` built in
+  (`crates/registry/data/adapters.json`), and Claude Code's adapter its `subagents`, given to the
+  installed or found harness of that id when its definition has none; `harnesses.toml` still
+  changes or replaces them.
+- `limits` reads a word that holds many windows keyed by name: `each` (a path to that object)
+  instead of `window`. Current Claude Code sends each window's percent only inside
+  `unifiedWindows`, which the one-window form never read, so its Usage stayed empty.
+- `limits.ask`: a harness's own program asked over stdio for its usage (a literal argv, JSON-RPC
+  calls as data, the last answer's `result` read by the same paths), for an adapter that passes
+  no figures on. Codex is asked with `codex app-server`'s `account/rateLimits/read`. A program
+  runs only on `usage/refresh`, or on `usage/list` and `usage/watch` when the figure is missing,
+  past a reset or older than five minutes, one at a time per harness, with the base environment,
+  in its own process group, bounded and within 20 seconds; watchers hear the answer.
+- Each harness's last plan windows are kept in `daemon.db` and listed at once after a restart,
+  with their age (`checkedAt`, `ageMs`), `stale` past a reset.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

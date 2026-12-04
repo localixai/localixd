@@ -162,6 +162,8 @@ fn adapter() -> Adapter {
         harness: "example-acp".to_owned(),
         command: "example".to_owned(),
         package: "@example/agent".to_owned(),
+        limits: None,
+        subagents: None,
     }
 }
 

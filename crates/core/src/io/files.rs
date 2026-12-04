@@ -1,8 +1,9 @@
 //! Bounded reads the core asks for and their answers: a session's folder, a session file's print,
-//! and the files family's calls; `localixd-fs` reads and `localixd-files` decides.
+//! the files family's calls and a harness's program asked for its usage; `localixd-fs` reads and `localixd-files` decides.
 
 use localixd_contracts::ext::manage::RegistryAgent;
 
+use super::ask::{Ask, AskFailure};
 use super::files_call::{FilesCall, FilesDone, FilesFailure};
 use super::harness_change::{ChangeFailure, HarnessChange};
 use super::machine_facts::MachineFacts;
@@ -36,6 +37,9 @@ pub enum ReadCall {
     /// Every agent the ACP registry lists, fetched now, as this machine would take each
     /// (`_ai.localix/harnesses/available`).
     RegistryAgents,
+    /// A harness's own program asked for its usage over stdio (its `limits`' `ask`, S8), within
+    /// a deadline the shell keeps (S6).
+    Ask(Box<Ask>),
 }
 
 /// A read's answer.
@@ -58,6 +62,8 @@ pub enum ReadAnswer {
     HarnessChanged(Result<Vec<String>, ChangeFailure>),
     /// What a [`ReadCall::RegistryAgents`] found, or why the registry could not be read.
     RegistryAgents(Result<Vec<RegistryAgent>, String>),
+    /// What a [`ReadCall::Ask`]'s program answered last: its `result`; or why there was none.
+    Asked(Result<serde_json::Value, AskFailure>),
 }
 
 /// Which file a path is and how it ends: two prints differ when the file was replaced (another

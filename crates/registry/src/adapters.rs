@@ -6,9 +6,16 @@
 //! own instructions install it: its npm package, globally, at the version the registry lists
 //! ([`spec`]). Detection then finds it on PATH as the registry's entry, so a person who has the
 //! agent starts with its harness ready.
+//!
+//! An adapter's entry also carries what the daemon reads of that harness by path, which the
+//! registry does not say either: its `limits` (where it says its plan's usage, S8) and its
+//! `subagents`. [`ruled`] gives them to the installed or found definition of that id when the
+//! definition has none of its own; a person's `harnesses.toml` still changes or replaces them.
 
 use std::collections::BTreeMap;
 
+use localixd_harness::definition::HarnessDefinition;
+use localixd_harness::rules::{LimitRules, SubagentRules};
 use serde::Deserialize;
 
 use crate::entry::Entry;
@@ -26,6 +33,34 @@ pub struct Adapter {
     pub command: String,
     /// The adapter's npm package, unversioned (`@scope/name` or `name`).
     pub package: String,
+    /// Where it says its plan's usage, when it does.
+    #[serde(default)]
+    pub limits: Option<LimitRules>,
+    /// How it marks its subagents' work, when it runs them in its session.
+    #[serde(default)]
+    pub subagents: Option<SubagentRules>,
+}
+
+/// `definitions`, each given the `limits` and `subagents` of the adapter of its id in `adapters`
+/// where it has none of its own.
+#[must_use]
+pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<HarnessDefinition> {
+    definitions
+        .iter()
+        .map(|definition| {
+            let mut definition = definition.clone();
+            let id = definition.id.as_str();
+            if let Some(adapter) = adapters.iter().find(|adapter| adapter.harness == id) {
+                if definition.limits.is_none() {
+                    definition.limits.clone_from(&adapter.limits);
+                }
+                if definition.subagents.is_none() {
+                    definition.subagents.clone_from(&adapter.subagents);
+                }
+            }
+            definition
+        })
+        .collect()
 }
 
 /// The built-in list; a damaged one is no list (its test keeps it whole).
@@ -125,6 +160,11 @@ pub fn plan<'a>(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "test code: a broken fixture is the test's failure"
+)]
 mod tests {
     use super::{BUILT_IN, built_in, parse};
 
@@ -133,6 +173,42 @@ mod tests {
         let list = built_in();
         assert_ne!(list.len(), 0);
         assert_eq!(parse(BUILT_IN).map(|list| list.len()), Some(list.len()));
+        // Every entry with rules in the text kept them: a rule that did not read would be no list.
+        let ruled = BUILT_IN.matches("\"limits\"").count();
+        assert_eq!(list.iter().filter(|a| a.limits.is_some()).count(), ruled);
+        let marked = BUILT_IN.matches("\"subagents\"").count();
+        assert_eq!(
+            list.iter().filter(|a| a.subagents.is_some()).count(),
+            marked
+        );
+    }
+
+    #[test]
+    fn a_definition_of_an_adapters_id_takes_its_rules_where_it_has_none() {
+        let definition = |id: &str, own: bool| {
+            let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });
+            if own {
+                value["limits"] = serde_json::json!({
+                    "at": ["_meta", "own"], "window": ["w"], "used": ["u"], "usedOf": 100,
+                    "windows": {},
+                });
+            }
+            serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
+        };
+        let list = built_in();
+        let given = [
+            definition("claude-acp", false),
+            definition("claude-acp", true),
+            definition("someone-else", false),
+        ];
+        let ruled = super::ruled(&list, &given);
+        assert!(ruled[0].limits.is_some() && ruled[0].subagents.is_some());
+        assert_eq!(ruled[1].limits, given[1].limits, "its own are kept");
+        assert!(
+            ruled[1].subagents.is_some(),
+            "what it does not say is given"
+        );
+        assert_eq!(ruled[2], given[2]);
     }
 
     #[test]

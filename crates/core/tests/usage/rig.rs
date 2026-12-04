@@ -10,12 +10,13 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::store::HarnessFacts;
 use localixd_contracts::time::Now;
 use localixd_core::sessions::Rules;
-use localixd_core::usage::{Limits, Named, Resets, ResetsIn, UsedOf};
+use localixd_core::usage::{Ask, Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
 use localixd_core::{
-    Boot, Checked, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn, HarnessEntry, Input,
-    Launch, Log, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
+    AskFailure, Boot, Checked, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn,
+    HarnessEntry, Input, Launch, Log, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
 };
 use serde_json::{Value, json};
 
@@ -65,6 +66,10 @@ pub(crate) struct Rig {
     asked: Vec<(AskId, &'static str)>,
     got: BTreeMap<ConnId, Vec<Got>>,
     pub(crate) logs: Vec<Log>,
+    /// Each harness's program the core asked, not answered yet.
+    pub(crate) asks: Vec<(AskId, Ask)>,
+    /// Each change the core kept in a harness's facts, in order.
+    pub(crate) kept: Vec<(HarnessId, HarnessFacts)>,
 }
 
 /// The key of `alpha`'s word in `_meta`: a made-up vendor's.
@@ -83,7 +88,7 @@ pub(crate) fn limits() -> Limits {
     };
     Limits {
         at: path(&[KEY]),
-        window: path(&["kind"]),
+        window: WindowAt::One(path(&["kind"])),
         used: path(&["used"]),
         used_of: UsedOf::One,
         resets: Some(Resets {
@@ -94,6 +99,7 @@ pub(crate) fn limits() -> Limits {
             ("short".to_owned(), named("five_hour", "5-hour")),
             ("long".to_owned(), named("weekly", "Weekly")),
         ]),
+        ask: None,
     }
 }
 
@@ -114,6 +120,16 @@ impl Rig {
 
     /// [`Rig::new`] with each harness's `rules` (its mode values and subagents, `tests/rules.rs`).
     pub(crate) fn ruled(rules: BTreeMap<HarnessId, Rules>) -> Self {
+        let limits = BTreeMap::from([(id("alpha"), limits())]);
+        Self::booted(limits, BTreeMap::new(), rules)
+    }
+
+    /// `alpha` and `beta` with these `limits`, `rules`, and `facts` kept by an earlier run.
+    pub(crate) fn booted(
+        limits: BTreeMap<HarnessId, Limits>,
+        facts: BTreeMap<HarnessId, HarnessFacts>,
+        rules: BTreeMap<HarnessId, Rules>,
+    ) -> Self {
         let boot = Boot {
             version: "0.1.0".to_owned(),
             harnesses: vec![entry("alpha"), entry("beta")],
@@ -122,9 +138,9 @@ impl Rig {
             seed: 3,
             wall_ms: WALL_MS,
             access: localixd_core::access::Settings::default(),
-            facts: BTreeMap::new(),
+            facts,
             learn_in: None,
-            limits: BTreeMap::from([(id("alpha"), limits())]),
+            limits,
             rules,
         };
         Self {
@@ -137,7 +153,14 @@ impl Rig {
             asked: Vec::new(),
             got: BTreeMap::new(),
             logs: Vec::new(),
+            asks: Vec::new(),
+            kept: Vec::new(),
         }
+    }
+
+    /// The program's answer to the core's `ask`.
+    pub(crate) fn answer_ask(&mut self, ask: AskId, answer: Result<Value, AskFailure>) {
+        self.feed(Input::Read(ask, ReadAnswer::Asked(answer)));
     }
 
     pub(crate) fn feed(&mut self, input: Input) {
@@ -180,6 +203,7 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     then.push(Input::Read(ask, ReadAnswer::Print(None)));
                 }
+                Effect::Read(ask, ReadCall::Ask(call)) => self.asks.push((ask, *call)),
                 Effect::Log(log) => self.logs.push(log),
                 Effect::Client(..)
                 | Effect::Read(..)
@@ -198,6 +222,9 @@ impl Rig {
     }
 
     fn store(&mut self, call: &StoreCall) -> StoreAnswer {
+        if let StoreCall::SaveFacts { harness, change } = call {
+            self.kept.push((harness.clone(), (**change).clone()));
+        }
         match call {
             StoreCall::IdFor { .. } => {
                 self.ids += 1;

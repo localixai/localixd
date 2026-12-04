@@ -11,7 +11,7 @@ use localixd_contracts::time::Now;
 use localixd_contracts::wire::Meta;
 use serde_json::json;
 
-use super::{Due, Limits, Named, Resets, ResetsIn, Usage, UsedOf};
+use super::{Due, Limits, Named, Resets, ResetsIn, Usage, UsedOf, WindowAt};
 use crate::harnesses::{Checked, HarnessEntry, Pool};
 use crate::machine::{self, Caller, Machine};
 use crate::{ConnId, Effect, World};
@@ -33,7 +33,7 @@ fn limits() -> Limits {
     };
     Limits {
         at: path(&["vendor.example/limit"]),
-        window: path(&["kind"]),
+        window: WindowAt::One(path(&["kind"])),
         used: path(&["used"]),
         used_of: UsedOf::One,
         resets: Some(Resets {
@@ -44,6 +44,7 @@ fn limits() -> Limits {
             ("short".to_owned(), named("five_hour", "5-hour")),
             ("long".to_owned(), named("weekly", "Weekly")),
         ]),
+        ask: None,
     }
 }
 

@@ -1,13 +1,17 @@
 //! How a harness's updates say what the core reads by path, as data in its definition (D1): its
-//! subagents' work and how much of a plan window is used. The core reads a field by path and never
-//! names a harness.
-
-use std::collections::BTreeMap;
+//! subagents' work here, and how much of a plan window is used in [`crate::limits`] (re-exported
+//! here, where the definition takes them). The core reads a field by path and never names a
+//! harness.
 
 use serde::{Deserialize, Serialize};
 
 use crate::checked_text;
 use crate::text::{TextError, present, within};
+
+pub use crate::limits::{
+    Answer, Ask, AskCall, Label, LimitRules, MetaPath, MethodName, Names, ResetsIn, Source, UsedOf,
+    Window, WindowId, WindowName,
+};
 
 checked_text!(
     /// One key of a field's path: 1 to 80 characters.
@@ -21,32 +25,6 @@ checked_text!(
     MatchValue,
     "a value of 1 to 200 characters",
     |text| within(text, 1, 200)
-);
-
-checked_text!(
-    /// A window's id as the daemon names it (`usageWindowSchema`): `[a-z][a-z0-9_]*`.
-    WindowId,
-    "a window id",
-    |text| text.as_bytes().split_first().is_some_and(|(first, rest)| {
-        first.is_ascii_lowercase()
-            && rest
-                .iter()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_')
-    })
-);
-
-checked_text!(
-    /// A window's name as the harness names it: 1 to 80 characters.
-    WindowName,
-    "a window name of 1 to 80 characters",
-    |text| within(text, 1, 80)
-);
-
-checked_text!(
-    /// A label a person reads: at least one character.
-    Label,
-    "a label",
-    |text| !text.is_empty()
 );
 
 /// A list of `MIN` to `MAX` items: zod's `array().min(MIN).max(MAX)`.
@@ -85,46 +63,6 @@ impl<T: Clone, const MIN: usize, const MAX: usize> From<Bounded<T, MIN, MAX>> fo
 
 /// Where a field of a `session/update` sits, from the update itself: 1 to 8 keys.
 pub type FieldPath = Bounded<PathPart, 1, 8>;
-
-/// Where a harness's word on its usage sits: a [`FieldPath`] that begins with `_meta`, the one
-/// part of an update the daemon reads it from (D4). Any other place is refused when read, so
-/// rules that could never be read fail loudly rather than give no usage.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "FieldPath", into = "FieldPath")]
-pub struct MetaPath(FieldPath);
-
-impl MetaPath {
-    /// The keys inside `_meta`, the first one first; none when the word is `_meta` itself.
-    #[must_use]
-    pub fn inside(&self) -> &[PathPart] {
-        self.0.items().get(1..).unwrap_or_default()
-    }
-}
-
-impl TryFrom<FieldPath> for MetaPath {
-    type Error = TextError;
-
-    fn try_from(path: FieldPath) -> Result<Self, Self::Error> {
-        match path.items().first() {
-            Some(first) if first.as_str() == "_meta" => Ok(Self(path)),
-            Some(_) | None => Err(TextError {
-                what: "a path that begins with _meta",
-                value: path
-                    .items()
-                    .iter()
-                    .map(PathPart::as_str)
-                    .collect::<Vec<_>>()
-                    .join("."),
-            }),
-        }
-    }
-}
-
-impl From<MetaPath> for FieldPath {
-    fn from(path: MetaPath) -> Self {
-        path.0
-    }
-}
 
 /// Updates whose field at `field` is one of `is`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,92 +126,4 @@ pub struct SubagentRules {
         skip_serializing_if = "Option::is_none"
     )]
     pub background: Option<Match>,
-}
-
-/// Out of what a window's use is said: a fraction or a percent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "f64", into = "u8")]
-pub enum UsedOf {
-    /// Use from 0 to 1.
-    One,
-    /// Use from 0 to 100.
-    Hundred,
-}
-
-impl TryFrom<f64> for UsedOf {
-    type Error = TextError;
-
-    fn try_from(number: f64) -> Result<Self, Self::Error> {
-        // Exactly 1 or 100, as zod's literals take them (an integer or the same float).
-        if number.to_bits() == 1.0_f64.to_bits() {
-            Ok(Self::One)
-        } else if number.to_bits() == 100.0_f64.to_bits() {
-            Ok(Self::Hundred)
-        } else {
-            Err(TextError {
-                what: "1 or 100",
-                value: number.to_string(),
-            })
-        }
-    }
-}
-
-impl From<UsedOf> for u8 {
-    fn from(of: UsedOf) -> Self {
-        match of {
-            UsedOf::One => 1,
-            UsedOf::Hundred => 100,
-        }
-    }
-}
-
-/// The unit of a window's reset moment, since the epoch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ResetsIn {
-    /// Seconds since the epoch.
-    Seconds,
-    /// Milliseconds since the epoch.
-    Milliseconds,
-}
-
-/// A harness's window as the daemon names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Window {
-    /// The daemon's id of the window.
-    pub id: WindowId,
-    /// What a person reads.
-    pub label: Label,
-}
-
-/// How a harness says, while it works, how much of one of its plan's windows is used.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct LimitRules {
-    /// Where in a `session/update` or an answer the harness's word on one window sits: inside
-    /// its `_meta`.
-    pub at: MetaPath,
-    /// Inside it: the window's name.
-    pub window: FieldPath,
-    /// Inside it: how much is used, out of `used_of`.
-    pub used: FieldPath,
-    /// Out of what `used` is said.
-    pub used_of: UsedOf,
-    /// Inside it: when the window resets.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub resets: Option<FieldPath>,
-    /// The unit `resets` is in.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub resets_in: Option<ResetsIn>,
-    /// The harness's window names, as the daemon's windows.
-    pub windows: BTreeMap<WindowName, Window>,
 }

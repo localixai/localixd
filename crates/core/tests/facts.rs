@@ -110,7 +110,8 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
                 | ReadCall::Machine
                 | ReadCall::Harnesses { .. }
                 | ReadCall::HarnessChange(_)
-                | ReadCall::RegistryAgents,
+                | ReadCall::RegistryAgents
+                | ReadCall::Ask(_),
             )
             | Effect::Git(..)
             | Effect::Watch(_)

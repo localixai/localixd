@@ -165,4 +165,5 @@ localixd harness check my-agent    # starts it, makes a session, closes it
 
 A running `serve` reads the file again when it changes. To have its models in the daemon's model
 select, the agent offers them as a select option of category `model`; to have its plan usage shown,
-it puts the figures in `_meta` and `limits` names the path. Next: [harnesses.md](harnesses.md).
+it puts the figures in `_meta` (or answers them from its own program over stdio) and `limits` names
+the path. Next: [harnesses.md](harnesses.md).

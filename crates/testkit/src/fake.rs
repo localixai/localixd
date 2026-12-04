@@ -118,34 +118,7 @@ impl FakeWorld {
                     .push(Input::Harness(conn, HarnessEvent::Ended(ended)));
             }
             Effect::Store(ask, call) => self.store(ask, call),
-            // Every folder of the fake machine is one, by the path it was named by.
-            Effect::Read(ask, ReadCall::Folder(path)) => {
-                let answer = ReadAnswer::Folder(FolderRead::Real(path));
-                self.pending.push(Input::Read(ask, answer));
-            }
-            Effect::Read(ask, ReadCall::Print(path)) => {
-                let answer = ReadAnswer::Print(self.prints.get(&path).copied());
-                self.pending.push(Input::Read(ask, answer));
-            }
-            // The simulation's machine has no files and no repositories: each call fails as the
-            // machine failing would (`fake_machine.rs`); its facts are fixed.
-            Effect::Read(ask, ReadCall::Files(_)) => {
-                self.pending.push(crate::fake_machine::files(ask));
-            }
-            Effect::Read(ask, ReadCall::Machine) => {
-                self.pending.extend(crate::fake_machine::facts(ask));
-            }
-            Effect::Read(ask, ReadCall::Harnesses { .. }) => {
-                self.pending.push(crate::fake_machine::harnesses(ask));
-            }
-            // The simulation's machine reaches no registry: a change fails as an offline one
-            // would, and the registry cannot be read.
-            Effect::Read(ask, ReadCall::HarnessChange(_)) => {
-                self.pending.push(crate::fake_machine::change(ask));
-            }
-            Effect::Read(ask, ReadCall::RegistryAgents) => {
-                self.pending.push(crate::fake_machine::registry(ask));
-            }
+            Effect::Read(ask, call) => self.read(ask, call),
             Effect::Git(ask, _) => self.pending.push(crate::fake_machine::git(ask)),
             // The simulation runs no keeper of devices, as `acp --embedded` runs none.
             Effect::Devices(ask, _) => {
@@ -170,6 +143,47 @@ impl FakeWorld {
                 self.installs.remove(&place);
             }
             Effect::Exit => self.exited = true,
+        }
+    }
+
+    /// A read of the fake machine, answered as the simulation's machine would.
+    fn read(&mut self, ask: AskId, call: ReadCall) {
+        match call {
+            // Every folder of the fake machine is one, by the path it was named by.
+            ReadCall::Folder(path) => {
+                let answer = ReadAnswer::Folder(FolderRead::Real(path));
+                self.pending.push(Input::Read(ask, answer));
+            }
+            ReadCall::Print(path) => {
+                let answer = ReadAnswer::Print(self.prints.get(&path).copied());
+                self.pending.push(Input::Read(ask, answer));
+            }
+            // The simulation's machine has no files and no repositories: each call fails as the
+            // machine failing would (`fake_machine.rs`); its facts are fixed.
+            ReadCall::Files(_) => {
+                self.pending.push(crate::fake_machine::files(ask));
+            }
+            ReadCall::Machine => {
+                self.pending.extend(crate::fake_machine::facts(ask));
+            }
+            ReadCall::Harnesses { .. } => {
+                self.pending.push(crate::fake_machine::harnesses(ask));
+            }
+            // The simulation's machine reaches no registry: a change fails as an offline one
+            // would, and the registry cannot be read.
+            ReadCall::HarnessChange(_) => {
+                self.pending.push(crate::fake_machine::change(ask));
+            }
+            ReadCall::RegistryAgents => {
+                self.pending.push(crate::fake_machine::registry(ask));
+            }
+            // The simulation's machine runs no harness's program: an ask fails as one that
+            // could not start.
+            ReadCall::Ask(_) => {
+                let failure = localixd_core::AskFailure::NotStarted("no such program".to_owned());
+                let answer = ReadAnswer::Asked(Err(failure));
+                self.pending.push(Input::Read(ask, answer));
+            }
         }
     }
 

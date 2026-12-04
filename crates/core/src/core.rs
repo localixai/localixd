@@ -67,7 +67,7 @@ impl Core {
             git: Git,
             host: Host::new(boot.access.home.clone()),
             auth: Auth,
-            usage: Usage::new(boot.limits),
+            usage: Usage::new(boot.limits).remembering(&boot.facts),
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
@@ -291,6 +291,7 @@ impl Core {
             Waiting::Git(waiting) => self.git.answered(&mut self.world, waiting, reply),
             Waiting::Host(waiting) => self.host.answered(&mut self.world, waiting, reply),
             Waiting::Auth(waiting) => self.auth.answered(&mut self.world, waiting, reply),
+            Waiting::Usage(waiting) => self.usage.answered(&mut self.world, waiting, reply),
         }
     }
 

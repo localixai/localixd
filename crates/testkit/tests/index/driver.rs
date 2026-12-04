@@ -173,7 +173,8 @@ impl Daemon {
                         | ReadCall::Machine
                         | ReadCall::Harnesses { .. }
                         | ReadCall::HarnessChange(_)
-                        | ReadCall::RegistryAgents)
+                        | ReadCall::RegistryAgents
+                        | ReadCall::Ask(_))
             | Effect::Watch(
                 WatchCall::FollowFiles { .. }
                 | WatchCall::UnfollowFiles { .. }

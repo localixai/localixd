@@ -2,16 +2,22 @@
 //! and who watches. A person never sees money or token counts: a window is a percent and a reset
 //! time (the repository's P1).
 //!
-//! Nothing is read: a harness tells its usage itself, in the `_meta` of its `session/update`s
-//! and of its answers, where its definition's `limits` ([`Limits`], carried in
-//! [`Boot::limits`](crate::Boot)) say. The boundary hands that `_meta` over as it came, before
-//! the cut (D4: read, never passed on), and [`Usage::said`] takes the one window it speaks of. A
-//! harness without `limits` reads `unavailable`, `not-supported`.
+//! Usage is the harness's own word (S8): in the `_meta` of its `session/update`s and of its
+//! answers, where its definition's `limits` ([`Limits`], carried in [`Boot::limits`](crate::Boot))
+//! say, or in the answer of its own program asked over stdio when its `limits` have an [`Ask`].
+//! The boundary hands that `_meta` over as it came, before the cut (D4: read, never passed on),
+//! and [`Usage::said`] takes the windows it speaks of; an ask is a read the shell runs
+//! ([`ReadCall::Ask`](crate::ReadCall::Ask)) and whose answer comes back as one. A harness
+//! without `limits` reads `unavailable`, `not-supported`. What a harness last said is kept in its
+//! facts (`HarnessFacts::usage`) and is the board's at the next start.
 //!
-//! Nothing is asked on a period (E5): what moves a figure is a harness's word. The one due moment
-//! per harness is its windows' nearest reset, armed only while a client watches: past it, the
-//! figure is `stale` and the watchers are told.
+//! Nothing is asked on a period (E5): what moves a figure is a harness's word, and a program is
+//! asked on a client's `refresh`, or on its `list` or `watch` when the figure is missing, past a
+//! reset or older than [`FRESH_MS`], one ask at a time per harness. The one due moment per harness
+//! is its windows' nearest reset, armed only while a client watches: past it, the figure is
+//! `stale` and the watchers are told.
 
+mod asking;
 mod board;
 mod limits;
 mod resets;
@@ -29,9 +35,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ids::HarnessId;
+use localixd_contracts::store::HarnessFacts;
 use serde_json::{Value, json};
 
-pub use limits::{Limits, Named, Path, Resets, ResetsIn, UsedOf};
+pub use self::asking::FRESH_MS;
+pub use crate::io::{Ask, AskCall};
+pub use limits::{Limits, Named, Path, Resets, ResetsIn, UsedOf, WindowAt};
 
 use self::board::Entry;
 use crate::access::touches::{Touched, Touches};
@@ -84,8 +93,14 @@ impl Touches for Call {
     }
 }
 
-/// Usage asks nothing of anyone, so nothing waits for it.
-pub type Waiting = machine::Unfilled;
+/// What usage waits for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Waiting {
+    /// A harness's program's answer.
+    Asked(HarnessId),
+    /// A harness's windows kept in the store.
+    Kept(HarnessId),
+}
 
 /// What usage keeps due, each harness by its place among the pool's entries, fixed at boot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -111,6 +126,21 @@ impl Usage {
             ..Self::default()
         }
     }
+
+    /// The same machine with what earlier runs kept of each harness's windows on its board, as
+    /// old as it is; a harness without `limits` now gets none.
+    #[must_use]
+    pub fn remembering(mut self, facts: &BTreeMap<HarnessId, HarnessFacts>) -> Self {
+        for (harness, facts) in facts {
+            let Some(kept) = facts.usage.as_ref().filter(|_| self.covers(harness)) else {
+                continue;
+            };
+            let entry = self.entry_mut(harness);
+            entry.windows.clone_from(&kept.windows);
+            entry.said = Some(kept.said_at_ms);
+        }
+        self
+    }
 }
 
 impl Machine for Usage {
@@ -123,9 +153,17 @@ impl Machine for Usage {
 
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
         match call {
-            Call::List | Call::Refresh => self.list(world, from),
+            Call::List => {
+                self.ask_shown(world, from, false);
+                self.list(world, from);
+            }
+            Call::Refresh => {
+                self.ask_shown(world, from, true);
+                self.list(world, from);
+            }
             Call::Watch => {
                 self.watch(world, from.conn);
+                self.ask_shown(world, from, false);
                 world.answer(from.conn, from.req, Ok(json!({})));
             }
             Call::Unwatch => {
@@ -142,7 +180,12 @@ impl Machine for Usage {
 
     fn harness_note(&mut self, _world: &mut World, _conn: HarnessConn, _note: Self::HarnessNote) {}
 
-    fn answered(&mut self, _world: &mut World, _waiting: Waiting, _reply: Reply) {}
+    fn answered(&mut self, world: &mut World, waiting: Waiting, reply: Reply) {
+        match waiting {
+            Waiting::Asked(harness) => self.answered_ask(world, &harness, reply),
+            Waiting::Kept(harness) => Self::kept(world, &harness, &reply),
+        }
+    }
 
     fn due(&mut self, world: &mut World, due: Due) {
         match due {

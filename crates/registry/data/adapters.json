@@ -1,5 +1,58 @@
 [
-  { "harness": "claude-acp", "command": "claude", "package": "@agentclientprotocol/claude-agent-acp" },
-  { "harness": "codex-acp", "command": "codex", "package": "@agentclientprotocol/codex-acp" },
+  {
+    "harness": "claude-acp",
+    "command": "claude",
+    "package": "@agentclientprotocol/claude-agent-acp",
+    "limits": {
+      "at": ["_meta", "_claude/rateLimit"],
+      "each": ["unifiedWindows"],
+      "used": ["utilization"],
+      "usedOf": 1,
+      "resets": ["resetsAt"],
+      "resetsIn": "seconds",
+      "windows": {
+        "five_hour": { "id": "five_hour", "label": "5-hour" },
+        "seven_day": { "id": "weekly", "label": "Weekly" },
+        "seven_day_opus": { "id": "weekly_opus", "label": "Weekly (Opus)" },
+        "seven_day_sonnet": { "id": "weekly_sonnet", "label": "Weekly (Sonnet)" }
+      }
+    },
+    "subagents": {
+      "parent": ["_meta", "claudeCode", "parentToolUseId"],
+      "launch": {
+        "field": ["_meta", "claudeCode", "toolName"],
+        "is": ["Agent", "Task"],
+        "name": ["rawInput", "subagent_type"]
+      }
+    }
+  },
+  {
+    "harness": "codex-acp",
+    "command": "codex",
+    "package": "@agentclientprotocol/codex-acp",
+    "limits": {
+      "at": ["result"],
+      "each": ["rateLimits"],
+      "used": ["usedPercent"],
+      "usedOf": 100,
+      "resets": ["resetsAt"],
+      "resetsIn": "seconds",
+      "windows": {
+        "primary": { "id": "five_hour", "label": "5-hour" },
+        "secondary": { "id": "weekly", "label": "Weekly" }
+      },
+      "ask": {
+        "command": ["codex", "app-server"],
+        "calls": [
+          {
+            "method": "initialize",
+            "params": { "clientInfo": { "name": "localixd", "version": "0" } }
+          },
+          { "method": "initialized", "notification": true },
+          { "method": "account/rateLimits/read" }
+        ]
+      }
+    }
+  },
   { "harness": "amp-acp", "command": "amp", "package": "amp-acp" }
 ]

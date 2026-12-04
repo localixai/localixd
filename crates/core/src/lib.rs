@@ -40,6 +40,7 @@ pub use core::Core;
 pub use effect::{Effect, Level, Log, SessionKey, Spawn, StoreCall};
 pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
+pub use io::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
 pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,

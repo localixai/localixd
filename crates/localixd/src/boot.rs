@@ -151,11 +151,13 @@ pub async fn boot(
         access: localixd_core::access::Settings::default(),
         facts: BTreeMap::new(),
         learn_in: None,
-        // How each harness says its usage in its `_meta`, from its definition's `limits`.
+        // How each harness says its usage, from its definition's `limits`: in its `_meta`, or in
+        // its program's answer, which runs with the base environment alone (S3).
         limits: resolved
             .iter()
             .filter_map(|harness| {
-                let limits = crate::limits::limits(harness.limits.as_ref()?)?;
+                let base = localixd_config::environment::harness_environment(env, &[]);
+                let limits = crate::limits::limits(harness.limits.as_ref()?, &base)?;
                 Some((harness.info.id.clone(), limits))
             })
             .collect(),
@@ -217,9 +219,14 @@ pub async fn harnesses_with(
     // Found already installed here, from the registry's cache and with no network, each with
     // the registry's icon.
     let detected = crate::registry::detected_at_start(home, env).await;
+    // Each known adapter's `limits` and `subagents`, from the built-in data (D1), where its
+    // definition has none; the person's entries come after and may change them.
+    let adapters = localixd_registry::adapters::built_in();
+    let installed = localixd_registry::adapters::ruled(&adapters, installed.definitions());
+    let detected = localixd_registry::adapters::ruled(&adapters, &detected);
     let sources = Sources {
         config: &config,
-        installed: installed.definitions(),
+        installed: &installed,
         detected: &detected,
     };
     let machine = machine(&merge_definitions(sources)?, env, probes).await;

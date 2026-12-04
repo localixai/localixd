@@ -138,7 +138,8 @@ impl Rig {
                     | ReadCall::Machine
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
-                    | ReadCall::RegistryAgents,
+                    | ReadCall::RegistryAgents
+                    | ReadCall::Ask(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)

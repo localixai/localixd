@@ -64,6 +64,7 @@ pub async fn read(
         ReadCall::RegistryAgents => {
             ReadAnswer::RegistryAgents(crate::manage::agents(catalog).await)
         }
+        ReadCall::Ask(ask) => ReadAnswer::Asked(crate::asks::ask(*ask).await),
     };
     drop(mailbox.send(Mail::Input(Input::Read(ask, answer))).await);
 }

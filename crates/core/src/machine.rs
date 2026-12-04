@@ -114,6 +114,8 @@ pub enum Waiting {
     Host(host::Waiting),
     /// The sign-in family's (a harness's answer to a client's call).
     Auth(auth::Waiting),
+    /// Usage's (a harness's program asked, its windows kept).
+    Usage(usage::Waiting),
 }
 
 /// What is due, by family. `Copy` while every family's due is; a family whose due holds an

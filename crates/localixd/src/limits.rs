@@ -1,16 +1,19 @@
 //! A harness definition's `limits` made into the core's own [`Limits`] (R2: the core names no
 //! crate but `contracts`, so it cannot take `localixd-harness`'s rules as they are): the same
-//! paths and windows, the word's place counted from inside the update's own `_meta`, which is
-//! all of an update the core's usage reads (D4).
+//! paths and windows, the word's place counted from inside the update's own `_meta` (all of an
+//! update the core's usage reads, D4) or from inside the program's answer's `result`; an ask's
+//! program given its literal argv and the base environment alone (S3).
 
-use localixd_core::usage::{Limits, Named, Resets, ResetsIn, UsedOf};
-use localixd_harness::rules::{self, LimitRules};
+use std::collections::BTreeMap;
 
-/// The core's [`Limits`] for `rules` (whose `at` begins with `_meta`, as `localixd-harness`
-/// reads it); none for a window id the core would not take, which the definition's checks refuse
-/// first.
+use localixd_core::usage::{Ask, AskCall, Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
+use localixd_harness::rules::{self, LimitRules, Names, Source};
+
+/// The core's [`Limits`] for `rules` (whose `at` begins with `_meta`, or with `result` for an
+/// ask, as `localixd-harness` reads it), an ask's program run with `base_env`; none for a window
+/// id the core would not take, which the definition's checks refuse first.
 #[must_use]
-pub fn limits(rules: &LimitRules) -> Option<Limits> {
+pub fn limits(rules: &LimitRules, base_env: &BTreeMap<String, String>) -> Option<Limits> {
     let windows = rules
         .windows
         .iter()
@@ -23,9 +26,16 @@ pub fn limits(rules: &LimitRules) -> Option<Limits> {
             Some((name.as_str().to_owned(), named))
         })
         .collect::<Option<_>>()?;
+    let (at, ask) = match &rules.source {
+        Source::Stream(at) => (keys(at.inside()), None),
+        Source::Ask(ask, at) => (keys(at.inside()), Some(asked(ask, base_env))),
+    };
     Some(Limits {
-        at: keys(rules.at.inside()),
-        window: keys(rules.window.items()),
+        at,
+        window: match &rules.names {
+            Names::One(name) => WindowAt::One(keys(name.items())),
+            Names::Each(each) => WindowAt::Each(keys(each.items())),
+        },
         used: keys(rules.used.items()),
         used_of: match rules.used_of {
             rules::UsedOf::One => UsedOf::One,
@@ -40,7 +50,30 @@ pub fn limits(rules: &LimitRules) -> Option<Limits> {
             },
         }),
         windows,
+        ask,
     })
+}
+
+/// The program an ask runs: its argv as written and the base environment only.
+fn asked(ask: &rules::Ask, base_env: &BTreeMap<String, String>) -> Ask {
+    Ask {
+        argv: ask
+            .command()
+            .args()
+            .iter()
+            .map(|arg| arg.as_str().to_owned())
+            .collect(),
+        env: base_env.clone(),
+        calls: ask
+            .calls()
+            .iter()
+            .map(|call| AskCall {
+                method: call.method.as_str().to_owned(),
+                params: call.params.clone(),
+                notification: call.notification,
+            })
+            .collect(),
+    }
 }
 
 /// A path's keys as plain text.
@@ -70,12 +103,40 @@ mod tests {
 
     #[test]
     fn the_word_is_placed_inside_meta_and_a_reset_without_a_unit_is_in_seconds() {
-        let made = limits(&rules(&["_meta", "vendor.example/limit"])).unwrap();
+        let none = BTreeMap::new();
+        let made = limits(&rules(&["_meta", "vendor.example/limit"]), &none).unwrap();
         assert_eq!(made.at, ["vendor.example/limit"]);
+        assert_eq!(made.window, WindowAt::One(vec!["kind".to_owned()]));
         assert_eq!(made.used_of, UsedOf::Hundred);
         assert_eq!(made.resets.unwrap().unit, ResetsIn::Seconds);
         assert_eq!(made.windows["short"].id.as_str(), "five_hour");
-        assert_eq!(limits(&rules(&["_meta"])).unwrap().at, Vec::<String>::new());
+        assert_eq!(made.ask, None);
+        assert_eq!(
+            limits(&rules(&["_meta"]), &none).unwrap().at,
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn an_asked_word_is_placed_inside_the_result_and_its_program_sees_the_base_environment() {
+        let rules: LimitRules = serde_json::from_value(json!({
+            "at": ["result"], "each": ["limits"], "used": ["used"], "usedOf": 100,
+            "windows": { "primary": { "id": "five_hour", "label": "5-hour" } },
+            "ask": { "command": ["agent", "serve"], "calls": [
+                { "method": "hello", "notification": true },
+                { "method": "limits/read", "params": { "all": true } },
+            ] },
+        }))
+        .unwrap();
+        let base = BTreeMap::from([("HOME".to_owned(), "/home/me".to_owned())]);
+        let made = limits(&rules, &base).unwrap();
+        assert_eq!(made.at, Vec::<String>::new());
+        assert_eq!(made.window, WindowAt::Each(vec!["limits".to_owned()]));
+        let ask = made.ask.unwrap();
+        assert_eq!(ask.argv, ["agent", "serve"]);
+        assert_eq!(ask.env, base);
+        assert!(ask.calls[0].notification);
+        assert_eq!(ask.calls[1].params.as_ref().unwrap()["all"], json!(true));
     }
 
     #[test]

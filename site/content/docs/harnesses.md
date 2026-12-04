@@ -154,7 +154,7 @@ disabled = true
 | `bind`           | a table of `NAME = "command"`                                                                             | each variable gets the absolute path of that command as found on PATH                           |
 | `requires`       | a list of tables (below)                                                                                  | the commands it needs; decides `missing` and `outdated`                                         |
 | `covers`         | a list of registry ids                                                                                    | an agent found on PATH under one of them is this harness, not a second one                      |
-| `limits`         | a table (below)                                                                                           | where its plan usage sits in the `_meta` it sends                                               |
+| `limits`         | a table (below)                                                                                           | where its plan usage sits: in the `_meta` it sends, or in its own program's answer              |
 | `subagents`      | a table (below)                                                                                           | how it marks its subagents' work                                                                |
 | `unguardedModes` | at most 50 values of its `mode` option                                                                    | the modes in which it runs every tool without asking                                            |
 | `sessionsAt`     | a table (below)                                                                                           | where it keeps its sessions on disk                                                             |
@@ -210,23 +210,33 @@ shows the lines; it never runs them. A harness's `state`:
 
 `_ai.localix/harnesses/refresh` (or `localixd harnesses`) checks again; nothing checks on a timer.
 
-### `limits`: usage from `_meta`
+### `limits`: usage from the harness
 
-A harness's usage is what the harness itself says while it works, in the `_meta` of its session
-updates and answers. The daemon reads no keychain, calls no provider and runs no CLI to learn it
-(S8). `limits` says where the harness's word on one plan window sits:
+A harness's usage is what the harness itself says: in the `_meta` of its session updates and
+answers while it works, or in the answer of its own program asked over stdio. The daemon reads no
+credential, keychain, auth file or provider endpoint to learn it (S8). `limits` says where the
+harness's word on its plan windows sits:
 
-| Key        | What                                                                                         |
-| ---------- | -------------------------------------------------------------------------------------------- |
-| `at`       | the path to that word from the update, which must begin with `_meta` (1 to 8 keys)           |
-| `window`   | inside it, the path to the window's name                                                     |
-| `used`     | inside it, the path to how much is used                                                      |
-| `usedOf`   | `1` when `used` is a fraction, `100` when it is a percent                                    |
-| `resets`   | inside it, the path to when the window resets (optional)                                     |
-| `resetsIn` | `seconds` or `milliseconds` since the epoch                                                  |
-| `windows`  | the harness's window names mapped to the daemon's: an `id` (`[a-z][a-z0-9_]*`) and a `label` |
+| Key        | What                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `at`       | the path to that word: from the update, beginning with `_meta`; with `ask`, beginning with `result`    |
+| `window`   | inside it, the path to the one window's name (the word speaks of one window)                           |
+| `each`     | inside it, the path to an object keyed by window names, each value a window's word (instead of `window`) |
+| `used`     | inside a window's word, the path to how much is used                                                   |
+| `usedOf`   | `1` when `used` is a fraction, `100` when it is a percent                                              |
+| `resets`   | inside a window's word, the path to when the window resets (optional)                                  |
+| `resetsIn` | `seconds` or `milliseconds` since the epoch                                                            |
+| `windows`  | the harness's window names mapped to the daemon's: an `id` (`[a-z][a-z0-9_]*`) and a `label`           |
+| `ask`      | the harness's own program to ask (optional, below)                                                     |
 
-Claude Code's adapter, for one, passes its rate-limit events on:
+Exactly one of `window` and `each` is given. A name not in `windows` is not read (an `each`
+object's other keys, such as credits, are passed over).
+
+The adapters of Claude Code and Codex have their `limits` built in (from
+`crates/registry/data/adapters.json`, given to the installed or found harness of that id when its
+definition has none); an entry in `harnesses.toml` that `extends` one changes them, one that
+defines the id anew replaces them. Claude Code's adapter, for one, sends its rate-limit events in
+`_meta`, every window's percent inside `unifiedWindows`:
 
 ```toml harnesses
 [[harness]]
@@ -235,7 +245,7 @@ extends = "claude-acp"
 
 [harness.limits]
 at = ["_meta", "_claude/rateLimit"]
-window = ["rateLimitType"]
+each = ["unifiedWindows"]
 used = ["utilization"]
 usedOf = 1
 resets = ["resetsAt"]
@@ -243,11 +253,60 @@ resetsIn = "seconds"
 windows = { five_hour = { id = "five_hour", label = "5-hour" }, seven_day = { id = "weekly", label = "Weekly" } }
 ```
 
-So an update whose `_meta` holds `"_claude/rateLimit": {"rateLimitType": "five_hour",
-"utilization": 0.42, "resetsAt": 1795964400}` reads as the window `five_hour`, 42 % used,
-resetting at that moment. Clients read it with `_ai.localix/usage/list` and `usage/watch`. A
-harness without `limits` has no usage (`unavailable`, `not-supported`). An agent author who wants
-usage shown only has to put it in `_meta` somewhere stable and document the path.
+So an update whose `_meta` holds `"_claude/rateLimit": {"rateLimitType": "seven_day",
+"unifiedWindows": {"seven_day": {"utilization": 0.69, "resetsAt": 1796670000}}}` reads as the
+window `weekly`, 69 % used, resetting at that moment. A word that names its one window at a path
+(`{"kind": "five_hour", "used": 42}`) takes `window = ["kind"]` instead of `each`.
+
+#### `ask`: the harness's own program
+
+A harness whose adapter passes no figures on may have a program of its own that answers them over
+stdio, signed in as the person already is. `ask` names it and what to say:
+
+| Key       | What                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `command` | its literal argv: an absolute path or a bare command looked up on PATH, never a shell                     |
+| `calls`   | 1 to 8 JSON-RPC messages, in order: a `method`, its `params` (a table), and `notification = true` for one not answered; the last is a request |
+
+The daemon starts the program in a process group of its own with the base environment alone, writes
+each message on its own line (requests numbered from 1 by their place), waits for each request's
+answer before the next, and reads the last answer's `result` with the paths above (`at` begins with
+`result`). Lines are bounded (1 MiB each, 256 before the answer) and the whole ask has 20 seconds;
+then the program's group is stopped. Nothing else it says is kept or passed on. Codex's is built
+in so:
+
+```toml harnesses
+[[harness]]
+id = "codex-acp"
+extends = "codex-acp"
+
+[harness.limits]
+at = ["result"]
+each = ["rateLimits"]
+used = ["usedPercent"]
+usedOf = 100
+resets = ["resetsAt"]
+resetsIn = "seconds"
+windows = { primary = { id = "five_hour", label = "5-hour" }, secondary = { id = "weekly", label = "Weekly" } }
+
+[harness.limits.ask]
+command = ["codex", "app-server"]
+calls = [
+  { method = "initialize", params = { clientInfo = { name = "localixd", version = "0" } } },
+  { method = "initialized", notification = true },
+  { method = "account/rateLimits/read" },
+]
+```
+
+A program is asked only when a client wants the figure, never on a timer: on
+`_ai.localix/usage/refresh`, and on `usage/list` or `usage/watch` when the figure is missing, past
+a reset or older than five minutes, one ask at a time per harness. The call is answered at once
+with what the daemon holds; watchers hear the answer when it comes.
+
+Clients read usage with `_ai.localix/usage/list` and `usage/watch`. What a harness last said is
+kept in `daemon.db` and listed at once after a restart, with its age. A harness without `limits`
+has no usage (`unavailable`, `not-supported`). An agent author who wants usage shown only has to
+put it in `_meta` somewhere stable, or answer it from a program, and document the path.
 
 ### `subagents`
 

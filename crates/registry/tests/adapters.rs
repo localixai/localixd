@@ -18,6 +18,8 @@ fn adapter(harness: &str, command: &str) -> Adapter {
         harness: harness.to_owned(),
         command: command.to_owned(),
         package: format!("@example/{harness}"),
+        limits: None,
+        subagents: None,
     }
 }
 

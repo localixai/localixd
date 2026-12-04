@@ -1330,7 +1330,9 @@ version = "0.3.0"
 dependencies = [
  "localixd-contracts",
  "serde",
+ "serde_json",
  "thiserror",
+ "toml",
 ]
 
 [[package]]

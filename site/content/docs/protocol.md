@@ -816,18 +816,22 @@ git would not take, or a path outside the root, is `-32602`.
 
 ### `_ai.localix/usage/list`, `usage/refresh`, `usage/watch`, `usage/unwatch`
 
-Each harness's plan usage, as the harness last said it in the `_meta` of its updates and answers,
-read at the places its definition's `limits` name
-([harnesses](harnesses.md#limits-usage-from-meta)). A harness without `limits` is `unavailable`
-with the reason `not-supported`. The daemon reads no credential and calls no provider. `refresh`
-answers what the daemon holds now, with each figure's age and whether a window has reset since
-(`stale`). `watch` sends this connection `_ai.localix/usage/changed` whenever a figure changes or
-goes stale, until it unwatches. Only the harnesses the device may see are listed. Each needs
-`usage.read` but `unwatch`, which is free.
+Each harness's plan usage, as the harness last said it: in the `_meta` of its updates and
+answers, or in the answer of its own program asked over stdio, at the places its definition's
+`limits` name ([harnesses](harnesses.md#limits-usage-from-the-harness)). A harness without `limits`
+is `unavailable` with the reason `not-supported`. The daemon reads no credential, keychain, auth
+file or provider endpoint. What a harness last said is kept in `daemon.db`, so after a restart it
+is listed at once, with its age. `list`, `refresh` and `watch` answer what the daemon holds now,
+with each figure's age (`checkedAt`, `ageMs`) and whether a window has reset since (`stale`). For
+a harness whose program is asked, `refresh` asks it again, and `list` or `watch` ask it when its
+figure is missing, past a reset or older than five minutes; one ask runs at a time, and the answer
+reaches the watchers as `_ai.localix/usage/changed`. `watch` sends this connection
+`_ai.localix/usage/changed` whenever a figure changes or goes stale, until it unwatches. Only the
+harnesses the device may see are listed. Each needs `usage.read` but `unwatch`, which is free.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":32,"method":"_ai.localix/usage/list","params":{}}
-{"jsonrpc":"2.0","id":32,"result":{"usage":[{"harness":"claude-acp","state":"ok","windows":[{"id":"five_hour","label":"5-hour","usedPercent":42,"resetsAt":"2026-11-29T15:00:00Z","seenAt":"2026-11-29T12:00:01Z"},{"id":"weekly","label":"Weekly","usedPercent":17.5}],"checkedAt":"2026-11-29T12:00:01Z","ageMs":5000,"stale":false},{"harness":"codex-acp","state":"unavailable","reason":"not-supported","windows":[],"checkedAt":"2026-11-29T12:00:06Z","ageMs":0,"stale":false}]}}
+{"jsonrpc":"2.0","id":32,"result":{"usage":[{"harness":"claude-acp","state":"ok","windows":[{"id":"five_hour","label":"5-hour","usedPercent":42,"resetsAt":"2026-11-29T15:00:00Z","seenAt":"2026-11-29T12:00:01Z"},{"id":"weekly","label":"Weekly","usedPercent":17.5}],"checkedAt":"2026-11-29T12:00:01Z","ageMs":5000,"stale":false},{"harness":"my-agent","state":"unavailable","reason":"not-supported","windows":[],"checkedAt":"2026-11-29T12:00:06Z","ageMs":0,"stale":false}]}}
 {"jsonrpc":"2.0","id":33,"method":"_ai.localix/usage/watch","params":{}}
 {"jsonrpc":"2.0","id":33,"result":{}}
 {"jsonrpc":"2.0","id":34,"method":"_ai.localix/usage/refresh","params":{}}

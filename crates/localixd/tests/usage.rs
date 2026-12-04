@@ -2,7 +2,9 @@
 //! `harnesses.toml` has `limits` (the test kit's `fake-agent` under a made-up id) says one plan
 //! window in the `_meta` of a `session/update`; a watching client is told the window as
 //! `_ai.localix/usage/changed`, sees the update without the harness's key (D4), and lists it.
-//! A harness without `limits` (`fake`) is `unavailable`, `not-supported`.
+//! A harness without `limits` (`fake`) is `unavailable`, `not-supported`. A harness whose `limits`
+//! ask its own program (a shell playing one) is asked when a client watches, the watcher hears its
+//! window, and a daemon started again on the same home lists it at once from `daemon.db`.
 
 #![allow(
     clippy::unwrap_used,
@@ -96,28 +98,7 @@ fn shape(entry: &Value) -> Value {
 #[tokio::test]
 async fn a_harness_with_limits_tells_its_window_in_meta_and_a_watcher_hears_it() {
     let home = home();
-    let mut daemon = Command::new(env!("CARGO_BIN_EXE_localixd"))
-        .args(["acp", "--embedded"])
-        .env("LOCALIXD_HOME", home.path())
-        .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .unwrap();
-    let mut client = Client {
-        input: daemon.stdin.take().unwrap(),
-        output: BufReader::new(daemon.stdout.take().unwrap()).lines(),
-        next: 0,
-        notes: Vec::new(),
-    };
-    let info = json!({ "name": "usage-test", "version": "0" });
-    client
-        .call(
-            "initialize",
-            json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": info }),
-        )
-        .await;
+    let (_daemon, mut client) = started(&home).await;
     let listed = client.call("_ai.localix/usage/list", json!({})).await;
     let entries: Vec<Value> = listed["usage"]
         .as_array()
@@ -162,4 +143,84 @@ async fn a_harness_with_limits_tells_its_window_in_meta_and_a_watcher_hears_it()
     );
     let listed = client.call("_ai.localix/usage/refresh", json!({})).await;
     assert_eq!(listed["usage"][1]["windows"][0]["usedPercent"], json!(42.0));
+}
+
+/// A harness `asked` whose `limits` ask its own program, here a shell that answers like one: the
+/// 5-hour window at 33 %.
+fn asked_home() -> Home {
+    let home = Home::new();
+    let fake = serde_json::to_string(&fake_agent().display().to_string()).unwrap();
+    let script = r#"read a; echo "{\"method\":\"hello\"}"; echo "{\"id\":1,\"result\":{}}"; read b; read c; echo "{\"id\":3,\"result\":{\"limits\":{\"primary\":{\"usedPercent\":33,\"resetsAt\":4102444800},\"credits\":{}}}}""#;
+    let asked = format!(
+        "\n[[harness]]\nid = \"asked\"\nname = \"Asked\"\nargv = [{fake}]\n\n\
+         [harness.limits]\nat = [\"result\"]\neach = [\"limits\"]\nused = [\"usedPercent\"]\n\
+         usedOf = 100\nresets = [\"resetsAt\"]\n\
+         windows = {{ primary = {{ id = \"five_hour\", label = \"5-hour\" }} }}\n\n\
+         [harness.limits.ask]\ncommand = [\"/bin/sh\", \"-c\", '{script}']\ncalls = [\n  \
+         {{ method = \"initialize\", params = {{ clientInfo = {{ name = \"localixd\" }} }} }},\n  \
+         {{ method = \"initialized\", notification = true }},\n  {{ method = \"limits/read\" }},\n]\n"
+    );
+    let path = home.path().join("harnesses.toml");
+    let mut harnesses = std::fs::read_to_string(&path).unwrap();
+    harnesses.push_str(&asked);
+    std::fs::write(&path, harnesses).unwrap();
+    home
+}
+
+/// A daemon over `home` (`acp --embedded`) and its client, initialized.
+async fn started(home: &Home) -> (tokio::process::Child, Client) {
+    let mut daemon = Command::new(env!("CARGO_BIN_EXE_localixd"))
+        .args(["acp", "--embedded"])
+        .env("LOCALIXD_HOME", home.path())
+        .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut client = Client {
+        input: daemon.stdin.take().unwrap(),
+        output: BufReader::new(daemon.stdout.take().unwrap()).lines(),
+        next: 0,
+        notes: Vec::new(),
+    };
+    let info = json!({ "name": "usage-test", "version": "0" });
+    let capabilities = json!({ "_meta": localixd_contracts::meta::advertisement() });
+    let hello = json!({ "protocolVersion": 2, "capabilities": capabilities, "info": info });
+    client.call("initialize", hello).await;
+    (daemon, client)
+}
+
+#[tokio::test]
+async fn a_harness_program_is_asked_on_watch_and_its_windows_outlive_a_restart() {
+    let home = asked_home();
+    let (mut daemon, mut client) = started(&home).await;
+    let watched = client.call("_ai.localix/usage/watch", json!({})).await;
+    assert_eq!(watched, json!({}), "answered at once, before the program");
+    let changed = client
+        .until(|message| message["method"] == "_ai.localix/usage/changed")
+        .await;
+    let window = json!({ "id": "five_hour", "label": "5-hour", "usedPercent": 33.0,
+        "resetsAt": "2100-01-01T00:00:00.000Z" });
+    assert_eq!(
+        shape(&changed["params"]["usage"][0]),
+        json!({ "harness": "asked", "state": "ok", "windows": [window], "stale": false })
+    );
+    drop(client);
+    daemon.wait().await.unwrap();
+    let (_daemon, mut client) = started(&home).await;
+    let listed = client.call("_ai.localix/usage/list", json!({})).await;
+    let asked = listed["usage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["harness"] == "asked")
+        .unwrap()
+        .clone();
+    assert_eq!(
+        asked["windows"][0]["usedPercent"],
+        json!(33.0),
+        "kept: {asked}"
+    );
+    assert!(asked["ageMs"].as_u64().is_some());
 }

@@ -10,7 +10,13 @@ publish.workspace = true
 [dependencies]
 localixd-contracts = { path = "../contracts" }
 serde.workspace = true
+# An ask's params as data (`limits.rs`): any JSON object a harness's program takes.
+serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+# `limits` read as a person writes them in `harnesses.toml` (`tests/limits.rs`).
+toml.workspace = true
 
 [lints]
 workspace = true

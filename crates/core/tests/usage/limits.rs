@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::Meta;
-use localixd_core::usage::{Limits, Named, Resets, ResetsIn, UsedOf};
+use localixd_core::usage::{Limits, Named, Resets, ResetsIn, UsedOf, WindowAt};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
 use serde_json::{Map, Value, json};
@@ -99,11 +99,12 @@ fn limits() -> impl Strategy<Value = Limits> {
     (at, keys("w"), keys("u"), used_of, resets, windows).prop_map(
         |(at, window, used, used_of, resets, windows)| Limits {
             at,
-            window,
+            window: WindowAt::One(window),
             used,
             used_of,
             resets,
             windows,
+            ask: None,
         },
     )
 }
@@ -150,6 +151,13 @@ fn put(object: &mut Map<String, Value>, path: &[String], value: Value) {
     at.insert(last.clone(), value);
 }
 
+/// Where a case's word names its window.
+fn name_path(limits: &Limits) -> &[String] {
+    match &limits.window {
+        WindowAt::One(path) | WindowAt::Each(path) => path,
+    }
+}
+
 /// The `_meta` the case describes, with a trace key beside it.
 fn meta(case: &Case) -> Meta {
     let mut word = Map::new();
@@ -160,8 +168,8 @@ fn meta(case: &Case) -> Meta {
         .map_or_else(|| vec!["r".to_owned()], |r| r.at.clone());
     match case.name {
         Name::Absent => {}
-        Name::Known(at) => put(&mut word, &case.limits.window, json!(NAMES[at])),
-        Name::Number => put(&mut word, &case.limits.window, json!(7)),
+        Name::Known(at) => put(&mut word, name_path(&case.limits), json!(NAMES[at])),
+        Name::Number => put(&mut word, name_path(&case.limits), json!(7)),
     }
     match case.used {
         Used::Absent => {}
@@ -221,7 +229,7 @@ proptest! {
 
     #[test]
     fn a_window_is_read_from_meta_as_the_model_says(case in case()) {
-        let read = case.limits.read(&meta(&case), WALL).map(|window| {
+        let read = case.limits.read(&meta(&case), WALL).into_iter().map(|window| {
             (
                 window.id.to_string(),
                 window.label,
@@ -229,8 +237,11 @@ proptest! {
                 window.resets_at.as_ref().and_then(Timestamp::unix_millis),
                 window.seen_at.as_ref().and_then(Timestamp::unix_millis),
             )
-        });
-        let expected = model(&case).map(|(id, label, used, resets)| (id, label, used, resets, Some(WALL)));
+        }).collect::<Vec<_>>();
+        let expected: Vec<_> = model(&case)
+            .map(|(id, label, used, resets)| (id, label, used, resets, Some(WALL)))
+            .into_iter()
+            .collect();
         prop_assert_eq!(read, expected, "meta: {}", Value::Object(meta(&case)));
     }
 }
@@ -279,7 +290,7 @@ proptest! {
         ),
     ) {
         let meta: Meta = meta.into_iter().map(|(k, v)| (k.to_owned(), v)).collect();
-        if let Some(window) = limits.read(&meta, WALL) {
+        for window in limits.read(&meta, WALL) {
             prop_assert!(limits.windows.values().any(|named| named.id == window.id));
             prop_assert!((0.0..=100.0).contains(&window.used_percent.get()));
         }

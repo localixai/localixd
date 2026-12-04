@@ -1,12 +1,14 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
-//! people gave, and each harness's last facts (its options, slash commands and sign-in methods).
+//! people gave, and each harness's last facts (its options, slash commands, sign-in methods and
+//! plan windows).
 //! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, so a machine
 //! keeps its ids from one build to the next).
 
 use serde::{Deserialize, Serialize};
 
 use crate::acp::{AuthMethod, AvailableCommand, SessionConfigOption};
+use crate::ext::usage::UsageWindow;
 use crate::ids::{HarnessId, SessionId};
 
 /// One of the daemon's sessions: the id clients see, and the harness session it stands for.
@@ -82,6 +84,20 @@ pub struct HarnessFacts {
     /// started again to learn its options before a session until its version or command changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_options: Option<Launched>,
+    /// Its plan windows as it last said them, so a client sees them after a restart, with their
+    /// age, before the harness says them again (S8: only what its `limits` read).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<KeptUsage>,
+}
+
+/// A harness's plan windows as it last said them, and when.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptUsage {
+    /// Each window, in the order it was first said.
+    pub windows: Vec<UsageWindow>,
+    /// When it last said them, in milliseconds since the Unix epoch.
+    pub said_at_ms: u64,
 }
 
 /// A harness as it was launched: its version found, and its command.
