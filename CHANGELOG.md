@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-05
+
 ### Added
 
 - Android, in Termux or in a Linux distribution under proot. `npm i -g localixd` installs there
