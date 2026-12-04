@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
 ### Added
 
 - Usage out of the box: the adapters of Claude Code and Codex have their `limits` built in
