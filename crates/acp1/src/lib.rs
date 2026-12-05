@@ -53,6 +53,18 @@ pub enum Version {
     V2,
 }
 
+/// The daemon's v2 `initialize` for a harness as it goes out, readable by a v1 harness too: v2's
+/// client capabilities and, beside them, v1's markers for what a harness gates its answer on
+/// (`auth.terminal`).
+///
+/// # Errors
+/// When the request does not serialize (a bug of ours).
+pub fn harness_initialize(
+    request: &localixd_contracts::acp::InitializeRequest,
+) -> Result<Value, serde_json::Error> {
+    init::harness_request(request)
+}
+
 /// The version a harness picked in its answer to the daemon's v2 `initialize`
 /// (`result.protocolVersion`): `Some(Version::V2)`, `Some(Version::V1)`, or `None` for any other.
 #[must_use]

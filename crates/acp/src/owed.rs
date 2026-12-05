@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use agent_client_protocol::Responder;
+use agent_client_protocol::{RawJsonRpcId, Responder};
 use localixd_contracts::frame::ReqId;
 use serde_json::Value;
 
@@ -61,6 +61,13 @@ impl Owed {
             self.v1 = answer.get("protocolVersion").and_then(Value::as_u64) == Some(1);
         }
         Some(responder)
+    }
+
+    /// The client's own wire id of `req`, while it is owed (a question tied to it, `ids`).
+    pub(crate) fn wire_id(&self, req: ReqId) -> Option<RawJsonRpcId> {
+        self.kept
+            .get(&req)
+            .map(|(responder, _)| responder.id().clone())
     }
 
     /// Whether every request still owed waits on a turn's end (none owed included).

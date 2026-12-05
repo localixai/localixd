@@ -87,7 +87,7 @@ impl Host {
                 Err("not the harnesses checked".to_owned())
             }
         };
-        let answer = match found {
+        let changed = match found {
             Ok(found) => {
                 let mut changed = world.pool.update(found);
                 forget_removed(world, &made, &mut changed);
@@ -99,12 +99,7 @@ impl Host {
                 world.emit(machine::Event::Pool(harnesses::Event::Checked));
                 tell(world, &changed);
                 answer_made(world, made, Ok(&changed));
-                let result = HarnessesRefreshResult {
-                    harnesses: details(world),
-                    changed,
-                    meta: None,
-                };
-                world.serialized(&result)
+                Ok(changed)
             }
             Err(why) => {
                 world.log(
@@ -116,7 +111,15 @@ impl Host {
             }
         };
         for from in callers {
-            world.answer(from.conn, from.req, answer.clone());
+            // Each caller is told the harnesses as its device may see them (S1).
+            let answer = changed.clone().and_then(|changed| {
+                world.serialized(&HarnessesRefreshResult {
+                    harnesses: details(world, from.conn),
+                    changed,
+                    meta: None,
+                })
+            });
+            world.answer(from.conn, from.req, answer);
         }
     }
 }

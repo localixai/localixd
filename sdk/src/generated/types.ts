@@ -8448,6 +8448,26 @@ export type HarnessAuthMethod = {
   name: string;
   description?: string;
   kind: "agent" | "terminal" | "other";
+  terminal?: TerminalSignIn;
+  [key: string]: unknown;
+};
+
+/**
+ * What to run for a terminal sign-in on the daemon's machine, in the shape of ACP's McpServerStdio: the harness's program as the daemon starts it (command, then the rest of its argv and the method's args), with env the variables the harness's definition sets and the method's own. Given only for a terminal method, and only to a device that may sign the harness in (agents.login). A zero exit status is a sign-in made.
+ */
+export type TerminalSignIn = {
+  command: string;
+  args: string[];
+  env: TerminalVariable[];
+  [key: string]: unknown;
+};
+
+/**
+ * One variable of a terminal sign-in, as ACP's EnvVariable.
+ */
+export type TerminalVariable = {
+  name: string;
+  value: string;
   [key: string]: unknown;
 };
 

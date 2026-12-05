@@ -196,3 +196,40 @@ fn a_v2_answer_of_the_wrong_shape_is_no_start() {
     };
     assert_ne!(i32::from(error.code), LOWER_VERSION);
 }
+
+/// The daemon's `initialize` goes out as a request a v1 harness reads too: v1's terminal
+/// sign-in marker beside v2's (`localixd_acp1::harness_initialize`).
+#[test]
+fn the_initialize_to_a_harness_carries_the_v1_marker() {
+    use localixd_contracts::acp::{
+        ClientAuthCapabilities, ClientCapabilities, Implementation, InitializeRequest,
+        TerminalAuthCapabilities,
+    };
+    let auth = ClientAuthCapabilities::new().terminal(TerminalAuthCapabilities::new());
+    let request = InitializeRequest::new(
+        localixd_contracts::ProtocolVersion::V2,
+        Implementation::new("localixd", "0"),
+    )
+    .capabilities(ClientCapabilities::new().auth(auth));
+    let mut wire = HarnessWire::default();
+    let step = wire.sending(ToHarness::Initialize {
+        ask: AskId::new(1),
+        request: Box::new(request),
+    });
+    let [
+        ToHarness::Request {
+            ask,
+            method,
+            params,
+        },
+    ] = step.on.as_slice()
+    else {
+        panic!("not one request: {:?}", step.on);
+    };
+    assert_eq!((*ask, *method), (AskId::new(1), "initialize"));
+    assert_eq!(
+        params["clientCapabilities"],
+        json!({ "auth": { "terminal": true } })
+    );
+    assert!(matches!(wire, HarnessWire::Asked(_)));
+}

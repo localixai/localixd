@@ -8,7 +8,7 @@ use crate::caps::{ClientCaps, HarnessCaps};
 use crate::json::{self, Object, mark, marker};
 use crate::step::{Loss, Reason};
 use agent_client_protocol_schema::{ProtocolVersion, v1};
-use localixd_contracts::acp::Error;
+use localixd_contracts::acp::{Error, InitializeRequest};
 use serde_json::{Value, json};
 
 /// The versions the daemon speaks, for `-32022`'s `supported`.
@@ -61,6 +61,24 @@ pub(crate) fn client_request(params: &Value) -> Result<(Value, ClientCaps), Erro
     request.insert("capabilities".into(), Value::Object(v2));
     json::carry(params, &mut request, "_meta");
     Ok((Value::Object(request), ClientCaps::read(&caps)))
+}
+
+/// The daemon's v2 `initialize` for a harness, said so that a v1 harness reads it too: one
+/// request goes before the version is known (D3), and a v1 agent reads its client's
+/// capabilities under `clientCapabilities`, where v2's `capabilities` means nothing to it. So the
+/// client capability table read backwards for what a harness may gate on: `auth.terminal` `{}`
+/// → `true`, and a v1 harness lists its terminal sign-in methods as a v2 one does. The v2 schema
+/// leaves other properties open, and a v2 harness ignores the key.
+pub(crate) fn harness_request(request: &InitializeRequest) -> Result<Value, serde_json::Error> {
+    let mut params = serde_json::to_value(request)?;
+    let caps = params.get("capabilities").cloned().unwrap_or_default();
+    if json::get(&caps, "auth")
+        .and_then(|auth| json::get(auth, "terminal"))
+        .is_some()
+    {
+        params["clientCapabilities"] = json!({ "auth": { "terminal": true } });
+    }
+    Ok(params)
 }
 
 /// The core's v2 `initialize` answer → v1's, by the agent capability table read backwards:

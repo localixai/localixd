@@ -20,6 +20,8 @@ use serde_json::Value;
 
 use crate::HarnessConn;
 
+pub use sign_in::for_device;
+
 mod end;
 mod idle;
 mod refresh;
@@ -79,6 +81,9 @@ pub struct Checked {
     /// Whether `_ai.localix/harnesses/remove` takes it away: added from the registry, or a whole
     /// entry of `harnesses.toml`.
     pub removable: bool,
+    /// The variables its definition sets itself (`env`, and `bind`'s paths): what a terminal
+    /// sign-in adds to its command for a client (`sign_in.rs`, S3).
+    pub set_env: BTreeMap<String, String>,
 }
 
 impl HarnessEntry {

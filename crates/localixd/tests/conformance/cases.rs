@@ -33,6 +33,7 @@ pub(crate) use crate::restart::session_reopened_by_a_new_daemon;
 pub(crate) use crate::rules::{
     session_options_mark_unguarded_modes, session_updates_mark_subagents,
 };
+pub(crate) use crate::sign_in::{sign_in_link_and_form_answered, sign_in_terminal_method_listed};
 pub(crate) use crate::tail::session_open_from_tail;
 pub(crate) use crate::usage::usage_listed_watched_and_refreshed;
 pub(crate) use crate::v1::{

@@ -15,6 +15,7 @@
 
 mod client;
 mod harness;
+mod ids;
 mod outbox;
 mod owed;
 

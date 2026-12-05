@@ -138,14 +138,17 @@ impl Host {
     }
 }
 
-/// Every harness with what decided its state, in the order `initialize` lists them.
-fn details(world: &World) -> Vec<HarnessDetail> {
+/// Every harness with what decided its state, in the order `initialize` lists them, as the
+/// device of `conn` is told it (a terminal sign-in's command only to one that may sign the
+/// harness in, S1; to no one on a connection gone).
+fn details(world: &World, conn: ConnId) -> Vec<HarnessDetail> {
     let pool = world.pool();
+    let grant = world.peers().get(conn).map(crate::peers::Peer::grant);
     (pool.entries().iter())
         .map(|entry| {
             let mut detail = entry.detail();
             detail.auth_methods = pool.auth_methods(&entry.summary.id).map(<[_]>::to_vec);
-            detail
+            harnesses::for_device(detail, grant)
         })
         .collect()
 }
@@ -153,12 +156,12 @@ fn details(world: &World) -> Vec<HarnessDetail> {
 /// `_ai.localix/harnesses/changed` to every client that said `initialize`, each its device's
 /// harnesses only, when any of `changed` is one of them.
 fn tell(world: &mut World, changed: &[HarnessId]) {
-    let all = details(world);
     let told: Vec<(ConnId, HarnessesChanged)> = world
         .peers()
         .iter()
         .filter(|(_, peer)| peer.initialized())
         .filter_map(|(conn, peer)| {
+            let all = details(world, conn);
             let grant = peer.grant();
             let mine = |id: &HarnessId| grant.harnesses.as_ref().is_none_or(|own| own.contains(id));
             let changed: Vec<HarnessId> = changed.iter().filter(|id| mine(id)).cloned().collect();
@@ -245,7 +248,7 @@ impl Machine for Host {
             Call::HarnessesList(_) => {
                 let preparing = self.preparing_for(world, from.conn);
                 let result = HarnessesListResult {
-                    harnesses: details(world),
+                    harnesses: details(world, from.conn),
                     preparing,
                     meta: None,
                 };

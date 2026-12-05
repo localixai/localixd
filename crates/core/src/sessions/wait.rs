@@ -114,6 +114,8 @@ pub(super) enum Wait {
     Folder { from: Caller, then: Box<Then> },
     /// A client's answer to a question put to it.
     Answer { ask: u64, conn: ConnId },
+    /// A client's answer to a question tied to a request made for it (`tied.rs`).
+    Tied { number: u64 },
     /// A session file's print after a change of the daemon's own (`outside.rs`).
     Noted { id: SessionId, path: String },
     /// A session file's print after a change the watch could not name.

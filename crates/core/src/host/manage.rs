@@ -121,7 +121,7 @@ pub(super) fn answer_made(
         let answer = match checked {
             Err(error) => Err(error.clone()),
             Ok(changed) => {
-                let harnesses = details(world);
+                let harnesses = details(world, from.conn);
                 let changed = changed.to_vec();
                 match change {
                     HarnessChange::Add { .. } | HarnessChange::Define { .. } => {

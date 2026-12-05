@@ -80,8 +80,9 @@ fn sessions_dir(definition: &HarnessDefinition, env: &BTreeMap<String, String>) 
 pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> ResolvedHarness {
     let pass_env = definition.pass_env.as_deref().unwrap_or_default();
     let mut env = harness_environment(&machine.env, pass_env);
+    let mut set_env = BTreeMap::new();
     for (name, value) in definition.env.iter().flatten() {
-        env.insert(name.to_string(), value.clone());
+        set_env.insert(name.to_string(), value.clone());
     }
     let mut state = HarnessState::Ready;
     for (variable, command) in definition.bind.iter().flatten() {
@@ -92,10 +93,11 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
                 };
             }
             Some(path) => {
-                env.insert(variable.to_string(), path.clone());
+                set_env.insert(variable.to_string(), path.clone());
             }
         }
     }
+    env.extend(set_env.clone());
     let mut found: BTreeMap<&str, &Version> = BTreeMap::new();
     for need in definition.requires.iter().flatten() {
         if matches!(state, HarnessState::Missing { .. }) {
@@ -137,6 +139,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         state,
         argv: definition.argv.clone(),
         env,
+        set_env,
         source: None,
         removable: false,
         subagents: definition.subagents.clone(),

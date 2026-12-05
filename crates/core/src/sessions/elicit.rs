@@ -2,10 +2,10 @@
 //! tied to one of its sessions is put to that session's watchers like a permission (`asks.rs`), to
 //! those whose client said it takes the mode. The daemon offers every harness both modes at its
 //! `initialize`, so a harness may ask either; any other mode is `-32602`, as ACP answers a mode
-//! not advertised. A question tied to a request rather than a session (`requestId`) is `-32602`
-//! too: the daemon puts a harness's questions to a session's watchers, and none watches a request.
-//! When a link's flow completes the harness says `elicitation/complete`, and every watcher of its
-//! session that takes links hears it; the daemon remembers the newest [`LINKS`] links for that.
+//! not advertised. A question tied to a request rather than a session (`requestId`) goes to the
+//! one client the request was made for (`tied.rs`). When a link's flow completes the harness says
+//! `elicitation/complete`, and every watcher of its session that takes links hears it (the client
+//! of a tied link alone); the daemon remembers the newest [`LINKS`] links for that.
 //! <https://agentclientprotocol.com/protocol/v2/draft/elicitation>
 
 use localixd_contracts::acp::Error;
@@ -26,15 +26,14 @@ const COMPLETE: &str = "elicitation/complete";
 impl Sessions {
     /// A harness asks a form or a link of a person.
     pub(super) fn elicitation(&mut self, world: &mut World, from: HarnessCaller, params: Value) {
-        if params.get("sessionId").is_none() {
-            let reason = "a question tied to a request is not taken: the daemon puts a harness's questions to the watchers of one of its sessions";
-            return refuse(world, from, reason);
-        }
         let kind = match params["mode"].as_str() {
             Some("form") => Kind::Form,
             Some("url") => Kind::Url,
             _ => return refuse(world, from, "a mode the daemon does not take: form and url"),
         };
+        if params.get("sessionId").is_none() {
+            return self.tied(world, from, kind, params);
+        }
         if kind == Kind::Url
             && let (Some(link), Some(id)) = (
                 params["elicitationId"].as_str(),
@@ -54,6 +53,9 @@ impl Sessions {
         let Some(link) = params["elicitationId"].as_str() else {
             return;
         };
+        if self.tied_completed(world, conn, link) {
+            return;
+        }
         let Some(at) = self.asks.links.iter().position(|(id, _)| id == link) else {
             return;
         };

@@ -231,3 +231,35 @@ fn the_harness_version_is_read_from_its_answer() {
     assert_eq!(harness_version(&json!({ "protocolVersion": 3 })), None);
     assert_eq!(harness_version(&json!({})), None);
 }
+
+/// The daemon's one `initialize` for a harness says terminal sign-ins both ways: v2's
+/// `capabilities.auth.terminal` and, for a v1 harness, v1's `clientCapabilities.auth.terminal`;
+/// it reads as either version's request. One that says none adds nothing.
+#[test]
+fn the_harness_initialize_says_terminal_sign_ins_to_a_v1_harness_too() {
+    use agent_client_protocol_schema::v1;
+    use localixd_contracts::acp::{
+        ClientAuthCapabilities, ClientCapabilities, Implementation, InitializeRequest,
+        TerminalAuthCapabilities,
+    };
+    let plain = InitializeRequest::new(
+        localixd_contracts::ProtocolVersion::V2,
+        Implementation::new("localixd", "0"),
+    );
+    let auth = ClientAuthCapabilities::new().terminal(TerminalAuthCapabilities::new());
+    let terminal = plain
+        .clone()
+        .capabilities(ClientCapabilities::new().auth(auth));
+    let said = crate::harness_initialize(&terminal).unwrap();
+    assert_eq!(said["capabilities"]["auth"], json!({ "terminal": {} }));
+    assert_eq!(
+        said["clientCapabilities"],
+        json!({ "auth": { "terminal": true } })
+    );
+    let as_v1: v1::InitializeRequest = serde_json::from_value(said.clone()).unwrap();
+    assert!(as_v1.client_capabilities.auth.terminal);
+    let as_v2: InitializeRequest = serde_json::from_value(said).unwrap();
+    assert_eq!(as_v2, terminal);
+    let said = crate::harness_initialize(&plain).unwrap();
+    assert_eq!(said.get("clientCapabilities"), None);
+}

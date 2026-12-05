@@ -312,6 +312,7 @@ fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
     let Some(checked) = &resolved.checked else {
         return localixd_core::Checked {
             removable,
+            set_env: resolved.set_env.clone(),
             ..localixd_core::Checked::default()
         };
     };
@@ -323,6 +324,7 @@ fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
         upgrade: checked.upgrade.clone().map(String::from),
         url: checked.url.clone().map(String::from),
         removable,
+        set_env: resolved.set_env.clone(),
     }
 }
 

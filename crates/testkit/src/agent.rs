@@ -18,6 +18,7 @@ mod options;
 mod questions;
 mod rpc;
 mod script;
+mod sign_in;
 mod store;
 mod subagent;
 mod turn;
@@ -260,8 +261,14 @@ pub async fn serve(mut options: Options) -> Ended {
     }
     let requests: Requests = {
         let agent = Rc::clone(&agent);
-        Rc::new(move |method, params, cancel| {
-            Box::pin(handlers::request(Rc::clone(&agent), method, params, cancel))
+        Rc::new(move |method, params, cancel, id| {
+            let call = handlers::Request {
+                method,
+                params,
+                cancel,
+                id,
+            };
+            Box::pin(handlers::request(Rc::clone(&agent), call))
         })
     };
     let notifications: Notifications = {

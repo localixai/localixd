@@ -115,13 +115,21 @@ impl HarnessWire {
     /// A frame of the core's for the harness: what the harness gets (`on`) and what goes back to
     /// the core (`back`).
     pub fn sending(&mut self, frame: ToHarness) -> Step<ToHarness, Inbound> {
-        match (&mut *self, &frame) {
-            (Self::V1(codec), _) => codec.to_harness(frame),
-            (Self::Opening, ToHarness::Initialize { ask, .. }) => {
-                *self = Self::Asked(*ask);
-                passed(frame)
+        match (&mut *self, frame) {
+            (Self::V1(codec), frame) => codec.to_harness(frame),
+            (Self::Opening, ToHarness::Initialize { ask, request }) => {
+                *self = Self::Asked(ask);
+                // Said so that a v1 harness reads the capabilities too (`harness_initialize`).
+                match localixd_acp1::harness_initialize(&request) {
+                    Ok(params) => passed(ToHarness::Request {
+                        ask,
+                        method: "initialize",
+                        params,
+                    }),
+                    Err(_unserializable) => passed(ToHarness::Initialize { ask, request }),
+                }
             }
-            _ => passed(frame),
+            (_, frame) => passed(frame),
         }
     }
 

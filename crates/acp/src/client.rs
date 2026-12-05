@@ -12,10 +12,12 @@ use agent_client_protocol::{
     Agent, Builder, Client, ConnectionTo, Dispatch, Lines, UntypedMessage,
 };
 use futures::{Sink, Stream};
+use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+use crate::ids;
 use crate::outbox::{Inbox, Msg, Outbox};
 use crate::owed::{Kind, Owed};
 use crate::{AcpError, Deliver};
@@ -128,6 +130,10 @@ async fn run<D: Deliver>(
             Some(Msg::Settled(ask)) => {
                 sent.remove(&ask);
             }
+            // A client's requests are never looked up: only a harness names the core's.
+            Some(Msg::Lookup(_, answer)) => {
+                let _gone = answer.send(None);
+            }
             Some(Msg::Frame(frame)) => {
                 let alive = match frame {
                     ToClient::Answer { req, result } => {
@@ -143,15 +149,23 @@ async fn run<D: Deliver>(
                     ToClient::Ask {
                         ask,
                         method,
-                        params,
-                    } => match ask_client(connection, outbox, deliver, ask, method, params).await {
-                        Asked::Sent(handle) => {
-                            sent.insert(ask, handle);
-                            true
+                        mut params,
+                    } => {
+                        let asked = match tied(&owed, method, &mut params) {
+                            Ok(()) => {
+                                ask_client(connection, outbox, deliver, ask, method, params).await
+                            }
+                            Err(error) => failed(deliver, ask, error).await,
+                        };
+                        match asked {
+                            Asked::Sent(handle) => {
+                                sent.insert(ask, handle);
+                                true
+                            }
+                            Asked::Failed => true,
+                            Asked::Gone => false,
                         }
-                        Asked::Failed => true,
-                        Asked::Gone => false,
-                    },
+                    }
                     ToClient::Withdraw(ask) => sent.remove(&ask).is_none_or(
                         |handle: agent_client_protocol::RequestCancellationHandle| {
                             handle.cancel().is_ok()
@@ -176,6 +190,29 @@ enum Asked {
     Gone,
 }
 
+/// A question tied to one of the client's calls (`ids`) names it by the client's own id; a call
+/// no longer owed (answered meanwhile) cannot be named, and the question is failed.
+fn tied(owed: &Owed, method: &str, params: &mut Value) -> Result<(), Error> {
+    let Some(req) = ids::named_by_core(method, params) else {
+        return Ok(());
+    };
+    let id = owed.wire_id(req).ok_or_else(|| {
+        Error::invalid_params().data("the call this question is tied to was answered")
+    })?;
+    ids::for_client(params, &id);
+    Ok(())
+}
+
+/// The core's request `ask` answered with `error` before it went out.
+async fn failed<D: Deliver>(deliver: &D, ask: AskId, error: Error) -> Asked {
+    let result = Err(error);
+    if deliver.deliver(Inbound::Answer { ask, result }).await {
+        Asked::Failed
+    } else {
+        Asked::Gone
+    }
+}
+
 /// Sends the client a request of the core's; its answer is delivered as [`Inbound::Answer`].
 async fn ask_client<D: Deliver>(
     connection: &ConnectionTo<Client>,
@@ -187,15 +224,7 @@ async fn ask_client<D: Deliver>(
 ) -> Asked {
     let message = match UntypedMessage::new(method, params) {
         Ok(message) => message,
-        Err(error) => {
-            let answered = deliver
-                .deliver(Inbound::Answer {
-                    ask,
-                    result: Err(error.into()),
-                })
-                .await;
-            return if answered { Asked::Failed } else { Asked::Gone };
-        }
+        Err(error) => return failed(deliver, ask, error.into()).await,
     };
     let request = connection.send_request(message);
     let handle = request.cancellation_handle();

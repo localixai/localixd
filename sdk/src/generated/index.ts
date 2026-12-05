@@ -353,6 +353,8 @@ export type {
   HarnessMeta,
   HarnessPick,
   HarnessAuthMethod,
+  TerminalSignIn,
+  TerminalVariable,
   HarnessSummary,
   HarnessUsage,
   HistoryMeta,

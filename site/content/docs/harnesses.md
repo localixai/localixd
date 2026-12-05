@@ -129,8 +129,11 @@ step told to every client as it runs) and `harnesses/remove` takes one away, eac
 (below), and `harnesses/remove` takes such an entry out again. The list marks what
 `harnesses/remove` may take away (`removable`). A harness signs in through the daemon too: its `authMethods` are in the list
 once it has been started, and a client calls ACP's `auth/login`, `auth/status` and `providers/*`
-naming it, with `agents.login` ([the protocol](protocol.md#signing-a-harness-in)). The daemon
-keeps no credential: the harness keeps its own sign-in, as it does when it runs alone.
+naming it, with `agents.login` ([the protocol](protocol.md#signing-a-harness-in)). A harness
+that signs in in a terminal lists that method with the command to run on this machine (its own
+program and the method's arguments, with the variables its definition sets); one with no browser
+of its own asks the client that called `auth/login` for a link and a code. The daemon keeps no
+credential: the harness keeps its own sign-in, as it does when it runs alone.
 
 ## `harnesses.toml`
 

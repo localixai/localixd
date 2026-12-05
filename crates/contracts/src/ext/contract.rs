@@ -10,7 +10,7 @@ use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::sessions::SessionEntry;
-use crate::ext::sign_in::HarnessAuthMethod;
+use crate::ext::sign_in::{HarnessAuthMethod, TerminalSignIn, TerminalVariable};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
@@ -39,6 +39,8 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<HarnessSummary>("HarnessSummary");
     visit.shape::<HarnessDetail>("HarnessDetail");
     visit.shape::<HarnessAuthMethod>("HarnessAuthMethod");
+    visit.shape::<TerminalSignIn>("TerminalSignIn");
+    visit.shape::<TerminalVariable>("TerminalVariable");
     visit.shape::<RegistryAgent>("RegistryAgent");
     visit.shape::<DeviceGrant>("DeviceGrant");
     visit.shape::<AccessRefusal>("AccessRefusal");

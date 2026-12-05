@@ -25,6 +25,18 @@ Every change a person who runs localixd would notice. The format is
   address; this machine is always let in. The start's log line `tcp.listening` says what is
   listened on and where each value came from (flag, `daemon.toml`, default).
 
+- Every agent signs in by ACP's own means, the same from any client. The daemon tells each harness
+  at `initialize` that its client runs terminal sign-ins (`auth.terminal`, and v1's marker beside
+  it for a v1 harness), so an agent that signs in in a terminal (Claude Code's adapter) lists its
+  methods; each `terminal` method in `_ai.localix/harnesses/list` carries `terminal`, what to run
+  on the daemon's machine (`command`, `args`, `env`: the harness's program, the method's
+  arguments, the variables its definition sets), told only to a device with `agents.login` on
+  that harness. A harness's `elicitation/create` tied to a request (`requestId`) rather than a
+  session, such as a link to open and a code to type during `auth/login`, now goes to the one
+  client the request was made for, under that client's own id of its call, and the answer comes
+  back; its `elicitation/complete` goes to that client too. Before, it was refused with `-32602`,
+  so an agent with no browser could not hand a person its sign-in link.
+
 ### Changed
 
 - `[listen] tcp` takes any IP address (`0.0.0.0`, `[::]`, a LAN address) or `localhost`; a host

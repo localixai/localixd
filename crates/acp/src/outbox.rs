@@ -1,9 +1,9 @@
 //! A connection's one bounded channel: the shell's frames for it, the responders the SDK hands
 //! over, the requests settled, and the shell's word to close, in the order they were sent.
 
-use agent_client_protocol::Responder;
+use agent_client_protocol::{RawJsonRpcId, Responder};
 use localixd_contracts::frame::{AskId, ReqId};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 use crate::owed::Kind;
 
@@ -24,6 +24,9 @@ pub(crate) enum Msg<F> {
     Keep(ReqId, Box<Responder<serde_json::Value>>, Kind),
     /// A request of the core's was answered.
     Settled(AskId),
+    /// The core's number for the request the peer knows by this wire id, if one of the core's
+    /// is still in flight under it (a harness's `elicitation/create` tied to a request, `ids`).
+    Lookup(RawJsonRpcId, oneshot::Sender<Option<AskId>>),
     /// The shell closes the connection.
     Close,
 }

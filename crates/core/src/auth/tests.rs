@@ -234,3 +234,6 @@ fn an_unknown_harness_is_refused() {
         )]
     );
 }
+
+mod terminal;
+mod tied;

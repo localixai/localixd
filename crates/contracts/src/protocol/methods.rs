@@ -89,11 +89,11 @@ pub const CLIENT_METHODS_V2: &[(&str, Support)] = &[
     ),
     (
         "elicitation/create",
-        done("tied to a session, to its watchers that take the mode; to a request `-32602`"),
+        done("tied to a session, to its watchers; to a request, to the client it was made for"),
     ),
     (
         "elicitation/complete",
-        done("to the watchers of the link's session that take links"),
+        done("to the watchers of the link's session, or the client of a tied link"),
     ),
     ("auth/status_update", UNSTABLE),
     ("mcp/message", todo("see `AGENT_METHODS_V2`")),

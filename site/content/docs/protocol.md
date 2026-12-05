@@ -151,7 +151,10 @@ way.
 The daemon offers no file system and no terminal to an agent, whatever the client says it has.
 It offers every harness forms and links (`elicitation.form`, `elicitation.url`), and puts them
 only to clients whose own `capabilities.elicitation` names that mode ([Forms and
-links](#forms-and-links)). `authMethods` is empty: the daemon itself asks no sign-in. A harness's
+links](#forms-and-links)). It also says it runs terminal sign-ins (`auth.terminal`; to a v1
+harness, v1's `clientCapabilities.auth.terminal` beside it), so a harness lists the sign-in
+methods a client carries out by running its program. `authMethods` is empty: the daemon itself
+asks no sign-in. A harness's
 sign-in passes through it: its methods are in its detail, and a client calls ACP's sign-in methods
 naming the harness ([Signing a harness in](#signing-a-harness-in)).
 
@@ -367,9 +370,30 @@ A harness may ask a person to fill a form or open a link (`elicitation/create`, 
 `url`). A question tied to one of its sessions is put like a permission, to the watchers whose
 device may answer and whose client named that mode under `capabilities.elicitation` at
 `initialize`, the first answer the harness's. When a link's flow completes, the harness says
-`elicitation/complete`, and every watcher of the session that takes links hears it. A question
-tied to a request (`requestId`) rather than a session, or of another mode, is answered `-32602`
-to the harness; one asked of a turn that is cancelled is answered `cancel`.
+`elicitation/complete`, and every watcher of the session that takes links hears it. A question of
+another mode is answered `-32602` to the harness; one asked of a turn that is cancelled is
+answered `cancel`.
+
+A question tied to a request rather than a session (`requestId`, before any session: a harness
+signing a person in during `auth/login` asks for a link to open or a code to type) goes to the one
+client the request was made for, and its `requestId` is that client's own id of its call. It is
+put only when the request is one the daemon passed this harness for that client and still waits
+on (`auth/login` and the other sign-in methods, `tool_call/cancel`, `terminal/cancel`), the
+client named the mode, and its device still may make the call (`agents.login` for a sign-in,
+`sessions.approve` for a session's call). The client's answer goes to the harness as it came; a
+client that leaves or fails the question is answered `cancel` for it. The harness's
+`elicitation/complete` of such a link goes to that client. Anything else tied to a request is
+`-32602` to the harness, and at most 64 such questions are open at once.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":17,"method":"auth/login","params":{"methodId":"device","_meta":{"ai.localix/harness":{"id":"example-agent"}}}}
+{"jsonrpc":"2.0","id":"q-8","method":"elicitation/create","params":{"requestId":17,"mode":"url","elicitationId":"device-1","url":"https://example.com/device","message":"Open the link to sign in"}}
+{"jsonrpc":"2.0","id":"q-8","result":{"action":"accept"}}
+{"jsonrpc":"2.0","method":"elicitation/complete","params":{"elicitationId":"device-1"}}
+{"jsonrpc":"2.0","id":"q-9","method":"elicitation/create","params":{"requestId":17,"mode":"form","message":"The code the page shows","requestedSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}}}
+{"jsonrpc":"2.0","id":"q-9","result":{"action":"accept","content":{"code":"123456"}}}
+{"jsonrpc":"2.0","id":17,"result":{}}
+```
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":"q-7","method":"elicitation/create","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","mode":"url","elicitationId":"sign-in-1","url":"https://example.com/sign-in","message":"Sign in to the service"}}
@@ -621,8 +645,18 @@ added from the registry, or a whole entry of `harnesses.toml`) and absent for an
 found on PATH, or an `extends` entry under an id of its own): a client offers to remove only
 those. `authMethods`, once the daemon has started the harness, are the ways it
 signs in, as its own `initialize` said: each an `id` for `auth/login`, a `name`, and a `kind`
-(`agent`: the harness signs the person in itself when asked; `terminal`: the person runs its
-command in a terminal; `other`).
+(`agent`: the harness signs the person in itself when asked, perhaps asking the client a link or a
+form on the way, [Forms and links](#forms-and-links); `terminal`: the person runs its command in a
+terminal; `other`). A `terminal` method is never passed to `auth/login`: its `terminal` says what
+to run in an interactive terminal on the daemon's machine, in the shape of ACP's own program to run
+(`command`, `args`, `env`): the harness's program as the daemon starts it, then the rest of its
+argv and the method's `args`, with `env` the variables its definition sets (`env`, `bind`) and the
+method's own (a later one of a name wins). A zero exit status is a sign-in made; then
+`auth/status` says so. The daemon's own environment is not repeated (a `passEnv` variable is the
+machine's), and `terminal` is told only to a device that may sign the harness in
+(`agents.login`): it names the person's folders. Only a client on the daemon's machine can run it;
+a client over the link (a phone) cannot, and signs in with an `agent` method, or asks the person
+to run the command there.
 `preparing`, when the daemon is making harnesses ready, is where that stands, as
 `harnesses/preparing` (below) last told it.
 
@@ -713,6 +747,17 @@ nothing of what crosses.
 {"jsonrpc":"2.0","method":"auth/status_update","params":{"state":"authenticated","_meta":{"ai.localix/harness":{"id":"example-agent"}}}}
 {"jsonrpc":"2.0","id":17,"result":{}}
 ```
+
+A harness that signs in in a terminal lists the method with what to run (its detail's
+`authMethods`, [`_ai.localix/harnesses/list`](#ai-localix-harnesses-list)); the client runs it in a
+terminal on the daemon's machine, then asks `auth/status`:
+
+```json localix HarnessAuthMethod
+{"id":"subscription","name":"Subscription","kind":"terminal","terminal":{"command":"/home/ana/.localixd/agents/example-agent/bin/example-agent-acp","args":["--cli","auth","login"],"env":[{"name":"EXAMPLE_HOME","value":"/home/ana/.example"}]}}
+```
+
+A harness with no browser of its own asks the client a link and a code during `auth/login`
+([Forms and links](#forms-and-links)), so a client on another machine signs it in the same way.
 
 ### `_ai.localix/files/list`
 
@@ -1403,8 +1448,6 @@ Every method, notification and `_meta` key of `ai.localix.schema.json`, and ever
 `crates/contracts/src/protocol/` marks done, is what the core serves. What ACP leaves to an agent
 and the daemon does not take up yet:
 
-- `elicitation/create` tied to a request (`requestId`) rather than a session: `-32602` to the
-  harness ([Forms and links](#forms-and-links)).
 - The unstable methods and capabilities the tables call unstable (`session/fork`,
   `session/archive`, `session/status` and the like): `-32601`,
   never advertised.

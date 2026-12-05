@@ -7,6 +7,7 @@
 //! The registries below are the one place each family's slice is named; a family changes its
 //! own types in its own module and never these lines.
 
+use localixd_contracts::access::Capability;
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::ReqId;
 use serde_json::Value;
@@ -116,6 +117,29 @@ pub enum Waiting {
     Auth(auth::Waiting),
     /// Usage's (a harness's program asked, its windows kept).
     Usage(usage::Waiting),
+}
+
+impl Waiting {
+    /// The client a request to a harness was made for, and what its device needs to be put a
+    /// question tied to that request (`sessions/tied.rs`): a sign-in call passed through needs
+    /// `agents.login`, a session's call passed through `sessions.approve`. None for a request the
+    /// daemon makes for itself or for many clients.
+    #[must_use]
+    pub(crate) fn for_client(&self) -> Option<(Caller, Capability)> {
+        match self {
+            Self::Auth(auth::Waiting::Forward(from)) => Some((*from, Capability::AgentsLogin)),
+            Self::Sessions(waiting) => waiting
+                .passed_for()
+                .map(|from| (from, Capability::SessionsApprove)),
+            Self::Pool(_)
+            | Self::Index(_)
+            | Self::Access(_)
+            | Self::Files(_)
+            | Self::Git(_)
+            | Self::Host(_)
+            | Self::Usage(_) => None,
+        }
+    }
 }
 
 /// What is due, by family. `Copy` while every family's due is; a family whose due holds an

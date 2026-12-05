@@ -33,9 +33,10 @@ impl From<Value> for Reply {
     }
 }
 
-/// What answers a request: its method, params and cancel.
-pub(super) type Requests =
-    Rc<dyn Fn(String, Value, Abort) -> Pin<Box<dyn Future<Output = Result<Reply, RpcError>>>>>;
+/// What answers a request: its method, params, cancel and id (a question tied to it names it).
+pub(super) type Requests = Rc<
+    dyn Fn(String, Value, Abort, Value) -> Pin<Box<dyn Future<Output = Result<Reply, RpcError>>>>,
+>;
 /// What hears a notification.
 pub(super) type Notifications = Rc<dyn Fn(&str, &Value)>;
 
@@ -322,7 +323,7 @@ impl Call {
             .borrow_mut()
             .insert(key.clone(), cancel.clone());
         let initialize = method == "initialize";
-        let reply = requests(method, params, cancel).await;
+        let reply = requests(method, params, cancel, self.id.clone()).await;
         self.incoming.borrow_mut().remove(&key);
         if initialize && reply.is_ok() {
             self.guard.initialized.set(true);

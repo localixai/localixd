@@ -4,8 +4,9 @@
 
 use localixd_contracts::ProtocolVersion;
 use localixd_contracts::acp::{
-    ClientCapabilities, ElicitationCapabilities, ElicitationFormCapabilities,
-    ElicitationUrlCapabilities, Error, Implementation, InitializeRequest,
+    ClientAuthCapabilities, ClientCapabilities, ElicitationCapabilities,
+    ElicitationFormCapabilities, ElicitationUrlCapabilities, Error, Implementation,
+    InitializeRequest, TerminalAuthCapabilities,
 };
 use localixd_contracts::frame::{AskId, ToHarness};
 use localixd_contracts::ids::HarnessId;
@@ -101,16 +102,22 @@ impl World {
             Dest::Harness(conn),
         );
         // What the daemon, a client of the harness, takes of it: forms and links, put to the
-        // session's watchers that take them (`sessions/asks.rs`); no file system and no terminal
-        // (S3).
+        // session's watchers that take them (`sessions/asks.rs`) or to the client a request was
+        // made for (`sessions/tied.rs`); terminal sign-in methods, which a client runs itself
+        // (`sign_in.rs`); no file system and no terminal of a client (S3).
         let elicitation = ElicitationCapabilities::new()
             .form(ElicitationFormCapabilities::new())
             .url(ElicitationUrlCapabilities::new());
+        let auth = ClientAuthCapabilities::new().terminal(TerminalAuthCapabilities::new());
         let request = InitializeRequest::new(
             ProtocolVersion::V2,
             Implementation::new("localixd", self.version.clone()).title("Localix"),
         )
-        .capabilities(ClientCapabilities::new().elicitation(elicitation));
+        .capabilities(
+            ClientCapabilities::new()
+                .elicitation(elicitation)
+                .auth(auth),
+        );
         self.send_harness(
             conn,
             ToHarness::Initialize {
@@ -176,9 +183,8 @@ impl World {
                 self.pool
                     .capabilities
                     .insert(harness.clone(), answer["capabilities"].clone());
-                let signs_in = self
-                    .pool
-                    .signs_in(&harness, super::sign_in::methods(&answer));
+                let methods = super::sign_in::methods(&answer, self.pool.entry(&harness));
+                let signs_in = self.pool.signs_in(&harness, methods);
                 let said = serde_json::from_value::<Implementation>(answer["info"].clone());
                 let learned = self.pool.said.contains_key(&harness);
                 if let (Ok(said), Some(entry)) = (said, self.pool.entry_mut(&harness))

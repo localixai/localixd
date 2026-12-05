@@ -34,7 +34,7 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    const fn method(&self) -> &'static str {
+    pub(super) const fn method(&self) -> &'static str {
         match self {
             Self::Permission => PERMISSION,
             Self::Form | Self::Url => ELICITATION,
@@ -50,7 +50,7 @@ impl Kind {
     }
 
     /// Whether a client that said it takes `takes` may be put it.
-    const fn taken_by(&self, takes: Takes) -> bool {
+    pub(super) const fn taken_by(&self, takes: Takes) -> bool {
         match self {
             Self::Permission => true,
             Self::Form => takes.form,
@@ -78,6 +78,8 @@ pub(super) struct Asks {
     /// The links put to watchers whose completion may still come, oldest first, each by its
     /// `elicitationId` with its session (`elicit.rs`); at most [`super::elicit::LINKS`].
     pub(super) links: std::collections::VecDeque<(String, SessionId)>,
+    /// The questions tied to a request rather than a session (`tied.rs`).
+    pub(super) tied: super::tied::Tied,
 }
 
 /// Whether `conn`'s device may answer and its client takes a question of `kind`.
@@ -258,6 +260,7 @@ impl Sessions {
     /// The harness's process ended: its sessions are closed in it, their turns failed and their
     /// questions withdrawn (there is nobody to answer).
     pub(super) fn harness_ended(&mut self, world: &mut World, harness: &HarnessId) {
+        self.tied_ended(world, harness);
         for id in self.live.in_harness(harness) {
             let name = super::picker::name_of(world.pool(), harness);
             self.fail_turn(world, &id, &format!("{name} stopped: its process ended"));

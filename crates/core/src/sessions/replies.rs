@@ -35,6 +35,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Written
         | Wait::Learned { .. }
         | Wait::Answer { .. }
+        | Wait::Tied { .. }
         | Wait::Noted { .. }
         | Wait::Judged { .. } => None,
     }
@@ -102,6 +103,9 @@ impl Sessions {
             (wait @ Wait::Deleted { .. }, Reply::Rpc(Ok(_))) => self.deleted(world, wait),
             (Wait::Answer { ask, conn }, Reply::Rpc(result)) => {
                 self.asked(world, ask, conn, result);
+            }
+            (Wait::Tied { number }, Reply::Rpc(result)) => {
+                self.tied_answered(world, number, result);
             }
             (Wait::Written, Reply::Store(StoreAnswer::Done)) => {}
             (Wait::Folder { from, then }, Reply::Read(ReadAnswer::Folder(read))) => {

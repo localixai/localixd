@@ -76,7 +76,7 @@ each version's own place, `capabilities._meta` in v2 and `clientCapabilities._me
 
 | v1                                                                  | v2                                     | How                                                             |
 | ------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------- |
-| `clientCapabilities.auth.terminal`                                  | `capabilities.auth.terminal`           | `true` ↔ `{}`                                                   |
+| `clientCapabilities.auth.terminal`                                  | `capabilities.auth.terminal`           | `true` ↔ `{}`; the daemon's `initialize` to a harness says both  |
 | `clientCapabilities.elicitation`                                    | `capabilities.elicitation`             | kept                                                            |
 | `fs`, `terminal`, `plan`, `subagents`, `session.*` of a client      | none                                   | kept by the translator; they decide what the client is sent     |
 | `clientCapabilities._meta["ai.localix/terminals"]`                  | none                                   | ours: kept by the translator, display terminals for a v1 client |
@@ -107,8 +107,9 @@ ended and nobody reported a failure.
 - Boolean options for a client without `session.configOptions.boolean`.
 - Whole-message replacements and clears, which v1 chunks can only append to.
 - `tool_call/cancel`, `terminal/cancel` and the `paused` status.
-- A v1 harness sees no client capabilities in the daemon's v2 `initialize`, so it sends no
-  elicitation, plan operations or subagent updates it would gate on them.
+- A v1 harness sees no client capabilities in the daemon's v2 `initialize` but v1's
+  `clientCapabilities.auth.terminal` (said beside v2's, so it lists its terminal sign-ins), so it
+  sends no elicitation, plan operations or subagent updates it would gate on them.
 - Stable message ids across a replay, from a v1 harness that sends chunks without a
   `messageId`: the ids the translator gives them live and on a `session/load` differ, so a v2
   client cannot match a replayed message to the one it saw (v2 asks a retained user message to

@@ -9,13 +9,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use agent_client_protocol::{
-    Agent, Builder, Client, ConnectionTo, Dispatch, Lines, Responder, UntypedMessage,
+    Agent, Builder, Client, ConnectionTo, Dispatch, Lines, RawJsonRpcId, Responder, UntypedMessage,
 };
 use futures::{Sink, Stream};
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToHarness};
 use serde_json::Value;
+use tokio::sync::oneshot;
 
+use crate::ids;
 use crate::outbox::{Inbox, Msg, Outbox};
 use crate::owed::Kind;
 use crate::{AcpError, Deliver};
@@ -45,8 +47,11 @@ where
         .on_receive_dispatch(
             async move |dispatch: Dispatch, _connection: ConnectionTo<Agent>| {
                 match dispatch {
-                    Dispatch::Request(UntypedMessage { method, params }, responder) => {
+                    Dispatch::Request(UntypedMessage { method, mut params }, responder) => {
                         let req = ReqId::new(numbers.fetch_add(1, Ordering::Relaxed));
+                        if let Some(named) = ids::named_by_harness(&method, &params) {
+                            ids::for_core(&mut params, lookup(&keeper, named).await);
+                        }
                         if keeper
                             .keep(Msg::Keep(req, Box::new(responder), Kind::Other))
                             .await
@@ -87,6 +92,8 @@ async fn run<D: Deliver>(
     deliver: &D,
 ) {
     let mut kept: BTreeMap<ReqId, Box<Responder<Value>>> = BTreeMap::new();
+    // The wire id of each request of the core's in flight, for a question tied to one (`ids`).
+    let mut sent: BTreeMap<AskId, RawJsonRpcId> = BTreeMap::new();
     loop {
         let msg = tokio::select! {
             biased;
@@ -99,11 +106,21 @@ async fn run<D: Deliver>(
                 kept.insert(req, responder);
                 true
             }
-            Some(Msg::Settled(_)) => true,
+            Some(Msg::Settled(ask)) => {
+                sent.remove(&ask);
+                true
+            }
+            Some(Msg::Lookup(named, answer)) => {
+                let ask = (sent.iter()).find_map(|(ask, id)| (*id == named).then_some(*ask));
+                // The asker may be gone: nothing is to be told then.
+                let _gone = answer.send(ask);
+                true
+            }
             Some(Msg::Frame(frame)) => match frame {
                 ToHarness::Initialize { ask, request } => match serde_json::to_value(&*request) {
                     Ok(params) => {
-                        send(connection, outbox, deliver, ask, "initialize", params).await
+                        let out = (ask, "initialize", params);
+                        send(connection, (outbox, deliver), &mut sent, out).await
                     }
                     Err(error) => {
                         let error = Error::internal_error().data(error.to_string());
@@ -115,7 +132,15 @@ async fn run<D: Deliver>(
                     ask,
                     method,
                     params,
-                } => send(connection, outbox, deliver, ask, method, params).await,
+                } => {
+                    send(
+                        connection,
+                        (outbox, deliver),
+                        &mut sent,
+                        (ask, method, params),
+                    )
+                    .await
+                }
                 ToHarness::Notify { method, params } => UntypedMessage::new(method, params)
                     .and_then(|message| connection.send_notification(message))
                     .is_ok(),
@@ -132,22 +157,32 @@ async fn run<D: Deliver>(
     }
 }
 
-/// Sends the harness a request of the core's; its answer is delivered as [`Inbound::Answer`],
-/// as it came (an `initialize` answer too: the shell reads the version in it). `false` when the
-/// connection or the shell is gone.
+/// The core's number for the request of its that the harness knows by `named`, asked of the
+/// connection's task, which alone keeps the wire ids (one order, no lock, P2); none when the
+/// core has none in flight under it or the task is gone.
+async fn lookup(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<AskId> {
+    let (answer, answered) = oneshot::channel();
+    if !keeper.keep(Msg::Lookup(named, answer)).await {
+        return None;
+    }
+    answered.await.ok().flatten()
+}
+
+/// Sends the harness a request of the core's, keeping its wire id in `sent` until it settles;
+/// its answer is delivered as [`Inbound::Answer`], as it came (an `initialize` answer too: the
+/// shell reads the version in it). `false` when the connection or the shell is gone.
 async fn send<D: Deliver>(
     connection: &ConnectionTo<Agent>,
-    outbox: &Outbox<ToHarness>,
-    deliver: &D,
-    ask: AskId,
-    method: &str,
-    params: Value,
+    (outbox, deliver): (&Outbox<ToHarness>, &D),
+    sent: &mut BTreeMap<AskId, RawJsonRpcId>,
+    (ask, method, params): (AskId, &str, Value),
 ) -> bool {
     match UntypedMessage::new(method, params) {
         Ok(message) => {
             let answer = answered(outbox, deliver, ask);
-            connection
-                .send_request(message)
+            let request = connection.send_request(message);
+            sent.insert(ask, request.id().clone());
+            request
                 .on_receiving_result(move |result| answer(result.map(Ok)))
                 .is_ok()
         }

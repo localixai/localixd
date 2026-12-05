@@ -241,7 +241,10 @@ fn an_agent_that_needs_a_sign_in_refuses_sessions_until_auth_login() {
     let init = client.initialize();
     assert_eq!(
         init["authMethods"],
-        json!([{ "type": "agent", "methodId": "login", "name": "Log in" }])
+        json!([
+            { "type": "agent", "methodId": "login", "name": "Log in" },
+            { "type": "agent", "methodId": "link", "name": "Log in with a link" },
+        ])
     );
     let new = json!({ "cwd": "/tmp", "mcpServers": [] });
     let refused = client.send("session/new", &new);

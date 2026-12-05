@@ -125,7 +125,7 @@ pub const AGENT_CAPABILITIES_V2: &[(&str, Support)] = &[
 pub const CLIENT_CAPABILITIES_V2: &[(&str, Support)] = &[
     (
         "auth.terminal",
-        todo("a sign-in run in a terminal, with `agents.login` (S1)"),
+        done("offered to every harness; its command told to devices with `agents.login` (S1)"),
     ),
     (
         "elicitation.form",

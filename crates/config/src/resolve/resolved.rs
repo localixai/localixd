@@ -95,6 +95,11 @@ pub struct ResolvedHarness {
     pub argv: Argv,
     /// Its whole environment.
     pub env: BTreeMap<String, String>,
+    /// The variables of [`env`](Self::env) its definition sets itself (`env`, and `bind`'s
+    /// paths): what a terminal sign-in adds to the harness's command (S3); never the daemon's
+    /// environment it passes.
+    #[serde(skip)]
+    pub set_env: BTreeMap<String, String>,
     /// What a person needs to make it run; absent when it needs no command.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<CheckedCommand>,

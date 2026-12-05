@@ -16,28 +16,33 @@ const ACCEPTED: [&str; 4] = ["text", "resource_link", "image", "resource"];
 /// The MCP transports the SDK knows; the fake says `stdio` and `http`.
 const TRANSPORTS: [&str; 3] = ["stdio", "http", "sse"];
 
+/// One request to answer: its method, params, cancel and id.
+pub(super) struct Request {
+    pub(super) method: String,
+    pub(super) params: Value,
+    pub(super) cancel: Abort,
+    pub(super) id: Value,
+}
+
 /// Answers one request.
-pub(super) async fn request(
-    agent: Rc<Agent>,
-    method: String,
-    params: Value,
-    cancel: Abort,
-) -> Result<Reply, RpcError> {
+pub(super) async fn request(agent: Rc<Agent>, call: Request) -> Result<Reply, RpcError> {
+    let Request {
+        method,
+        params,
+        cancel,
+        id,
+    } = call;
     if agent.options.has(Quirk::V1) {
         return super::v1::request(agent, method, params, cancel).await;
     }
     match method.as_str() {
         "initialize" => match version_refused(&params) {
             Some(refused) => Err(refused),
-            None => Ok(initialize(&agent).into()),
+            None => Ok(initialize(&agent, &params).into()),
         },
-        "auth/login" => {
-            if params["methodId"] != "login" {
-                return Err(RpcError::invalid_params(params));
-            }
-            agent.signed_in.set(true);
-            Ok(json!({}).into())
-        }
+        "auth/login" => super::sign_in::login(&agent, &params, &cancel, id)
+            .await
+            .map(Reply::from),
         "auth/logout" => {
             agent.signed_in.set(!agent.options.has(Quirk::RequireAuth));
             Ok(json!({}).into())
@@ -85,12 +90,8 @@ pub(super) fn notified(agent: &Agent, method: &str, params: &Value) {
     }
 }
 
-fn initialize(agent: &Agent) -> Value {
-    let methods = if agent.options.has(Quirk::RequireAuth) {
-        json!([{ "type": "agent", "methodId": "login", "name": "Log in" }])
-    } else {
-        json!([])
-    };
+fn initialize(agent: &Agent, params: &Value) -> Value {
+    let methods = super::sign_in::methods(agent, params);
     json!({
         "protocolVersion": 2,
         "info": { "name": agent.options.name, "version": "1.0.0" },

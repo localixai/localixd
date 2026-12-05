@@ -161,6 +161,32 @@ impl Daemon {
         }
     }
 
+    /// Sends a request without waiting for its answer, for a case that answers the daemon's own
+    /// requests meanwhile (a sign-in that asks a link and a form); [`Daemon::answered`] waits.
+    ///
+    /// # Errors
+    /// A [`Failure`] when stdin is closed.
+    pub fn call(&mut self, method: &str, params: &Value) -> Result<u64, Failure> {
+        let id = self.next_id;
+        self.next_id += 1;
+        let message = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        self.send(message, None)?;
+        Ok(id)
+    }
+
+    /// Waits for the answer to the request `id` of `method` sent by [`Daemon::call`].
+    ///
+    /// # Errors
+    /// A [`Failure`] as for [`Daemon::request`].
+    pub fn answered(&mut self, id: u64, method: &str) -> Result<Value, Failure> {
+        loop {
+            let message = self.receive(Some((id, method)))?;
+            if message.get("id") == Some(&json!(id)) {
+                return Ok(message);
+            }
+        }
+    }
+
     /// Answers the daemon's request `id` (a question it put: a permission) with `result`.
     ///
     /// # Errors

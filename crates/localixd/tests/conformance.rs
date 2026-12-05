@@ -35,6 +35,8 @@ mod reopen;
 mod restart;
 #[path = "conformance/rules.rs"]
 mod rules;
+#[path = "conformance/sign_in.rs"]
+mod sign_in;
 #[path = "conformance/tail.rs"]
 mod tail;
 #[path = "conformance/usage.rs"]
@@ -59,6 +61,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         moves::prepare(case, home)?;
         restart::prepare(case, home)?;
         rules::prepare(case, home)?;
+        sign_in::prepare(case, home)?;
         v1::prepare(case, home)
     })?;
     body(&mut daemon)?;
@@ -73,6 +76,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| moves::shape(case))
         .or_else(|| restart::shape(case))
         .or_else(|| rules::shape(case))
+        .or_else(|| sign_in::shape(case))
         .or_else(|| acp::shape(case))
         .unwrap_or_else(|| cases::shape(case));
     let lines = daemon
@@ -141,4 +145,6 @@ cases!(
     session_reopened_by_a_new_daemon,
     session_options_mark_unguarded_modes,
     session_updates_mark_subagents,
+    sign_in_terminal_method_listed,
+    sign_in_link_and_form_answered,
 );
