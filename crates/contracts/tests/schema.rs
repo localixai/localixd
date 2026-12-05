@@ -20,6 +20,8 @@ mod check;
 mod mutants;
 #[path = "schema/sample.rs"]
 mod sample;
+#[path = "schema/strings.rs"]
+mod strings;
 
 use std::collections::BTreeSet;
 

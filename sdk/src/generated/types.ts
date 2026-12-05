@@ -8052,6 +8052,9 @@ export type FilesWatchResult = {
   [key: string]: unknown;
 };
 
+/**
+ * Not checked by this type: oneOf.
+ */
 export type FilesWriteParams = {
   root: string;
   _meta?: {
@@ -8059,6 +8062,17 @@ export type FilesWriteParams = {
   };
   path: string;
   text: string;
+  data?: string;
+  base: string | null;
+  [key: string]: unknown;
+} | {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  path: string;
+  text?: string;
+  data: string;
   base: string | null;
   [key: string]: unknown;
 };

@@ -315,7 +315,7 @@ export interface AgentRequests {
    */
   "_ai.localix/files/read": { params: T.FilesReadParams; result: T.FilesReadResult };
   /**
-   * Writes a file whole, atomically. `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is.
+   * Writes a file whole, atomically, from exactly one of `text` (its UTF-8 bytes) and `data` (any bytes, base64 with the standard alphabet and padding, at most 32 MiB of it: 24 MiB of file). `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is.
    */
   "_ai.localix/files/write": { params: T.FilesWriteParams; result: T.FilesWriteResult };
   /**

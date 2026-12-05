@@ -108,9 +108,16 @@ impl From<Call> for Then {
             Call::Read(p) => Self::Op(FilesOp::Read { path: p.path }),
             Call::Write(p) => {
                 let FilesWriteParams {
-                    path, text, base, ..
+                    path,
+                    content,
+                    base,
+                    ..
                 } = *p;
-                Self::Op(FilesOp::Write { path, text, base })
+                Self::Op(FilesOp::Write {
+                    path,
+                    content,
+                    base,
+                })
             }
             Call::Mkdir(p) => Self::Op(FilesOp::Mkdir { path: p.path }),
             Call::Rename(p) => {

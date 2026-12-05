@@ -42,7 +42,7 @@
       "_ai.localix/files/write": {
         "request": "#/$defs/FilesWriteParams",
         "result": "#/$defs/FilesWriteResult",
-        "description": "Writes a file whole, atomically. `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is."
+        "description": "Writes a file whole, atomically, from exactly one of `text` (its UTF-8 bytes) and `data` (any bytes, base64 with the standard alphabet and padding, at most 32 MiB of it: 24 MiB of file). `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is."
       },
       "_ai.localix/files/mkdir": {
         "request": "#/$defs/FilesMkdirParams",
@@ -1284,11 +1284,17 @@
         "text": {
           "type": "string"
         },
+        "data": {
+          "type": "string",
+          "maxLength": 33554432,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+        },
         "base": {
           "type": ["string", "null"]
         }
       },
-      "required": ["root", "path", "text", "base"],
+      "required": ["root", "path", "base"],
+      "oneOf": [{ "required": ["text"] }, { "required": ["data"] }],
       "x-side": "agent",
       "x-method": "_ai.localix/files/write"
     },

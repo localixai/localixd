@@ -88,20 +88,20 @@ pub fn read(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
     Ok(FilesDone::Read(Box::new(answered)))
 }
 
-/// `files/write`: the file replaced whole, atomically, if it is the version `base` names.
+/// `files/write`: the file replaced whole with `bytes` (a write's text, or its data decoded),
+/// atomically, if it is the version `base` names.
 ///
 /// # Errors
 /// `outside`, `conflict`, `not-a-file` about `path`; the machine's failure.
 pub fn write(
     root: &str,
     path: &str,
-    text: &str,
+    bytes: &[u8],
     base: Option<&str>,
 ) -> Result<FilesDone, FilesFailure> {
     let root = Path::new(root);
     let file = resolve(root, path)?;
-    let written =
-        write::replace(&file, text.as_bytes(), base).map_err(|error| told(root, &error))?;
+    let written = write::replace(&file, bytes, base).map_err(|error| told(root, &error))?;
     let size = i64::try_from(written.size)
         .ok()
         .and_then(|size| SafeInt::try_from(size).ok())

@@ -15,6 +15,8 @@
 mod access;
 #[path = "conformance/acp.rs"]
 mod acp;
+#[path = "conformance/bytes.rs"]
+mod bytes;
 #[path = "conformance/cases.rs"]
 mod cases;
 #[path = "conformance/detected.rs"]
@@ -65,6 +67,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| tail::shape(case))
         .or_else(|| reopen::shape(case))
         .or_else(|| machine::shape(case))
+        .or_else(|| bytes::shape(case))
         .or_else(|| usage::shape(case))
         .or_else(|| extension::shape(case))
         .or_else(|| moves::shape(case))
@@ -124,6 +127,7 @@ cases!(
     files_made_moved_deleted,
     files_viewer_reads_only,
     files_watch_told,
+    files_bytes_written_and_read,
     git_read_and_changed,
     git_approver_refused,
     machine_info_and_harnesses,

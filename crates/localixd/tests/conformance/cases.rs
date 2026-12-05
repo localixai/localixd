@@ -14,6 +14,7 @@ pub(crate) use crate::acp::{
 use localixd_conformance::{Daemon, Failure, Outcome, ensure};
 use serde_json::{Value, json};
 
+pub(crate) use crate::bytes::files_bytes_written_and_read;
 pub(crate) use crate::detected::{
     harnesses_detected_from_cache, harnesses_refresh_finds_installed,
 };

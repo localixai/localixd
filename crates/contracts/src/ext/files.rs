@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::wire::{Count, Meta, NonNegative, SafeInt, nullable, present};
+use crate::wire::{Base64, Count, Meta, NonNegative, SafeInt, nullable, present};
 
 pub use super::paths::{EntryPath, RelativePath, Root};
 pub use super::search::{
@@ -140,23 +140,116 @@ pub struct FilesReadResult {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/files/write`'s params: a file written whole, atomically.
+/// `_ai.localix/files/write`'s params: a file written whole, atomically. On the wire its content
+/// is exactly one of `text` and `data` (the schema's `oneOf`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
+#[serde(try_from = "WriteWire", into = "WriteWire")]
 pub struct FilesWriteParams {
     /// The folder.
     pub root: Root,
     /// The file.
     pub path: EntryPath,
-    /// Its new text.
-    pub text: String,
+    /// Its new content.
+    pub content: WriteContent,
     /// The hash it replaces; `null`: the file must not exist.
-    #[serde(deserialize_with = "nullable")]
     pub base: Option<String>,
     /// ACP's extension space.
+    pub meta: Option<Meta>,
+}
+
+/// What a write puts in a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WriteContent {
+    /// Text, written as its UTF-8 bytes (`text`).
+    Text(String),
+    /// Any bytes, base64 on the wire (`data`): at most [`BASE64_BYTES`](crate::wire::base64::BASE64_BYTES), what a client's
+    /// message can carry (S6).
+    Data(Base64),
+}
+
+impl WriteContent {
+    /// The bytes the file is given.
+    #[must_use]
+    pub fn into_bytes(self) -> Vec<u8> {
+        match self {
+            Self::Text(text) => text.into_bytes(),
+            Self::Data(data) => data.into_bytes(),
+        }
+    }
+}
+
+/// `files/write`'s params as the wire has them, both contents optional; [`FilesWriteParams`] is
+/// read from it only when exactly one is there.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Self")]
+struct WriteWire {
+    root: Root,
+    path: EntryPath,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    text: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    data: Option<Base64>,
+    #[serde(deserialize_with = "nullable")]
+    base: Option<String>,
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
+    meta: Option<Meta>,
+}
+
+/// Why a write's params name no content, or two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ContentError {
+    /// Neither `text` nor `data`.
+    #[error("no content: give `text` or `data`")]
+    Neither,
+    /// Both `text` and `data`.
+    #[error("two contents: give `text` or `data`, not both")]
+    Both,
+}
+
+impl TryFrom<WriteWire> for FilesWriteParams {
+    type Error = ContentError;
+
+    fn try_from(wire: WriteWire) -> Result<Self, Self::Error> {
+        let content = match (wire.text, wire.data) {
+            (Some(text), None) => WriteContent::Text(text),
+            (None, Some(data)) => WriteContent::Data(data),
+            (None, None) => return Err(ContentError::Neither),
+            (Some(_), Some(_)) => return Err(ContentError::Both),
+        };
+        Ok(Self {
+            root: wire.root,
+            path: wire.path,
+            content,
+            base: wire.base,
+            meta: wire.meta,
+        })
+    }
+}
+
+impl From<FilesWriteParams> for WriteWire {
+    fn from(params: FilesWriteParams) -> Self {
+        let (text, data) = match params.content {
+            WriteContent::Text(text) => (Some(text), None),
+            WriteContent::Data(data) => (None, Some(data)),
+        };
+        Self {
+            root: params.root,
+            path: params.path,
+            text,
+            data,
+            base: params.base,
+            meta: params.meta,
+        }
+    }
 }
 
 /// `_ai.localix/files/write`'s result.
@@ -254,7 +347,7 @@ crate::wire::objects!(
     FilesListResult,
     AtEntry,
     FilesReadResult,
-    FilesWriteParams,
+    WriteWire,
     FilesWriteResult,
     FilesRenameParams,
     FilesDeleteParams,

@@ -177,6 +177,35 @@ fn each_refusal_is_said_in_its_code_with_its_kind() {
 }
 
 #[test]
+fn a_write_carries_text_or_bytes_and_neither_both_nor_bad_base64_parse() {
+    let given = |content: Value| {
+        let mut params = json!({ "root": "/work", "path": "a.bin", "base": null });
+        params
+            .as_object_mut()
+            .unwrap()
+            .extend(content.as_object().unwrap().clone());
+        Call::parse("_ai.localix/files/write", params)
+    };
+    let Parsed::Mine(Ok(Call::Write(p))) = given(json!({ "data": "AP8=" })) else {
+        panic!("a data write parses");
+    };
+    assert_eq!(p.content.into_bytes(), [0, 0xff]);
+    for (content, why) in [
+        (json!({}), "no content"),
+        (json!({ "text": "x", "data": "eA==" }), "not both"),
+        (json!({ "data": "AP8" }), "multiple of 4"),
+        (json!({ "data": "AP-=" }), "outside the standard alphabet"),
+    ] {
+        let Parsed::Mine(Err(error)) = given(content) else {
+            panic!("{why}: refused");
+        };
+        let said = error.data.unwrap().to_string();
+        assert_eq!(i32::from(error.code), -32602, "{why}");
+        assert!(said.contains(why), "{why}: {said}");
+    }
+}
+
+#[test]
 fn a_second_write_of_a_file_waits_for_the_first() {
     let (mut files, mut world) = (Files::default(), world());
     let first = rooted(&mut files, &mut world, caller(1, 1), write("a.txt", None));

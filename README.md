@@ -120,7 +120,8 @@ translates between them ([ACP versions](https://localixd.localix.ai/docs/version
 advertises `ai.localix/terminals` also gets a command's output, and one that advertises
 `ai.localix/state` what still runs in a session after its turn (commands, watchers, subagents),
 which v1 has no update for. Besides sessions, a client can read
-the machine's files and git and each agent's plan usage through the daemon's own methods: what
+and write the machine's files (a write takes text or any bytes, so a phone can put a file it
+picked where an agent reads it) and git and each agent's plan usage through the daemon's own methods: what
 the agent says in its stream or answers from its own program (Claude Code and Codex out of the
 box), kept across restarts; the daemon never reads a credential to learn it.
 

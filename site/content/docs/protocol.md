@@ -731,15 +731,30 @@ SHA-256. `binary` or `tooLarge` say why there is no text. Needs `files.read`; a 
 
 ### `_ai.localix/files/write`
 
-Writes a file whole, atomically. `base` is the hash the write replaces, or `null` for a file that
-must not exist yet. A file changed since is left as it is and the write refused with `-32010`.
-Needs `files.write`.
+Writes a file whole, atomically. The content is exactly one of `text`, written as its UTF-8 bytes,
+and `data`, any bytes (a PDF, an image, an archive) in base64 with the standard alphabet and its
+`=` padding. `base` is the hash the write replaces, or `null` for a file that must not exist yet.
+A file changed since is left as it is and the write refused with `-32010`. The answer's `hash` is
+the SHA-256 of the bytes written, the one `files/read` gives. Needs `files.write`.
+
+A message from a client is at most 32 MiB, so `data` is at most 32 MiB of base64, a file of 24
+MiB; in practice a little less, since the message carries the root and the path too. Both
+contents, neither, or `data` that is not base64 as an encoder writes it (no line breaks, unused
+bits zero) is refused with `-32602`, and its `data` says why.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":14,"method":"_ai.localix/files/write","params":{"root":"/home/ana/shop","path":"src/main.ts","text":"console.log(2)\n","base":"3879a5d930ae1999b278a3a498f7de3fd83ba8dae59330fcfa2db31c103ac21d"}}
 {"jsonrpc":"2.0","id":14,"result":{"hash":"7a5499dd2b4d51216a401cb51ea0e59154c300e95047683ea2e5fb04568a68f6","size":15}}
 {"jsonrpc":"2.0","id":15,"method":"_ai.localix/files/write","params":{"root":"/home/ana/shop","path":"src/main.ts","text":"console.log(3)\n","base":null}}
 {"jsonrpc":"2.0","id":15,"error":{"code":-32010,"message":"the file changed since the version given","data":{"path":"src/main.ts","kind":"conflict"}}}
+{"jsonrpc":"2.0","id":16,"method":"_ai.localix/files/write","params":{"root":"/home/ana/shop","path":"docs/brief.pdf","data":"JVBERgD//oAK","base":null}}
+{"jsonrpc":"2.0","id":16,"result":{"hash":"6e5d110c14584ed3d6a06559e2da8f6ea25c6675ca23001abf751eb7e92760c4","size":9}}
+```
+
+A write that gives both `text` and `data` is answered:
+
+```json acp-v2 _ai.localix/files/write
+{"jsonrpc":"2.0","id":17,"error":{"code":-32602,"message":"Invalid params","data":"two contents: give `text` or `data`, not both"}}
 ```
 
 ### `_ai.localix/files/mkdir`, `files/rename`, `files/delete`

@@ -49,9 +49,14 @@ pub async fn carry(link: &FilesLink, call: FilesCall) -> Result<FilesDone, Files
         FilesOp::Read { path } => {
             ops::blocking(deadline, move || ops::read(&root, path.as_str())).await
         }
-        FilesOp::Write { path, text, base } => {
+        FilesOp::Write {
+            path,
+            content,
+            base,
+        } => {
             let file = (root.clone(), path.as_str().to_owned());
-            let write = move || ops::write(&root, path.as_str(), &text, base.as_deref());
+            let bytes = content.into_bytes();
+            let write = move || ops::write(&root, path.as_str(), &bytes, base.as_deref());
             held_change(link, file, deadline, write).await
         }
         FilesOp::Mkdir { path } => {

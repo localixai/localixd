@@ -6,6 +6,17 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- `_ai.localix/files/write` writes any file, not only text: its params take `data`, the file's
+  bytes in base64 (standard alphabet, padded), in place of `text`. Exactly one of the two is
+  given; both, neither or `data` that is not base64 is refused with `-32602` saying why. `data`
+  is at most 32 MiB of base64, a file of 24 MiB, what a client's 32 MiB message can carry.
+  Everything else is as for text: `base` and `-32010`, the atomic replace, `files.write`, and the
+  answer's `hash` is the one `files/read` gives. A phone can now attach a PDF, an archive or a
+  large image by writing it onto the machine and giving the agent its path. The SDK's
+  `FilesWriteParams` is `text` or `data`.
+
 ## [0.5.1] - 2026-12-05
 
 ### Added

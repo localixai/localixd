@@ -6,7 +6,7 @@
 
 use localixd_contracts::ext::files::{
     EntryPath, FilesErrorKind, FilesListResult, FilesReadResult, FilesSearchResult,
-    FilesWriteResult, RelativePath, SearchLimit, SearchQuery,
+    FilesWriteResult, RelativePath, SearchLimit, SearchQuery, WriteContent,
 };
 
 /// A files call: what to do in which folder.
@@ -37,8 +37,8 @@ pub enum FilesOp {
     Write {
         /// The file.
         path: EntryPath,
-        /// Its new text.
-        text: String,
+        /// Its new content: text, or any bytes (`data`).
+        content: WriteContent,
         /// The SHA-256 of the version it replaces; `None`: it must not exist.
         base: Option<String>,
     },

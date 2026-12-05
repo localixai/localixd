@@ -105,9 +105,11 @@ macro_rules! opaque {
 }
 pub(crate) use opaque;
 
+pub mod base64;
 mod number;
 pub(crate) mod object;
 
+pub use base64::Base64;
 pub use number::{Count, False, NonNegative, Percent, SafeInt, True, Whole};
 pub(crate) use object::objects;
 

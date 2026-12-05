@@ -3,8 +3,11 @@
 //! `crates/fs/tests/fs/guard.rs`); a folder listing's refusals (its order is
 //! `crates/fs/tests/fs/list.rs`); text comes with its hash and a write names the hash it
 //! replaces; of two writes from one version one wins and the other is a conflict (one after the
-//! other: that two writes of a file never run at once is the core's).
+//! other: that two writes of a file never run at once is the core's); bytes that are not text
+//! are written as they are, with the hash a read gives.
 
+use localixd_contracts::ext::files::WriteContent;
+use localixd_contracts::wire::Base64;
 use localixd_core::{FilesDone, FilesOp};
 
 use super::{Files, Folder, path};
@@ -12,7 +15,15 @@ use super::{Files, Folder, path};
 fn write(at: &str, text: &str, base: Option<&str>) -> FilesOp {
     FilesOp::Write {
         path: path(at),
-        text: text.to_owned(),
+        content: WriteContent::Text(text.to_owned()),
+        base: base.map(str::to_owned),
+    }
+}
+
+fn write_bytes(at: &str, bytes: &[u8], base: Option<&str>) -> FilesOp {
+    FilesOp::Write {
+        path: path(at),
+        content: WriteContent::Data(Base64::new(bytes.to_vec())),
         base: base.map(str::to_owned),
     }
 }
@@ -131,4 +142,34 @@ async fn two_writes_from_one_version_one_wins_the_other_is_a_conflict() {
         .await;
     assert_eq!((left.as_str(), right.as_str()), ("ok", "conflict a.txt"));
     assert_eq!(root.text("a.txt"), "left");
+}
+
+#[tokio::test]
+async fn bytes_are_written_as_they_are_with_the_hash_a_read_gives() {
+    let root = Folder::new();
+    let files = Files::start();
+    let bytes: Vec<u8> = (0..=255_u8).chain([0xff, 0xfe, 0, 0x80]).collect();
+    let made = files
+        .call(&root, write_bytes("in/a.bin", &bytes, None))
+        .await;
+    let FilesDone::Written(made) = made.unwrap() else {
+        panic!("not a write");
+    };
+    assert_eq!(std::fs::read(root.at("in/a.bin")).unwrap(), bytes);
+    assert_eq!(made.size.get(), 260);
+    let read = FilesOp::Read {
+        path: path("in/a.bin"),
+    };
+    let FilesDone::Read(read) = files.call(&root, read).await.unwrap() else {
+        panic!("not a read");
+    };
+    assert_eq!(
+        (read.hash.as_str(), read.binary),
+        (made.hash.as_str(), true)
+    );
+    let stale = write_bytes("in/a.bin", b"x", None);
+    assert_eq!(files.said(&root, stale).await, "conflict in/a.bin");
+    let next = write_bytes("in/a.bin", b"", Some(&made.hash));
+    assert_eq!(files.said(&root, next).await, "ok");
+    assert_eq!(std::fs::read(root.at("in/a.bin")).unwrap(), b"");
 }
