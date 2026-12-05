@@ -1,7 +1,7 @@
 //! `daemon.toml`: where the daemon listens, its link set and taken out, and its edits keeping the
 //! person's text.
 
-use localixd_config::daemon::{DaemonSettings, Link};
+use localixd_config::daemon::{DaemonSettings, Host, Link};
 
 const URL: &str = "wss://remote.example.com/daemon/link";
 
@@ -25,22 +25,35 @@ fn defaults_to_the_socket_alone() {
 }
 
 #[test]
-fn takes_a_loopback_port_and_origins_and_refuses_another_address() {
+fn takes_a_port_an_allow_list_and_origins_and_refuses_a_name_to_resolve() {
     let settings = parse(
         "[listen]\ntcp = \"127.0.0.1:7787\"\nallowed_origins = [\"http://localhost:5173\"]\n",
     );
     let tcp = settings.listen.tcp.unwrap();
-    assert_eq!((tcp.hostname.as_str(), tcp.port), ("127.0.0.1", 7787));
+    assert_eq!(
+        (tcp.host.to_string(), tcp.port),
+        ("127.0.0.1".to_owned(), 7787)
+    );
     assert_eq!(
         parse("[listen]\ntcp = \"[::1]:9\"\n")
             .listen
             .tcp
             .unwrap()
-            .hostname,
-        "::1"
+            .host,
+        Host::Ip("::1".parse().unwrap())
     );
-    let away = DaemonSettings::parse("[listen]\ntcp = \"0.0.0.0:7787\"\n").unwrap_err();
-    assert!(away.to_string().contains("loopback"), "{away}");
+    // A network address reads; whether it is listened on is protected mode's (`listen.rs`).
+    let away = parse(
+        "[listen]\ntcp = \"0.0.0.0:7787\"\nallow = [\"192.168.1.0/24\", \"10.0.0.5\"]\ninsecure = true\n",
+    );
+    assert!(!away.listen.tcp.unwrap().is_loopback());
+    assert_eq!(away.listen.allow.len(), 2);
+    assert!(away.listen.insecure);
+    assert_eq!(parse(&away.print().unwrap()), away);
+    let named = DaemonSettings::parse("[listen]\ntcp = \"example.com:7787\"\n").unwrap_err();
+    assert!(named.to_string().contains("host:port"), "{named}");
+    assert!(DaemonSettings::parse("[listen]\nallow = [\"192.168.1.5/24\"]\n").is_err());
+    assert!(DaemonSettings::parse("[listen]\ninsecure = \"yes\"\n").is_err());
     assert!(DaemonSettings::parse("[listen]\nallowed_origins = [\"*\"]\n").is_err());
     assert!(DaemonSettings::parse("[listen]\nport = 1\n").is_err());
 }

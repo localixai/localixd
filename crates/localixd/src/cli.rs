@@ -13,6 +13,8 @@ use std::ffi::OsString;
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use localixd_config::daemon::ListenFlags;
+
 use crate::devices_command::DevicesCommand;
 use crate::link_command::LinkCommand;
 use parse::Outcome;
@@ -20,8 +22,8 @@ use parse::Outcome;
 /// A command line as a command to run.
 #[derive(Debug)]
 pub enum Command {
-    /// `serve`.
-    Serve,
+    /// `serve [--listen] [--allow] [--origin] [--insecure]`.
+    Serve(ServeFlags),
     /// `acp [--embedded]`.
     Acp {
         /// Serve in this process even when `localixd serve` runs.
@@ -42,6 +44,20 @@ pub enum Command {
     Devices(DevicesCommand),
     /// `licenses`.
     Licenses,
+}
+
+/// `serve`'s flags as the command line gave them, each over its key in `daemon.toml`'s
+/// `[listen]`; read into the settings' types before the daemon starts (`spec::serve`).
+#[derive(Debug, Default)]
+pub struct ServeFlags {
+    /// `--listen <host:port>`.
+    pub listen: Option<String>,
+    /// `--allow <list>`, its items.
+    pub allow: Option<Vec<String>>,
+    /// `--origin <list>`, its items.
+    pub origin: Option<Vec<String>>,
+    /// `--insecure`.
+    pub insecure: bool,
 }
 
 /// The `harness` group: `check` (`check.rs`), `available`, `add`, `remove` (`added.rs`).
@@ -119,9 +135,22 @@ pub fn run(args: impl IntoIterator<Item = impl Into<OsString>>) -> ExitCode {
 
 fn dispatch(command: Command) -> ExitCode {
     match command {
-        Command::Serve => crate::serve::run(crate::serve::Mode::Serve),
-        Command::Acp { embedded: true } => crate::serve::run(crate::serve::Mode::Embedded),
-        Command::Acp { embedded: false } => crate::serve::run(crate::serve::Mode::Acp),
+        Command::Serve(flags) => match spec::serve::read(flags) {
+            Ok(flags) => crate::serve::run(crate::serve::Mode::Serve, &flags),
+            // commander's exit for an option argument its parser refused.
+            Err(said) => {
+                write(true, &format!("{said}\n"));
+                ExitCode::from(1)
+            }
+        },
+        Command::Acp { embedded } => {
+            let mode = if embedded {
+                crate::serve::Mode::Embedded
+            } else {
+                crate::serve::Mode::Acp
+            };
+            crate::serve::run(mode, &ListenFlags::default())
+        }
         Command::Stop => crate::stop::run(),
         Command::Harnesses { json } => crate::listing::run(json),
         Command::Harness(Harness::Check { id }) => crate::check::run(&id),

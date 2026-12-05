@@ -9,18 +9,19 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
-use localixd_config::daemon::DaemonSettings;
+use localixd_config::daemon::{DaemonSettings, ListenFlags, ListenPlan, Unprotected};
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, Store};
 use localixd_core::{Boot, Core, HarnessEntry, Input, Level, Log};
 use localixd_store::SqliteStore;
-use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Lines, Socket, Tcp, TransportError};
+use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Lines, Socket, TransportError};
 use tokio::sync::mpsc;
 
 use crate::access::AccessFile;
 use crate::adapters::{Accepted, Adapters, Mailbox};
 use crate::boot::{self, BootError};
 use crate::git::GitShell;
+use crate::listen::{ListenSetup, Listening};
 use crate::log::Logger;
 use crate::shell::{self, MAILBOX, Mail};
 use crate::store::StoreLink;
@@ -33,6 +34,8 @@ enum RunError {
     Boot(#[from] BootError),
     #[error(transparent)]
     Transport(#[from] TransportError),
+    #[error(transparent)]
+    Unprotected(#[from] Unprotected),
     #[error("the bridge to `localixd serve`: {0}")]
     Bridge(#[source] std::io::Error),
     #[error("the runtime: {0}")]
@@ -52,8 +55,8 @@ pub enum Mode {
     Acp,
 }
 
-/// Runs the daemon in `mode`; its exit code.
-pub fn run(mode: Mode) -> ExitCode {
+/// Runs the daemon in `mode`, `serve` listening as `flags` and `daemon.toml` say; its exit code.
+pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
     let env: BTreeMap<String, String> = std::env::vars().collect();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -61,7 +64,7 @@ pub fn run(mode: Mode) -> ExitCode {
         .build()
         .map_err(RunError::Runtime);
     let outcome = runtime.and_then(|runtime| {
-        let outcome = runtime.block_on(daemon(mode, &env));
+        let outcome = runtime.block_on(daemon(mode, &env, flags));
         // Tasks still reading a closed stdin, or a socket nobody uses, are not waited for.
         runtime.shutdown_background();
         outcome
@@ -87,7 +90,11 @@ fn logger(mode: Mode, env: &BTreeMap<String, String>, home: &Path) -> Logger {
     }
 }
 
-async fn daemon(mode: Mode, env: &BTreeMap<String, String>) -> Result<(), RunError> {
+async fn daemon(
+    mode: Mode,
+    env: &BTreeMap<String, String>,
+    flags: &ListenFlags,
+) -> Result<(), RunError> {
     let home = boot::home(env)?;
     let socket = home.join("daemon.sock");
     let log = logger(mode, env, &home);
@@ -112,7 +119,7 @@ async fn daemon(mode: Mode, env: &BTreeMap<String, String>) -> Result<(), RunErr
     }
     // Last: the Node.js and the adapters the daemon installs itself (`warm`).
     crate::node::widen(&mut env, &home);
-    serve(&home, &env, log, mode == Mode::Serve).await
+    serve(&home, &env, log, (mode == Mode::Serve).then_some(flags)).await
 }
 
 /// Claims the socket for `serve` (S4); none when another `serve` won it since, said on stdout.
@@ -127,21 +134,17 @@ async fn claim(socket: &Path) -> Result<Option<Socket>, RunError> {
     }
 }
 
-/// Serves in this process: on the folder's socket for `serve`, else on stdio.
+/// Serves in this process: on the folder's socket for `serve` (given its `flags`), else on stdio.
 async fn serve(
     home: &Path,
     env: &BTreeMap<String, String>,
     log: Logger,
-    serving: bool,
+    serving: Option<&ListenFlags>,
 ) -> Result<(), RunError> {
     let home = home.to_owned();
     // Read with access, in every mode that serves: made when missing.
     let owner = crate::listen::owner_token(&home, log).map_err(RunError::Link)?;
-    let settings = if serving {
-        boot::daemon_settings(&home)?
-    } else {
-        stdio_settings(&home, log)
-    };
+    let (settings, plan) = decided(&home, log, serving)?;
     let mut probes = crate::probes::Probes::default();
     let started = boot::boot(&home, env, &mut probes).await?;
     let access = AccessFile::read(&home, env)?;
@@ -154,7 +157,7 @@ async fn serve(
         ..started
     };
     // The socket before the link: a second `serve` of this folder stops before it dials one.
-    let claimed = if serving {
+    let claimed = if plan.is_some() {
         let Some(claimed) = claim(&home.join("daemon.sock")).await? else {
             return Ok(());
         };
@@ -186,13 +189,16 @@ async fn serve(
     serve_harnesses(&mut adapters, (&home, env, log), probes, &send).await;
     // What an earlier daemon of this folder left is stopped; this one's groups are kept (S3).
     adapters.keep_groups(crate::groups::Keeper::start(&home, log));
-    let listening = if let Some(claimed) = claimed {
-        let socket = claimed.path().to_owned();
-        let listening =
-            listeners((&home, env, log), &settings, owner, send.clone(), claimed).await?;
-        follow_program(&adapters, env, log).await;
-        crate::autostart::say_serving(&socket);
-        Some(listening)
+    let listening = if let (Some(claimed), Some(plan)) = (claimed, plan) {
+        let setup = ListenSetup {
+            home: home.clone(),
+            env: env.clone(),
+            log,
+            mailbox: send.clone(),
+            allowed: plan.origins.iter().map(ToString::to_string).collect(),
+            owner,
+        };
+        Some(listen(claimed, &plan, &setup, &adapters).await?)
     } else {
         let stdio = Accepted {
             lines: localixd_transport::stdio(CLIENT_MESSAGE_BYTES),
@@ -277,38 +283,33 @@ fn remembered(
     facts
 }
 
-/// `serve`'s listeners: the socket it claimed, and the TCP port `daemon.toml` sets (taken after
-/// the socket, so a second `serve` is refused first); the owner's token made on first use.
-async fn listeners(
-    (home, env, log): (&Path, &BTreeMap<String, String>, Logger),
-    settings: &DaemonSettings,
-    owner: String,
-    mailbox: Mailbox,
-    socket: Socket,
-) -> Result<crate::listen::Listening, RunError> {
-    let tcp = match &settings.listen.tcp {
-        Some(tcp) => Some(Tcp::bind(&tcp.hostname, tcp.port).await?),
-        None => None,
+/// `daemon.toml`, and for `serve` where it listens, its `flags` over the file: decided before
+/// anything starts, so protected mode refuses a port other machines reach at once.
+fn decided(
+    home: &Path,
+    log: Logger,
+    serving: Option<&ListenFlags>,
+) -> Result<(DaemonSettings, Option<ListenPlan>), RunError> {
+    let Some(flags) = serving else {
+        return Ok((stdio_settings(home, log), None));
     };
-    log.write(&Log::new(Level::Info, "socket.listening").with("path", socket.path().display()));
-    if let Some(tcp) = &tcp {
-        let port = tcp.port().unwrap_or(0);
-        log.write(&Log::new(Level::Info, "tcp.listening").with("port", port));
-    }
-    let setup = crate::listen::ListenSetup {
-        home: home.to_owned(),
-        env: env.clone(),
-        log,
-        mailbox,
-        allowed: settings
-            .listen
-            .allowed_origins
-            .iter()
-            .map(ToString::to_string)
-            .collect(),
-        owner,
-    };
-    Ok(crate::listen::start(socket, tcp, &setup))
+    let settings = boot::daemon_settings(home)?;
+    let plan = settings.listen.decide(flags)?;
+    Ok((settings, Some(plan)))
+}
+
+/// `serve`'s listeners started as `plan` says, its program followed, and the start said.
+async fn listen(
+    claimed: Socket,
+    plan: &ListenPlan,
+    setup: &ListenSetup,
+    adapters: &Adapters,
+) -> Result<Listening, RunError> {
+    let socket = claimed.path().to_owned();
+    let listening = crate::listen::bind(claimed, plan, setup).await?;
+    follow_program(adapters, &setup.env, setup.log).await;
+    crate::autostart::say_serving(&socket);
+    Ok(listening)
 }
 
 /// `serve` follows the file it runs from: replaced, it retires (`Input::Retire`).

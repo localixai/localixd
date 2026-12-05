@@ -20,7 +20,7 @@ crates/
   config       1  harnesses.toml, access.toml, daemon.toml and the rest, parsed and merged
   acp1         1  ACP v1 spoken for the core's v2, per connection: a v1 client's, a v1 harness's
   acp          2  the ACP SDK's seam: a client's connection served, a harness's driven, raw
-  transport    2  the Unix socket, the loopback port, stdio and the link out, as lines
+  transport    2  the Unix socket, the TCP port, stdio and the link out, as lines
   store        2  SQLite
   fs           2  bounded reads, private atomic writes, FSEvents and inotify watches on one hub
   process      2  harness process groups, git and version probes with deadlines

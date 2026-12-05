@@ -218,10 +218,7 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
             path: settings,
             source,
         })?;
-    let address = settings
-        .listen
-        .tcp
-        .map(|tcp| format!("ws://{}:{}/acp", tcp.hostname, tcp.port));
+    let address = settings.listen.tcp.map(|tcp| format!("ws://{tcp}/acp"));
     Ok(Added {
         id,
         profile,

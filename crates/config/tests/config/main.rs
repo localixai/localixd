@@ -2,6 +2,8 @@
 //!
 //! - `harnesses`, `sources`, `icon`, `resolve`, `access`, `grants`, `daemon`, `json`: the cases
 //!   that hold the files' text and values, each named by what it shows;
+//! - `listen`: where `serve` listens, decided from its flags and `[listen]`, protected mode, and
+//!   the allow list against a model of an address block (V1);
 //! - `recorded`: answers recorded on a set of files (`fixtures/`), replayed against this crate;
 //! - `entries`: a whole `[[harness]]` entry added and removed as a client asks, and what
 //!   `harnesses/remove` takes away;
@@ -27,6 +29,7 @@ mod grants;
 mod harnesses;
 mod icon;
 mod json;
+mod listen;
 mod properties;
 mod recorded;
 mod replay;

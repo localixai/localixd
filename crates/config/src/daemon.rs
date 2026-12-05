@@ -7,8 +7,10 @@
 //! ```toml
 //! [listen]
 //! socket = true                 # the Unix socket, for this machine's user (the default)
-//! tcp = "127.0.0.1:7787"        # a loopback port too, for browsers; absent: none
+//! tcp = "127.0.0.1:7787"        # a TCP port too, for browsers and programs; absent: none
 //! allowed_origins = ["http://localhost:5173"]  # pages, beyond its own, that may connect
+//! # allow = ["192.168.1.0/24"] # who else may reach a network port (this machine always)
+//! # insecure = true            # a network port carries tokens in plain ws://; accepted
 //!
 //! [link]                        # a way out, to a service that cannot reach this machine
 //! url = "wss://service.example.com/daemon/link"
@@ -20,6 +22,21 @@
 //! ```
 //!
 //! The link's credential is `link.token` beside this file, never in it. A link names no device.
+//!
+//! `serve`'s flags go over `[listen]`, which goes over the defaults: `--listen` over `tcp`,
+//! `--allow` over `allow`, `--origin` added to `allowed_origins`, `--insecure` over `insecure`
+//! ([`Listen::decide`]). A `tcp` host is an IP literal or `localhost`. One other machines reach
+//! (`0.0.0.0`, `[::]`, a LAN address) is protected mode's: `serve` refuses it unless both `allow`
+//! names who may connect and `insecure` accepts that a device's token crosses the network in the
+//! clear, until the password login that encrypts the connection comes.
+
+mod allow;
+mod decide;
+mod tcp;
+
+pub use allow::{Allow, Allowed};
+pub use decide::{ListenFlags, ListenPlan, Port, Source, Sources, Unprotected};
+pub use tcp::{Host, Tcp};
 
 use localixd_harness::checked_text;
 use localixd_harness::text::{TextError, present};
@@ -28,74 +45,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::edit::{Doc, Edited, fields_of, fresh};
 use crate::error::ConfigError;
-
-/// `^(127(\.\d{1,3}){3}|localhost|\[::1\])$`: a host on this machine, as written.
-fn loopback(host: &str) -> bool {
-    if host == "localhost" || host == "[::1]" {
-        return true;
-    }
-    let mut parts = host.split('.');
-    parts.next() == Some("127")
-        && parts.clone().count() == 3
-        && parts
-            .all(|part| (1..=3).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit()))
-}
-
-/// The loopback port: `host:port` on this machine only, as a token over plain ws:// must not
-/// cross a network.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct Tcp {
-    /// The host, without brackets.
-    pub hostname: String,
-    /// The port.
-    pub port: u16,
-}
-
-impl TryFrom<String> for Tcp {
-    type Error = TextError;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        let not = |what| TextError {
-            what,
-            value: text.clone(),
-        };
-        let (host, port) = text.rsplit_once(':').ok_or_else(|| not("host:port"))?;
-        let bracketed = host.starts_with('[')
-            && host.ends_with(']')
-            && host.len() > 2
-            && !host
-                .get(1..host.len() - 1)
-                .is_some_and(|inner| inner.contains(']'));
-        let plain = !host.is_empty() && !host.contains([':', '[', ']']);
-        let digits = (1..=5).contains(&port.len()) && port.bytes().all(|b| b.is_ascii_digit());
-        let port: u16 = match port.parse() {
-            Ok(port) if digits && (bracketed || plain) => port,
-            _ => return Err(not("host:port")),
-        };
-        if !loopback(host) {
-            return Err(not(
-                "a loopback address; reach the daemon from elsewhere through a tunnel that ends \
-                 on 127.0.0.1 (or the relay), never plain ws:// over a network",
-            ));
-        }
-        let hostname = host
-            .trim_start_matches('[')
-            .trim_end_matches(']')
-            .to_owned();
-        Ok(Self { hostname, port })
-    }
-}
-
-impl From<Tcp> for String {
-    fn from(tcp: Tcp) -> Self {
-        if tcp.hostname.contains(':') {
-            format!("[{}]:{}", tcp.hostname, tcp.port)
-        } else {
-            format!("{}:{}", tcp.hostname, tcp.port)
-        }
-    }
-}
 
 checked_text!(
     /// A page's origin exactly as a browser sends it: `http(s)://`, a host, an optional port.
@@ -136,7 +85,7 @@ pub struct Listen {
     /// The Unix socket, for this machine's user.
     #[serde(default = "yes")]
     pub socket: bool,
-    /// A loopback port too, for browsers.
+    /// A TCP port too, for browsers and programs.
     #[serde(
         default,
         deserialize_with = "present",
@@ -146,6 +95,20 @@ pub struct Listen {
     /// Pages, beyond its own, that may connect.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_origins: Vec<Origin>,
+    /// Who besides this machine may connect to a port other machines reach.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allow: Vec<Allowed>,
+    /// Whether a port other machines reach may carry tokens in plain ws://.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub insecure: bool,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+const fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Default for Listen {
@@ -154,6 +117,8 @@ impl Default for Listen {
             socket: true,
             tcp: None,
             allowed_origins: Vec::new(),
+            allow: Vec::new(),
+            insecure: false,
         }
     }
 }
@@ -274,7 +239,10 @@ impl DaemonSettings {
     /// # Errors
     /// [`ConfigError::Write`], which valid settings never give.
     pub fn print(&self) -> Result<String, ConfigError> {
-        let listen = fields_of(&self.listen, &["socket", "tcp", "allowed_origins"])?;
+        let listen = fields_of(
+            &self.listen,
+            &["socket", "tcp", "allowed_origins", "allow", "insecure"],
+        )?;
         let mut tables = vec![(vec!["listen".to_owned()], listen)];
         if let Some(link) = &self.link {
             tables.push((vec!["link".to_owned()], fields_of(link, &["url"])?));

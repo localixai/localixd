@@ -17,6 +17,23 @@ Every change a person who runs localixd would notice. The format is
   large image by writing it onto the machine and giving the agent its path. The SDK's
   `FilesWriteParams` is `text` or `data`.
 
+- `serve` flags for where it listens, each over its key in `daemon.toml`'s `[listen]`, which goes
+  over the default: `--listen <host:port>` (over `tcp`), `--allow <list>` (over the new `allow`:
+  addresses and blocks such as `192.168.1.0/24`, comma separated), `--origin <list>` (added to
+  `allowed_origins`) and `--insecure` (over the new `insecure`). A TCP connection from an address
+  the allow list does not name is closed before its request is read, and said in the log with its
+  address; this machine is always let in. The start's log line `tcp.listening` says what is
+  listened on and where each value came from (flag, `daemon.toml`, default).
+
+### Changed
+
+- `[listen] tcp` takes any IP address (`0.0.0.0`, `[::]`, a LAN address) or `localhost`; a host
+  name to resolve is refused, and so is a `127.` text that is no address (`127.999.0.1`). A port
+  other machines reach is refused at start (protected mode) unless both an allow list and
+  `--insecure` or `insecure = true` are given, and the refusal says which to add: a device's token
+  crosses such a port in plain `ws://` until the password login that encrypts the connection
+  comes. A loopback port works as before.
+
 ## [0.5.1] - 2026-12-05
 
 ### Added

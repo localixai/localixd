@@ -4,11 +4,13 @@
 //! [`Command`], so no command is ever matched by its name.
 
 mod devices;
+pub(super) mod serve;
 
 use super::given::Given;
 use super::{Command, Harness};
 use crate::link_command::LinkCommand;
 use devices::DEVICES;
+use serve::SERVE;
 
 /// One command: a group (its `commands`, no `run`) or a command that runs.
 #[derive(Debug)]
@@ -179,16 +181,7 @@ pub(crate) const ROOT: Spec = Spec {
         description: "output the version number",
     }],
     commands: &[
-        leaf(
-            "serve",
-            "run the daemon in the foreground (localixd acp starts one in the background when \
-             none runs): every client, on its socket or the port daemon.toml sets, shares the \
-             same sessions and agents; one already running is joined, not started twice; \
-             SIGTERM, Ctrl-C or localixd stop stops it",
-            &[],
-            &[],
-            |_| Command::Serve,
-        ),
+        SERVE,
         leaf(
             "acp",
             "ACP on stdin and stdout (for an editor or a script): through localixd serve, started \
@@ -282,7 +275,7 @@ pub(crate) const ROOT: Spec = Spec {
 /// What the root's help says after its commands.
 pub(crate) const FOOTER: &str = "
 Its folder is ~/.localixd (LOCALIXD_HOME moves it); harnesses.toml there adds your own agents,
-daemon.toml says where serve listens, access.toml what each device may do.
+daemon.toml says where serve listens unless its flags say, access.toml what each device may do.
 LOCALIXD_REGISTRY_URL reads the registry from another address (https, or a file:// of yours);
 LOCALIXD_SERVICE is the service localixd link connects to, when --service names none.
 

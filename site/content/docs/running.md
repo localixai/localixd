@@ -116,9 +116,48 @@ An editor that runs ACP agents takes it as one entry: the command `localixd`, th
 `["acp"]`. In Zed's settings, for example, that is
 `{ "agent_servers": { "Localix": { "command": "localixd", "args": ["acp"] } } }`.
 
-Besides stdio, `serve` listens on its Unix socket and, when `daemon.toml` opens one, on a loopback
-TCP port. Both carry ACP over WebSocket; [protocol.md](protocol.md#connecting) has the framing,
+Besides stdio, `serve` listens on its Unix socket and, when its flags or `daemon.toml` open one,
+on a TCP port. Both carry ACP over WebSocket; [protocol.md](protocol.md#connecting) has the framing,
 and [devices.md](devices.md) says which device each connection is.
+
+### Where serve listens
+
+Where `serve` listens is decided when it starts, flag first, `daemon.toml` second, the default
+last, so a port can be opened for one run without editing the file:
+
+| Flag | Over in `[listen]` | Default | What |
+| ---- | ------------------ | ------- | ---- |
+| `--listen <host:port>` | `tcp` | none | the TCP port; the host is an IP address (`127.0.0.1`, `0.0.0.0` or `[::]` for every interface, a LAN address) or `localhost`, never a name to resolve |
+| `--allow <list>` | `allow` | none | who else may connect to the port: addresses and blocks, comma separated (`10.0.0.5,192.168.1.0/24,fd00::/8`); this machine always may |
+| `--origin <list>` | `allowed_origins` (added to it) | none | pages, beyond the port's own, that may connect |
+| `--insecure` | `insecure = true` | off | lets a port other machines reach carry tokens in plain `ws://` |
+
+A connection from an address the allow list does not name is closed before anything it sent is
+read; the log says its address (`tcp.refused`) and `access.log` a refusal, `address not
+allowed`. The start's log line `tcp.listening` says the host and port, who may connect, and where
+each value came from (`flag`, `daemon.toml`, `default`).
+
+A loopback port (`127.0.0.1`, `[::1]`, `localhost`) needs nothing more. A port other machines
+reach is refused at start unless both an allow list and `--insecure` (or `insecure = true`) are
+given, as some databases refuse a network port with no authentication: the refusal says which of
+the two to add. Today a device's token crosses such a port in the clear, so whoever can watch
+that network can read it and connect as that device; `--insecure` says you accept that, on a
+network you trust. A login by the daemon's password that also encrypts the connection is coming
+and will take its place; until then, a tunnel that ends on `127.0.0.1` keeps the token off the
+network.
+
+```sh
+localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure
+```
+
+is the same as running `localixd serve` with
+
+```toml daemon
+[listen]
+tcp = "0.0.0.0:7787"
+allow = ["192.168.1.0/24"]
+insecure = true
+```
 
 ## The daemon's folder
 
@@ -127,13 +166,13 @@ wider, refused when another user's). No files or git call, and no session, may u
 
 | File                                                            | What                                                                                                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `daemon.toml`                                                   | `[listen]` (socket, loopback port, allowed origins), `[link]` and `[harnesses]` (how long an unused harness process runs)                                                 |
+| `daemon.toml`                                                   | `[listen]` (socket, TCP port, allow list, allowed origins, insecure), `[link]` and `[harnesses]` (how long an unused harness process runs)                                 |
 | `harnesses.toml`                                                | the person's harnesses and changes to the ones they added                                                                                                                 |
 | `access.toml`                                                   | each device's profile, allow, ask and deny lists, folders and harnesses                                                                                                   |
 | `devices.json`                                                  | which device each token and browser key is (0600, written by the daemon)                                                                                                  |
 | `harnesses.installed.json`                                      | what `harness add` installed (written by the daemon)                                                                                                                      |
 | `registry.cache.json`                                           | the ACP registry as last fetched                                                                                                                                          |
-| `token`                                                         | the owner's token for the loopback port (0600, made when missing)                                                                                                         |
+| `token`                                                         | the owner's token for the TCP port (0600, made when missing)                                                                                                              |
 | `link.token`, `link.invite`, `link.status.json`, `identity.key` | the link (0600)                                                                                                                                                           |
 | `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, each harness's last options and slash commands (SQLite, 0600; format 5: an older file is refused, move it away) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
@@ -156,7 +195,7 @@ daemon cut short is logged at debug, not warn (`sessions.read`): nothing failed.
 ## Commands
 
 ```sh
-localixd serve
+localixd serve [--listen <host:port>] [--allow <list>] [--origin <list>] [--insecure]
 localixd acp [--embedded]
 localixd stop                        # the folder's serve, if one runs; 0 when none does
 localixd harnesses [--json]          # the harnesses it knows and whether each can run here

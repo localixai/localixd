@@ -1,18 +1,24 @@
-//! `serve`'s listeners: the Unix socket, and the TCP port `daemon.toml` sets (`[listen] tcp`,
-//! `allowed_origins`). Each connection's request is read on a task of its own, decided by the gate
+//! `serve`'s listeners: the Unix socket, and the TCP port its flags or `daemon.toml` set
+//! (`--listen`, `[listen] tcp`; [`bound`]). A TCP connection whose peer the decided port does not
+//! admit (`Port::admits`: this machine, or the allow list) is closed before its request is read.
+//! Each other connection's request is read on a task of its own, decided by the gate
 //! ([`gate`]) as the files say at that moment (a fact read at use, no copy kept fresh by a timer),
 //! then answered or upgraded and handed to the shell as its device, with a word that makes its
 //! close a revocation's (`4403`). Tickets are kept by one task, the only owner of them (P2).
 
+mod bound;
 mod gate;
 mod owner;
 mod tickets;
 
+pub use bound::bind;
 pub use owner::owner_token;
 
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use localixd_config::daemon::Port;
 use localixd_core::{Level, Log};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Head, Request, Socket, Tcp, read_request};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -179,6 +185,21 @@ where
     drop(setup.mailbox.send(Mail::Open(accepted)).await);
 }
 
+/// A TCP peer the port does not admit, closed unread: said in the log with its address and in
+/// `access.log` (S7: nothing it sent is read, so nothing of it is said).
+fn turned_away(log: Logger, peer: SocketAddr) {
+    let reason = "address not allowed";
+    let said = Log::new(Level::Warn, "tcp.refused")
+        .with("peer", peer.ip())
+        .with("reason", reason);
+    log.write(&said);
+    log.access(&AccessEvent::Refused {
+        via: Via::Tcp,
+        status: None,
+        reason: reason.to_owned(),
+    });
+}
+
 /// What listens: stopped when dropped (the socket's file removed with it).
 #[derive(Debug)]
 pub struct Listening {
@@ -193,9 +214,10 @@ impl Listening {
     }
 }
 
-/// Starts the gate and the listeners: the socket, and the TCP port when one is set.
+/// Starts the gate and the listeners: the socket, and the TCP port when one is set, with the
+/// decided port that says which peers it admits.
 #[must_use]
-pub fn start(socket: Socket, tcp: Option<Tcp>, setup: &ListenSetup) -> Listening {
+fn start(socket: Socket, tcp: Option<(Tcp, Port)>, setup: &ListenSetup) -> Listening {
     let mut tasks = JoinSet::new();
     let (gate, asks) = mpsc::channel(GATE_QUEUE);
     tasks.spawn(keep_gate(setup.clone(), asks));
@@ -214,13 +236,14 @@ pub fn start(socket: Socket, tcp: Option<Tcp>, setup: &ListenSetup) -> Listening
             }
         }
     });
-    if let Some(tcp) = tcp {
+    if let Some((tcp, decided)) = tcp {
         let port = tcp.port().unwrap_or(0);
         let tcp_setup = setup.clone();
         tasks.spawn(async move {
             loop {
                 match tcp.accept().await {
-                    Ok(stream) => {
+                    Ok((_, peer)) if !decided.admits(peer.ip()) => turned_away(log, peer),
+                    Ok((stream, _)) => {
                         let (gate, setup) = (gate.clone(), tcp_setup.clone());
                         tokio::spawn(serve_one(stream, Way::Tcp(port), gate, setup));
                     }

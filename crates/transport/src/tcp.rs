@@ -1,7 +1,10 @@
-//! The loopback port: a TCP listener whose requests are read and answered by `served`. Who a request is comes from what it
-//! presents, never from its address: the caller's gate decides.
+//! The TCP port: a listener whose requests are read and answered by `served`. Who a request is
+//! comes from what it presents, never from its address: the caller's gate decides. Each connection
+//! comes with its peer's address, which the caller checks against its allow list before reading
+//! anything (that decision is the caller's, not this adapter's).
 
 use std::io;
+use std::net::SocketAddr;
 
 use tokio::net::{TcpListener, TcpStream};
 
@@ -38,11 +41,12 @@ impl Tcp {
         self.listener.local_addr().map(|address| address.port())
     }
 
-    /// The next connection, its request not read yet (`served::read_request`).
+    /// The next connection and its peer's address, its request not read yet
+    /// (`served::read_request`).
     ///
     /// # Errors
     /// What the system said of the accept.
-    pub async fn accept(&self) -> io::Result<TcpStream> {
-        self.listener.accept().await.map(|(stream, _)| stream)
+    pub async fn accept(&self) -> io::Result<(TcpStream, SocketAddr)> {
+        self.listener.accept().await
     }
 }

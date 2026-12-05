@@ -12,10 +12,10 @@ There is one wire, ACP over WebSocket, one text frame per message. A client diff
 only by the device its credential names and what `access.toml` grants that device:
 
 - the Unix socket (`daemon.sock`, 0600) is the device `local`;
-- the loopback port, when `daemon.toml` sets one (`[listen] tcp = "127.0.0.1:7787"`,
+- the TCP port, when `serve --listen` or `daemon.toml` sets one (`[listen] tcp = "127.0.0.1:7787"`,
   `allowed_origins`), takes `Authorization: Bearer <token>` (a token of `devices add --token`, or
   the owner's `token`) or a browser's `?ticket=`, traded for its token by `POST /ticket`
-  ([protocol.md](protocol.md#the-loopback-port));
+  ([protocol.md](protocol.md#the-tcp-port));
 - a stream of the link to a service is the device of the browser's own key,
   `web-<8 hex of its key's SHA-256>` ([link.md](link.md)).
 
@@ -41,7 +41,7 @@ into `access.toml`; a lasting grant is a line there, written by the person.
 
 ```sh
 localixd devices add                 # a code for one more browser: ten minutes, profile chat
-localixd devices add <name> --token  # a program on the loopback port: its token, shown once
+localixd devices add <name> --token  # a program on the TCP port: its token, shown once
 localixd devices list                # id, name, profile, expiry, a browser's key fingerprint
 localixd devices show <id>           # one device and its grant
 localixd devices set <id> ...        # change its name, profile, folders, agents or expiry

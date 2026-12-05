@@ -6,7 +6,7 @@
 use std::sync::LazyLock;
 
 use localixd_config::access::AccessConfig;
-use localixd_config::daemon::{DaemonSettings, Link, LinkUrl};
+use localixd_config::daemon::{DaemonSettings, Link, LinkUrl, Tcp};
 use localixd_config::harnesses::UserConfig;
 use localixd_config::icon::check_icon;
 use localixd_config::json::DevicesFile;
@@ -158,11 +158,34 @@ fn access_toml_reads_and_edits_to_the_recorded_values() {
     });
 }
 
+/// Two more differences kept on purpose (LXD-031, 2026-12-05): `[listen] tcp` takes any IP
+/// literal, so a host other machines reach, which the record refused, is read (protected mode
+/// refuses it when `serve` starts); and a `127.` host that is no IP address (`127.999.0.1`),
+/// which the record's pattern took and no socket can bind, is refused. Nothing else is passed
+/// over: the record refused and the host is not loopback, or the record accepted and the port's
+/// text alone is refused.
+fn listen_host(text: &str, recorded: &Value, rust: Option<&DaemonSettings>) -> bool {
+    let table: Option<toml::Table> = text.parse().ok();
+    let tcp = table
+        .as_ref()
+        .and_then(|table| table.get("listen")?.get("tcp")?.as_str());
+    match (recorded.as_bool(), rust, tcp) {
+        (Some(false), Some(settings), Some(_)) => {
+            settings.listen.tcp.is_some_and(|tcp| !tcp.is_loopback())
+        }
+        (Some(true), None, Some(tcp)) => tcp.starts_with("127.") && Tcp::try_from(tcp).is_err(),
+        _ => false,
+    }
+}
+
 #[test]
 fn daemon_toml_reads_and_sets_its_link_as_recorded() {
     agree("daemon", |case| {
         let text = case["text"].as_str().unwrap();
         let parsed = DaemonSettings::parse(text);
+        if listen_host(text, &case["ok"], parsed.as_ref().ok()) {
+            return None;
+        }
         // Its text holds no character outside ASCII but a link's host.
         let ok = differ_url(
             "accepted",

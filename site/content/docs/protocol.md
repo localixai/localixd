@@ -36,7 +36,7 @@ connection.
 | ----------------------- | ---------------------------------------------- | --------------------------------- |
 | `localixd acp` on stdio | one JSON message a line                        | `local`                           |
 | the Unix socket         | WebSocket at `/acp`, one text frame each       | `local`                           |
-| the loopback TCP port   | WebSocket at `/acp`, one text frame each       | the device of the token or ticket |
+| the TCP port            | WebSocket at `/acp`, one text frame each       | the device of the token or ticket |
 | a stream of the link    | one sealed binary frame each ([link](link.md)) | `web-<8 hex>`, the browser's key  |
 
 ### stdio
@@ -55,10 +55,11 @@ the command `localixd`, the arguments `["acp"]`.
 text frame per message. Whoever can open the socket is the person at the machine, the device
 `local`. A request to another path is answered 404; a request to `/acp` that is no upgrade, 426.
 
-### The loopback port
+### The TCP port
 
-`daemon.toml` may open a TCP port as well. It takes only a loopback address, so a token never
-crosses a network in the clear:
+`serve --listen` or `daemon.toml` may open a TCP port as well (flags over the file,
+[running.md](running.md#where-serve-listens)). On a loopback address a token never leaves the
+machine:
 
 ```toml daemon
 [listen]
@@ -66,6 +67,11 @@ socket = true
 tcp = "127.0.0.1:7787"
 allowed_origins = ["http://localhost:5173"]
 ```
+
+A port other machines reach (`0.0.0.0`, `[::]`, a LAN address) is listened on only with an allow
+list and `insecure`: a connection from an address the list does not name (this machine always
+may) is closed before its request is read, and a token crosses the network in the clear, in plain
+`ws://`. A login by the daemon's password that also encrypts the connection is coming.
 
 A program opens `ws://127.0.0.1:7787/acp` with `Authorization: Bearer <token>`. The token is
 one `localixd devices add <name> --token` printed (shown once; that device's grant applies), or
