@@ -6,6 +6,15 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-05
+
+### Fixed
+
+- A harness that lists its sign-in methods without a `type` (each written as ACP's first version
+  wrote an agent method) can be signed in: such a method is read as the agent kind, its `id` as
+  its `methodId`, where before every one was left out and clients were told it names no way to
+  sign in.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added
