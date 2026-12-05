@@ -4,7 +4,8 @@
 //! method (listed because the daemon says `auth.terminal` at `initialize`, `start.rs`) keeps what
 //! a client runs for it: the harness's own argv as the daemon starts it, the method's `args`
 //! after it, and the variables its definition sets with the method's `env` (S3); a device that
-//! may not sign the harness in is told the method without it ([`for_device`]).
+//! may not sign the harness in is told the method without it ([`for_device`]). A method with no
+//! `type` is read as the agent kind, as ACP's first version wrote one.
 
 use std::collections::BTreeMap;
 
@@ -27,9 +28,25 @@ pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<Harne
         return Vec::new();
     };
     (listed.iter())
-        .filter_map(|method| serde_json::from_value::<AuthMethod>(method.clone()).ok())
+        .filter_map(|method| serde_json::from_value::<AuthMethod>(typed(method)?).ok())
         .filter_map(|method| self::method(method, entry))
         .collect()
+}
+
+/// `method` with the `type` ACP reads it by: one without a type is the agent kind, as ACP's
+/// first version wrote every agent method (and as some harnesses still answer the second), its
+/// `id` the `methodId`. None for what is not an object.
+fn typed(method: &Value) -> Option<Value> {
+    let mut map = method.as_object()?.clone();
+    if !map.contains_key("type") {
+        map.insert("type".to_owned(), Value::from("agent"));
+        if !map.contains_key("methodId")
+            && let Some(id) = map.remove("id")
+        {
+            map.insert("methodId".to_owned(), id);
+        }
+    }
+    Some(Value::Object(map))
 }
 
 /// One method as clients read it; a kind ACP adds later (its enum is `#[non_exhaustive]`) is
@@ -124,5 +141,38 @@ impl Pool {
     ) -> bool {
         let before = self.auth.insert(harness.clone(), methods);
         before.unwrap_or_default() != *self.auth.get(harness).map_or(&Vec::new(), |now| now)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_method_without_a_type_is_the_agent_kind() {
+        // Some harnesses answer v2 with each method as v1 wrote it, no `type`: ACP's own
+        // reading of that is the agent kind, and a method left out is one the person can't use.
+        let answer = json!({ "authMethods": [
+            { "methodId": "oauth-personal", "name": "Log in with Google" },
+            { "id": "api-key", "name": "API key", "description": "A key" },
+            { "type": "agent", "methodId": "plain", "name": "Plain" },
+        ]});
+        let read = methods(&answer, None);
+        let ids: Vec<&str> = read.iter().map(|method| method.id.as_str()).collect();
+        assert_eq!(ids, ["oauth-personal", "api-key", "plain"]);
+        assert!(
+            read.iter()
+                .all(|method| method.kind == AuthMethodKind::Agent)
+        );
+        assert_eq!(read[1].description.as_deref(), Some("A key"));
+    }
+
+    #[test]
+    fn a_method_that_reads_as_nothing_is_still_left_out() {
+        let answer =
+            json!({ "authMethods": [{ "name": "No id" }, "text", { "type": "terminal" }] });
+        assert_eq!(methods(&answer, None), Vec::<HarnessAuthMethod>::new());
     }
 }
